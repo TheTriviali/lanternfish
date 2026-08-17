@@ -45,38 +45,54 @@ or order*, this file wins; on *behavior*, the design doc wins.
 
 ---
 
-## ▶ NEXT UP — W1: a Windows/PC release
+## ▶ W1: a Windows/PC release
 
 **Set by Noah 2026-08-17**, immediately after 0.7.0 Alpha went public on GitHub and the Store
-package was handed to him: *"refocus on maybe building a release for windows too."* This is the
-active item; everything under DELEGATE NOW below it is done.
+package was handed to him: *"refocus on maybe building a release for windows too."*
 
-**Note "maybe" — the shape is genuinely undecided, and picking it is the first task, not the
-implementation.** The app is a UWP x64 package that already *runs* on Windows, so this is a
-packaging-and-distribution question, not a porting one. ⚠ **Do not start building until the
-distribution channel is chosen**, because the channel decides everything else:
+**Channel 2 (sideloadable MSIX on GitHub Releases) is ✅ BUILT AND PUBLISHED, 2026-08-17.** Noah's
+own framing going in was that some of his friends dislike the Store from its early-Windows-8
+reputation, so this is deliberately in addition to the Store, not instead of it:
 
-| Channel | What it costs | What it implies |
-|---|---|---|
-| **Store, PC-visible** | Possibly nothing — the existing submission may already allow PC | No signing work at all; Microsoft signs it. Slowest to iterate, and puts PC users on the same review cadence as Xbox |
-| **Sideloadable MSIX on GitHub Releases** | Needs a signing certificate | A self-signed cert makes users install a certificate before the app — a real adoption cliff for a "moderately technical" audience. A real code-signing cert costs money annually |
-| **PC debug build bundled with `VisualizerDesktop`** | Already half-built | This is the one `CLAUDE.md` already anticipates ("planned to ship bundled with a PC debug build of Lanternfish on GitHub, the stated difference being keyboard glyphs on by default"). Aimed at scene authors and contributors, **not** at end users |
+- Release x64, `SideloadOnly`, `.NET Native` AOT confirmed (`Processing application code` /
+  `Generating native code` both present in the build log).
+- Signed with a self-signed cert whose `Subject` exactly matches the manifest's
+  `Identity/Publisher` (`CN=41F9992B-D619-4259-ABDD-EEA1ECB5A132`) — required for the MSIX to
+  install at all; `signtool verify` confirms a valid signature chain (untrusted root is expected
+  for a self-signed cert on a machine that hasn't installed it yet).
+- Shipped as Microsoft's own standard `Add-AppDevPackage.ps1` sideload flow plus its
+  `Dependencies/` folder (x86/x64/arm64 `.NET Native`+ VCLibs runtime appx, for a PC that doesn't
+  already have them) — not a hand-rolled installer.
+- Published: **https://github.com/TheTriviali/lanternfish/releases/tag/v0.7.0.0** (pre-release,
+  tagged on `main` at `27c43d5`). Release notes carry a one-line power-user TL;DR
+  (extract → right-click `Add-AppDevPackage.ps1` → Run with PowerShell) plus a pointer to the
+  zip's `README.txt` for the fuller walkthrough, cert-trust explanation, and the cert's SHA1
+  fingerprint for anyone who wants to verify before trusting it.
+- ⚠ **Install-flow verification is not independently confirmed by any session.** Noah asked to
+  publish after seeing the zip; no session has itself run `Add-AppDevPackage.ps1` end-to-end on a
+  clean machine (Claude deliberately didn't — installing a cert into the trust store is a
+  system-security change). Treat a real install as owed if anything about it is ever in question.
 
-⚠ **These are not mutually exclusive and are easy to conflate.** The third is a *developer* artifact
-and the first two are *product*. Decide which audience W1 is actually for before writing anything.
+**Still open:**
+1. **Store, PC-visible** — Noah also intends to pursue this in parallel ("I think I might put it
+   on MS store too"). Whether the *existing* submission already allows PC, or needs a fresh
+   submission step, is unchecked — needs Partner Center, which no session has account access to.
+   Ask Noah to check the device-family targeting on the current submission.
+2. **`VisualizerDesktop` bundling** — untouched by this release; it did not ship in the sideload
+   zip and remains a separate, not-yet-built artifact aimed at scene authors/contributors (see
+   `CLAUDE.md`'s Visualizer scene section).
+3. **Keyboard glyphs default-on for PC** — not flipped. `InputGlyphSettings` already supports the
+   mode and Settings → Input already exposes it; this release shipped with the existing default
+   unchanged.
+4. **A real Win32/PC fork** — Noah's own follow-up once this shipped: *"a PC fork would be the
+   thing to do in the future to serve PC properly."* Explicitly future work, not scoped here — a
+   fork is a different app, not a packaging change, and shouldn't be started as a side effect of
+   an adjacent task.
 
-**Open questions to answer first:**
-1. Is the current Store listing already PC-visible? (The README's issue template promises PC triage
-   either way — see the "Store listing refresh" note in the going-public plan.)
-2. If sideloading: self-signed with documented cert-install steps, or a paid cert?
-3. Does `VisualizerDesktop` ship in the same artifact as the app, or as its own download? It is
-   WinForms/D3D11 and needs a desktop .NET runtime the UWP package does not carry.
-4. Keyboard glyphs default-on for PC — `InputGlyphSettings` already supports the mode and Settings →
-   Input already exposes it, so this is a default, not a feature.
-
-⚠ **Known trap before any PC work:** `XboxMusicPlayer.csproj.user` is currently on **`StoreOnly`**
-(the Store package was built 2026-08-17). Anything that needs a locally runnable build must switch
-back to `SideloadOnly` first.
+⚠ **Known trap for any further PC work:** confirm `XboxMusicPlayer.csproj.user`'s
+`UapAppxPackageBuildMode` before building — it was `SideloadOnly` for this release, but toggles to
+`StoreOnly` around Store submissions (as it was earlier on 2026-08-17) and back needs to happen
+explicitly before a locally-runnable build.
 
 ## ▶ DELEGATE NOW
 

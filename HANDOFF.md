@@ -84,10 +84,16 @@ goes**, don't just leave it drifting.
   `.cso`s, `XmpVisualizer.dll`, `TrivialiVisualizerEffect.winmd`. ⚠ The filename prefix changed
   from the 0.5.1.0 upload (`Lanternfish_…` → `XboxMusicPlayer_…`); that is the csproj name, **not**
   the Identity, which is unchanged. Noah is submitting it himself.
-- ⚠⚠ **`XboxMusicPlayer.csproj.user` is currently on `StoreOnly`.** Switch it back to
-  `SideloadOnly` before any local Xbox deploy or F5, or activation fails with `0x8027025B` before
-  app code runs. This is the trap in `CLAUDE.md`'s environment section and the tree is on the wrong
-  side of it right now.
+- ✅ **`XboxMusicPlayer.csproj.user` is on `SideloadOnly` again** (confirmed 2026-08-17 building the
+  Windows sideload release below). If a future session finds it on `StoreOnly`, that's from a Store
+  package build in between — switch back before any local Xbox deploy or F5, or activation fails
+  with `0x8027025B` before app code runs. This is the trap in `CLAUDE.md`'s environment section.
+- ✅ **Windows sideload release published, 2026-08-17:** W1's second channel (self-signed
+  sideloadable MSIX on GitHub Releases) is built and live —
+  https://github.com/TheTriviali/lanternfish/releases/tag/v0.7.0.0. Full detail in `ROADMAP.md`'s
+  W1 section (signing, what's in the zip, what's still open — Store PC-visibility, `VisualizerDesktop`
+  bundling, keyboard-glyph default). **Install-flow not independently verified by any session** —
+  see that same section before treating it as done-done.
 - ⏳ **Noah owns:** the Store submission, listing copy, screenshots, and sourcing demo music.
 
 ### Demo music for screenshots — findings, so this is not re-derived
