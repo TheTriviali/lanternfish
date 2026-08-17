@@ -58,6 +58,58 @@ He reported all five from photographs of the running app and then confirmed each
 **Still unverified from that batch:** nothing Noah reported. The About pane's layout was never
 captured by a dev-box render, but he has now seen the build on hardware.
 
+⚠ **Landed AFTER that verification pass, so it is build-clean only: RS = Hide UI, LS = the
+visualizer diagnostics panel.** Hide UI's hint used to read `A`, which was never a binding (A is
+the generic "activate the focused element"). The diagnostics panel's old four-press LS/RS sequence
+had to go because `HandleDebugPanelShortcut` consumes *any* stick click, which would have made
+Hide UI unreachable. **Untested on a controller** — above all that RS restores the chrome *from*
+the hidden state, which is the entire reason its case sits above the `UiHidden` branch in
+`NowPlayingPage_KeyDown`. Full reasoning in `CLAUDE.md`'s Player gamepad-map section.
+
+`Lanternfish.Player.Logic/Player/PressSequenceRecognizer.cs` lost its only consumer in that change.
+It is portable and unit-tested, so it was left in place rather than deleted — **decide whether it
+goes**, don't just leave it drifting.
+
+## Going public — state as of 2026-08-17
+
+- ✅ **The repo is LIVE and PUBLIC: https://github.com/TheTriviali/lanternfish** (`main`, 5 commits
+  at time of writing). `README.md`, `SECURITY.md`, and `.github/ISSUE_TEMPLATE/` forms are in it.
+  ⚠ **Discussions is not enabled yet** and the issue-template `config.yml` already links to it, so
+  that link is currently dead — turn it on in Settings → Features. Topics are unset too.
+- ✅ **Privacy policy re-published** to the existing Gist
+  (`gist.github.com/TheTriviali/a17ed7ab742b24b5e707d7504e487108`), so the Partner Center URL is
+  unchanged. It had been stale since 2026-08-10 and did not disclose LRCLIB; it does now.
+- ✅ **Store package built:** `XboxMusicPlayer\AppPackages\XboxMusicPlayer_0.7.0.0_x64_bundle.msixupload`,
+  11.6 MB. Verified by opening it: Identity `Triviali.Lanternfish`, version `0.7.0.0`, 35 scene
+  `.cso`s, `XmpVisualizer.dll`, `TrivialiVisualizerEffect.winmd`. ⚠ The filename prefix changed
+  from the 0.5.1.0 upload (`Lanternfish_…` → `XboxMusicPlayer_…`); that is the csproj name, **not**
+  the Identity, which is unchanged. Noah is submitting it himself.
+- ⚠⚠ **`XboxMusicPlayer.csproj.user` is currently on `StoreOnly`.** Switch it back to
+  `SideloadOnly` before any local Xbox deploy or F5, or activation fails with `0x8027025B` before
+  app code runs. This is the trap in `CLAUDE.md`'s environment section and the tree is on the wrong
+  side of it right now.
+- ⏳ **Noah owns:** the Store submission, listing copy, screenshots, and sourcing demo music.
+
+### Demo music for screenshots — findings, so this is not re-derived
+
+Noah asked for freely-licensed music to populate screenshots, then took it over himself. What was
+learned before handing it back, worth keeping:
+
+- **"MIT music" does not exist in practice** — MIT is a software licence. The audio equivalents are
+  **CC0** (public domain) and **CC BY**. Avoid **`-NC`** (NonCommercial): harmless for screenshots,
+  but a problem the moment audio goes under a promo video.
+- **Lyrics for local files come from a same-stem sidecar** — `LocalFileSource.GetLyricsAsync` reads
+  `<same name>.lrc`, `.elrc`, or `.txt` next to the audio file. No server needed to demo lyrics.
+  ⚠ A **synced** `.lrc` needs timings that can only come from listening; a `.txt` sidecar renders
+  unsynced lyrics and is enough for a still screenshot.
+- **Where the CC music is:** the Internet Archive `netlabels` collection filtered by licence, e.g.
+  `https://archive.org/search?query=mediatype%3Aaudio+AND+collection%3Anetlabels+AND+licenseurl%3A%22http%3A%2F%2Fcreativecommons.org%2Flicenses%2Fby-sa%2F3.0%2F%22`
+  (~1,315 albums). ⚠ **The CC0 audio pool there is almost entirely sermons and podcasts, not
+  music** — do not repeat that search. For actual albums with good art use
+  **ektoplazm.com**; for **vocal** tracks with published lyrics use **ccmixter.org**.
+- ⚠ **Process note:** enumerating archive.org item metadata one HTTP call at a time is slow and was
+  a waste of a session. Hand Noah browsable search URLs first and let him pick.
+
 ## Previous checkpoint: five build-clean rounds on 2026-08-16, none re-rendered yet
 
 Same day (2026-08-16), in landing order — each is build-clean/portable-tests-green only, full

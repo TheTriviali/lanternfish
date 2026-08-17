@@ -45,12 +45,45 @@ or order*, this file wins; on *behavior*, the design doc wins.
 
 ---
 
+## ▶ NEXT UP — W1: a Windows/PC release
+
+**Set by Noah 2026-08-17**, immediately after 0.7.0 Alpha went public on GitHub and the Store
+package was handed to him: *"refocus on maybe building a release for windows too."* This is the
+active item; everything under DELEGATE NOW below it is done.
+
+**Note "maybe" — the shape is genuinely undecided, and picking it is the first task, not the
+implementation.** The app is a UWP x64 package that already *runs* on Windows, so this is a
+packaging-and-distribution question, not a porting one. ⚠ **Do not start building until the
+distribution channel is chosen**, because the channel decides everything else:
+
+| Channel | What it costs | What it implies |
+|---|---|---|
+| **Store, PC-visible** | Possibly nothing — the existing submission may already allow PC | No signing work at all; Microsoft signs it. Slowest to iterate, and puts PC users on the same review cadence as Xbox |
+| **Sideloadable MSIX on GitHub Releases** | Needs a signing certificate | A self-signed cert makes users install a certificate before the app — a real adoption cliff for a "moderately technical" audience. A real code-signing cert costs money annually |
+| **PC debug build bundled with `VisualizerDesktop`** | Already half-built | This is the one `CLAUDE.md` already anticipates ("planned to ship bundled with a PC debug build of Lanternfish on GitHub, the stated difference being keyboard glyphs on by default"). Aimed at scene authors and contributors, **not** at end users |
+
+⚠ **These are not mutually exclusive and are easy to conflate.** The third is a *developer* artifact
+and the first two are *product*. Decide which audience W1 is actually for before writing anything.
+
+**Open questions to answer first:**
+1. Is the current Store listing already PC-visible? (The README's issue template promises PC triage
+   either way — see the "Store listing refresh" note in the going-public plan.)
+2. If sideloading: self-signed with documented cert-install steps, or a paid cert?
+3. Does `VisualizerDesktop` ship in the same artifact as the app, or as its own download? It is
+   WinForms/D3D11 and needs a desktop .NET runtime the UWP package does not carry.
+4. Keyboard glyphs default-on for PC — `InputGlyphSettings` already supports the mode and Settings →
+   Input already exposes it, so this is a default, not a feature.
+
+⚠ **Known trap before any PC work:** `XboxMusicPlayer.csproj.user` is currently on **`StoreOnly`**
+(the Store package was built 2026-08-17). Anything that needs a locally runnable build must switch
+back to `SideloadOnly` first.
+
 ## ▶ DELEGATE NOW
 
 ⚠ **This section is an ordered sequence, not a parallel pool.** Status as of 2026-08-16, reconciled
 against HANDOFF's checkpoints: **R1–R7 are all built** (R1/R2/R6 verified per their rows; R3/R4/R5/R7
 are build-clean only, unverified lists in their own rows). **Nothing is queued in this section right
-now** — the next item needs Noah's own scoping call on one of the LATER items below.
+now** — W1 above is the active item.
 
 **Sequence set by Noah 2026-08-16**, after his own F5 pass on the Artist page: *"lets address the
 background, then work e2 and some more pending work, then we can work on adding a scraper."* All
