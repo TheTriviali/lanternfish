@@ -1,0 +1,1008 @@
+<title>Xbox Music Player — Home, Browse &amp; Search (Phase G)</title>
+<style>
+  :root {
+    --paper:      #F2F4F3;
+    --paper-2:    #E8ECEA;
+    --ink:        #1A211D;
+    --ink-2:      #4A574F;
+    --ink-3:      #7C8A82;
+    --rule:       #C9D2CD;
+    --rule-soft:  #DEE4E1;
+    --accent:     #2E7D4F;
+    --dim:        #B5622A;
+    --flag:       #A3341F;
+
+    --mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+
+    --scale: 1.5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #141A17; --paper-2: #1C2420; --ink: #E4EAE6; --ink-2: #A8B5AD;
+      --ink-3: #74837B; --rule: #2E3934; --rule-soft: #232C28;
+      --accent: #5FB981; --dim: #D98A4E; --flag: #E0705A;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #141A17; --paper-2: #1C2420; --ink: #E4EAE6; --ink-2: #A8B5AD;
+    --ink-3: #74837B; --rule: #2E3934; --rule-soft: #232C28;
+    --accent: #5FB981; --dim: #D98A4E; --flag: #E0705A;
+  }
+  :root[data-theme="light"] {
+    --paper: #F2F4F3; --paper-2: #E8ECEA; --ink: #1A211D; --ink-2: #4A574F;
+    --ink-3: #7C8A82; --rule: #C9D2CD; --rule-soft: #DEE4E1;
+    --accent: #2E7D4F; --dim: #B5622A; --flag: #A3341F;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans);
+         font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px 100px; }
+
+  .mast { padding: 48px 0 26px; border-bottom: 2px solid var(--ink); margin-bottom: 8px; }
+  .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
+             color: var(--dim); margin-bottom: 16px; }
+  h1 { font-size: clamp(26px, 4.5vw, 42px); line-height: 1.08; margin: 0 0 14px; font-weight: 700;
+       letter-spacing: -.02em; max-width: 26ch; }
+  .standfirst { font-size: 16.5px; color: var(--ink-2); max-width: 70ch; margin: 0; }
+
+  section { padding-top: 46px; }
+  .sec-head { display: flex; align-items: baseline; gap: 16px; border-bottom: 1px solid var(--rule);
+              padding-bottom: 10px; margin-bottom: 22px; }
+  .sec-num { font-family: var(--mono); font-size: 12px; color: var(--dim); letter-spacing: .1em; flex: none; }
+  h2 { font-size: clamp(19px, 2.4vw, 24px); margin: 0; font-weight: 650; letter-spacing: -.015em; }
+  h3 { font-size: 15.5px; margin: 28px 0 10px; font-weight: 650; }
+  p { max-width: 70ch; margin: 0 0 14px; }
+  ul, ol { max-width: 68ch; padding-left: 20px; margin: 0 0 14px; }
+  li { margin-bottom: 6px; }
+  code { font-family: var(--mono); font-size: .875em; background: var(--paper-2); padding: 1.5px 5px;
+         border-radius: 2px; border: 1px solid var(--rule-soft); }
+  pre { font-family: var(--mono); font-size: 12.5px; background: var(--paper-2);
+        border: 1px solid var(--rule-soft); padding: 14px 16px; overflow-x: auto; max-width: 76ch;
+        line-height: 1.7; }
+
+  .callout { border-left: 3px solid var(--accent); background: var(--paper-2); padding: 14px 18px;
+             margin: 18px 0; max-width: 76ch; }
+  .callout.q { border-left-color: var(--dim); }
+  .callout.f { border-left-color: var(--flag); }
+  .callout p:last-child { margin-bottom: 0; }
+  .callout .lbl { font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase;
+                  color: var(--accent); display: block; margin-bottom: 6px; }
+  .callout.q .lbl { color: var(--dim); }
+  .callout.f .lbl { color: var(--flag); }
+
+  .tbl-scroll { overflow-x: auto; margin: 16px 0 22px; }
+  table { border-collapse: collapse; width: 100%; min-width: 460px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+       color: var(--ink-3); border-bottom: 1px solid var(--rule); font-weight: 500; white-space: nowrap; }
+  td.key { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+
+  .screen-block { margin: 26px 0 38px; }
+  .screen-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 12px;
+                padding-bottom: 8px; border-bottom: 1px solid var(--rule-soft); }
+  .screen-cap .tag { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase;
+                     color: var(--paper); background: var(--ink); padding: 2px 7px; border-radius: 2px; }
+  .screen-cap .nm { font-weight: 650; font-size: 14.5px; }
+  .screen-cap .desc { color: var(--ink-3); font-size: 13px; }
+
+  .viewport { overflow-x: auto; padding-bottom: 6px; }
+  .stage { width: calc(960px * var(--scale)); height: calc(540px * var(--scale)); flex: none; position: relative; }
+  .tv { width: 960px; height: 540px; transform: scale(var(--scale)); transform-origin: top left;
+        position: relative; overflow: hidden; background: #07100C; color: #EAF2ED;
+        font-family: var(--sans); font-size: 13px; line-height: 1.3; }
+
+  /* ---- level 1: top-level tab row ---- */
+  .hdr { position: absolute; left: 48px; right: 48px; top: 24px; height: 30px;
+         display: flex; align-items: center; }
+  .tabs { display: flex; gap: 4px; flex: none; }
+  .tab { height: 30px; padding: 0 14px; border-radius: 3px; border: 1px solid transparent;
+         display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600;
+         color: rgba(234,242,237,.55); }
+  .tab .ico { font-size: 13px; line-height: 1; }
+  .tab.on { background: rgba(95,185,129,.14); border-color: #5FB981; color: #5FB981; }
+  .tab.foc { outline: 2px solid #5FB981; outline-offset: 1px; }
+  .hdr-right { display: flex; align-items: center; gap: 10px; flex: none; margin-left: auto; }
+  .sortcombo { height: 30px; min-width: 132px; padding: 0 10px; border: 1px solid #66EAF2ED; border-radius: 3px;
+               display: flex; align-items: center; justify-content: space-between; font-size: 11px;
+               color: rgba(234,242,237,.75); flex: none; }
+  .gear, .profile { width: 30px; height: 30px; border-radius: 15px; display: flex; align-items: center;
+                     justify-content: center; font-size: 13px; }
+  .gear { border: 1px solid #66EAF2ED; color: rgba(234,242,237,.75); }
+  .profile { background: #1E2C25; color: rgba(234,242,237,.75); font-size: 10.5px; font-weight: 700; }
+
+  /* ---- level 2: Browse subcategory row (text tabs, NOT pills) ---- */
+  .subrow { position: absolute; left: 48px; right: 48px; top: 62px; height: 20px;
+            display: flex; align-items: center; }
+  .subcats { display: flex; gap: 22px; flex: none; }
+  .subcat { font-size: 12.5px; color: rgba(234,242,237,.5); padding-bottom: 3px;
+            border-bottom: 2px solid transparent; }
+  .subcat.on { color: #EAF2ED; font-weight: 600; border-bottom-color: #5FB981; }
+  .subcat.ghost { color: rgba(234,242,237,.20); }
+  .subrow .spacer { flex: 1; min-width: 0; }
+  .subrow .prog { flex: none; font-size: 11px; color: rgba(234,242,237,.55); max-width: 330px;
+                  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* progress on Home, which has no subcategory row */
+  .progress { position: absolute; left: 48px; top: 72px; font-size: 11px; color: rgba(234,242,237,.55); }
+
+  /* ---- shelves ---- */
+  .shelves { position: absolute; left: 48px; top: 92px; width: 864px; height: 358px; overflow: hidden; }
+  .shelf { margin-bottom: 16px; }
+  .shelf-lbl { height: 15px; font-size: 12.5px; font-weight: 600; color: #EAF2ED;
+               display: flex; align-items: center; margin-bottom: 5px; }
+  .shelf-lbl .cnt { font-size: 10.5px; font-weight: 400; color: rgba(234,242,237,.42); margin-left: 8px; }
+  .shelf.selshelf .shelf-lbl { color: #5FB981; }
+  .strip { display: flex; gap: 24px; }
+  .stile { width: 96px; flex: none; }
+  .sart { width: 96px; height: 96px; border-radius: 3px; background: #1E2C25; position: relative;
+          display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .sart .mono { font-size: 26px; font-weight: 700; color: rgba(234,242,237,.30); }
+  .sart.a { background: linear-gradient(140deg,#2B4A3A,#16241D); }
+  .sart.b { background: linear-gradient(140deg,#3A3550,#1B1926); }
+  .sart.c { background: linear-gradient(140deg,#4A3A2B,#241C16); }
+  .sart.d { background: linear-gradient(140deg,#2B3F4A,#161F24); }
+  .sart.e { background: linear-gradient(140deg,#472B3A,#241620); }
+  .sart.heart { background: linear-gradient(140deg,#3E5C48,#1B2B21); }
+  .sart.heart .mono { font-size: 30px; color: rgba(234,242,237,.55); }
+  .stitle { font-size: 11.5px; line-height: 13px; margin-top: 4px; color: #EAF2ED;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ssub { font-size: 10px; line-height: 11px; color: rgba(234,242,237,.55);
+          white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stile.foc .sart { outline: 2px solid #5FB981; outline-offset: 2px; }
+  .stile.dim { opacity: .45; }
+  .pill-badge { position: absolute; left: 4px; bottom: 4px; font-size: 8.5px; padding: 1px 4px;
+                border-radius: 2px; background: rgba(7,16,12,.78); color: rgba(234,242,237,.8); }
+
+  /* ---- browse tile grid (131 / 144 - unchanged from shipped) ---- */
+  .grid { position: absolute; left: 48px; top: 92px; width: 864px; height: 358px; overflow: hidden; }
+  .grow { display: flex; gap: 13px; margin-bottom: 17px; }
+  .gtile { width: 131px; }
+  .gart { width: 131px; height: 131px; border-radius: 3px; background: #1E2C25;
+          display: flex; align-items: center; justify-content: center; }
+  .gart .mono { font-size: 34px; font-weight: 700; color: rgba(234,242,237,.28); }
+  .gtitle { font-size: 12px; line-height: 14px; margin-top: 6px; white-space: nowrap; overflow: hidden;
+            text-overflow: ellipsis; }
+  .gsub { font-size: 10.5px; color: rgba(234,242,237,.55); white-space: nowrap; overflow: hidden;
+          text-overflow: ellipsis; }
+  .gtile.foc .gart { outline: 2px solid #5FB981; outline-offset: 2px; }
+  .jump { position: absolute; right: 12px; top: 92px; width: 24px; height: 358px;
+          display: flex; flex-direction: column; align-items: center; gap: 1px;
+          font-size: 9px; color: rgba(234,242,237,.42); }
+  .jump span.on { color: #5FB981; font-weight: 700; }
+
+  /* ---- context menu overlay ---- */
+  .menu { position: absolute; width: 232px; background: #101B15; border: 1px solid rgba(234,242,237,.18);
+          border-radius: 4px; padding: 6px 0; }
+  .menu .mi { padding: 6px 14px; font-size: 11.5px; color: rgba(234,242,237,.82); }
+  .menu .mi.on { background: rgba(95,185,129,.16); color: #5FB981; }
+  .menu .sep { height: 1px; background: rgba(234,242,237,.12); margin: 5px 0; }
+  .menu .hd { padding: 2px 14px 7px; font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+              color: rgba(234,242,237,.38); }
+  .dimlayer { position: absolute; inset: 0; background: rgba(7,16,12,.72); }
+
+  /* ---- bottom chrome ---- */
+  .scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 128px;
+           background: linear-gradient(180deg, rgba(7,16,12,0) 0%, #07100C 30%, #07100C 100%); }
+  .strip-np { position: absolute; left: 48px; right: 48px; bottom: 44px; height: 46px;
+              border-top: 1px solid rgba(234,242,237,.14); display: flex; align-items: center; gap: 12px; }
+  .np-art { width: 32px; height: 32px; border-radius: 2px; background: #1E2C25; flex: none; }
+  .np-t { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np-s { font-size: 10px; color: rgba(234,242,237,.55); }
+  .np-time { margin-left: auto; font-family: var(--mono); font-size: 10.5px; color: rgba(234,242,237,.55); }
+  .hints { position: absolute; left: 48px; right: 48px; bottom: 14px; display: flex; font-size: 11px;
+           color: rgba(234,242,237,.55); }
+  .hints .l, .hints .c, .hints .r { display: flex; gap: 18px; }
+  .hints .c { margin: 0 auto; }
+  .hints .r { margin-left: auto; }
+  .hints b { font-weight: 400; color: rgba(234,242,237,.42); }
+
+  .ruler { position: absolute; color: #D98A4E; font-family: var(--mono); font-size: 9px; }
+  .ruler.v { border-left: 1px dashed rgba(217,138,78,.55); padding-left: 3px; }
+  .ruler.h { border-top: 1px dashed rgba(217,138,78,.55); padding-top: 1px; }
+
+  .legend { font-size: 12.5px; color: var(--ink-3); margin-top: 10px; max-width: 76ch; }
+  .legend b { color: var(--ink-2); font-weight: 600; }
+
+  .rev { background: var(--paper-2); border: 1px solid var(--rule); padding: 16px 20px; margin: 22px 0 0;
+         max-width: 78ch; }
+  .rev h3 { margin-top: 0; }
+</style>
+
+<div class="wrap">
+
+<div class="mast">
+  <div class="eyebrow">Design gate · Phase G · rev 2 · 2026-08-08</div>
+  <h1>Home, Browse, Search — a three-tab shell</h1>
+  <p class="standfirst">Cold launch currently drops you into a 4,288-album grid. This proposes what replaces
+  it: three top-level tabs, a Home page built from customisable horizontal shelves, and the persisted state
+  Home needs that does not exist yet. Nothing here is built. Per CLAUDE.md's own warning, the mockups are
+  illustrative and the arithmetic in §03 is the load-bearing part.</p>
+
+  <div class="rev">
+    <h3>What changed from rev 1</h3>
+    <p>Rev 1 proposed a flat row — <code>Home · Albums · Artists · Playlists</code> — and I argued against a
+    two-level nav on the grounds that it re-creates the mode-plus-sub-tab structure behind the 2026-08-08 bug
+    class. Noah overruled it with a better argument: a flat row must expose <em>Albums</em> and
+    <em>Artists</em> while hiding <em>Songs</em> until Phase E2, which is incoherent, and adding Songs later
+    makes six pills. Under a Browse container, Songs simply appears as a subcategory at E2 and the top row
+    never changes. Rev 1's §07.1 contradiction is dissolved rather than worked around.</p>
+    <p>The objection was concrete, so §02 gives the concrete answer: the two levels are owned by
+    <em>different mechanisms</em> — the navigation Frame and one enum — which makes the bug class
+    unrepresentable more strongly than the flat row did. Also settled: <b>Liked Songs is a Browse
+    subcategory</b>, not pinned inside Playlists (Noah, this session, superseding the earlier call), and
+    <b>Search is a top-level tab</b> rather than a search bar on Browse.</p>
+  </div>
+</div>
+
+<section>
+  <div class="sec-head"><span class="sec-num">01</span><h2>What this asks you to approve</h2></div>
+
+  <ol>
+    <li><b>Three top-level tabs — Home · Browse · Search — as three pages</b>, with Home the back-stack root
+    and a pop-don't-push rule between them. (§02)</li>
+    <li><b>Browse's subcategories are text tabs on a second row: Albums · Artists · Liked Songs ·
+    Playlists</b>, with Songs inserted at E2. Deliberately styled unlike the top-level pills. (§02, §07)</li>
+    <li><b>Shelf geometry: 96 epx art, 120 epx pitch, 7 tiles + a 24 epx peek of the 8th</b> — two shelves
+    fully visible with the third's label and a sliver of art below it. (§03)</li>
+    <li><b>Home is data-driven from a persisted shelf list</b> the user reorders and hides via Menu. Six
+    shelf kinds ship; "Top artists" does not, and §04 says why. (§04)</li>
+    <li><b>"Recently played" is new persisted state</b> in the Phase B personal file, recorded per
+    <em>container</em>, not per track. (§05)</li>
+  </ol>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">02</span><h2>The shell — and how two levels avoid the bug class</h2></div>
+
+  <h3>The rule that makes it safe</h3>
+
+  <p>The 2026-08-08 bug ("No liked songs yet" painted across the Albums grid) was possible because
+  <code>LibraryMode</code> and <code>MyMusicSection</code> were two independent fields <em>in the same
+  view-model</em>, and four content views were gated on one but not the other. Two levels of navigation are
+  not the hazard. <b>Two levels of navigation stored as two peer booleans in one place</b> is the hazard.</p>
+
+  <div class="callout"><span class="lbl">The structural rule for this shell</span>
+  <p><b>Each level of the hierarchy is owned by a different mechanism.</b> Level 1 is the navigation
+  <code>Frame</code> — <code>HomePage</code>, <code>BrowsePage</code>, <code>SearchPage</code> are separate
+  pages, and the platform guarantees exactly one is live. Level 2 is a single
+  <code>BrowseCategory</code> enum living only on <code>BrowsePage</code>'s view-model, and every content
+  view's visibility derives from that one enum and nothing else.</p>
+  <p>There is then no pair of app-level values that <em>can</em> disagree: Home cannot be showing while a
+  subcategory is selected, because Home is not a field. This is strictly stronger than rev 1's flat row,
+  where mode and sub-tab still both lived on <code>MainPage</code>.</p></div>
+
+  <p>Concretely, that means <code>MainPage</code> becomes <code>BrowsePage</code>: the Albums/Artists/My Music
+  pill row becomes the subcategory row, and the My Music mode plus its sub-tab strip are <b>deleted</b> —
+  Liked Songs and Playlists become peer subcategories. That is less work than rev 1, which needed a new
+  Liked Songs detail page in order to pin it inside Playlists.</p>
+
+  <div class="callout f"><span class="lbl">A live bug this deletes, found reading MainPage.xaml</span>
+  <p><code>SubTabPanel</code> is anchored <code>Margin="48,60,48,0"</code>, top-left, occupying roughly
+  y 60–80. <code>RefreshProgressText</code> is anchored <code>Margin="48,72,48,0"</code>, also top-left,
+  occupying roughly y 72–87. <b>During a crawl, in My Music mode, "Liked Songs" and "Adding
+  watch.dember.net — 1,240 albums so far…" overprint each other.</b> Same family as the two red error lines
+  that were anchored to an identical spot and fixed earlier today. Found by reading, not on hardware.</p>
+  <p>The fix is structural rather than a nudged margin, and §07's zoned subcategory row is it.</p></div>
+
+  <h3>Navigation and the back stack</h3>
+
+  <p>Three top-level destinations need a rule, or the stack grows without bound as the user ping-pongs
+  between tabs.</p>
+
+  <pre>Activating a top-level tab:
+  target already in the back stack  →  GoBack() to it
+  otherwise                        →  Navigate(target)   (a push)</pre>
+
+  <p>Each of the three appears at most once, so the stack is bounded at
+  <code>Home → &lt;tab&gt; → &lt;detail…&gt;</code>. Home stays the root because launch navigates there
+  first. Traversals behave the way a person expects:</p>
+
+  <div class="tbl-scroll"><table>
+    <tr><th>Sequence</th><th>Stack after</th><th>B goes to</th></tr>
+    <tr><td>launch</td><td class="key">[Home]</td><td>nothing — already guarded on <code>CanGoBack</code></td></tr>
+    <tr><td>Home → Browse → Album</td><td class="key">[Home, Browse, Album]</td><td>Browse, then Home</td></tr>
+    <tr><td>Home → Browse → Search</td><td class="key">[Home, Browse, Search]</td><td>Browse ✓</td></tr>
+    <tr><td>…then Browse tab</td><td class="key">[Home, Browse]</td><td>Home — pops, does not push</td></tr>
+    <tr><td>Home → Search → Home tab</td><td class="key">[Home]</td><td>nothing</td></tr>
+  </table></div>
+
+  <p>Browse's subcategory switches never navigate — they are mode switches on one page, exactly as
+  Albums ↔ Artists is today, so they cost nothing and add no stack.</p>
+
+  <div class="callout q"><span class="lbl">Constraint Phase H inherits</span>
+  <p>Onboarding must finish with <code>Navigate(typeof(HomePage))</code> <em>and clear</em>
+  <code>rootFrame.BackStack</code>. Without the clear, B on Home walks a brand-new user back into the
+  welcome flow.</p></div>
+
+  <h3>Icons, and what they cost</h3>
+
+  <p>The top row is icon + label; the subcategory row is text only. That difference is doing real work —
+  the two rows must never be mistaken for each other, and glyph-vs-no-glyph reads at ten feet far better
+  than a size difference would.</p>
+
+  <p>The app currently draws its gear as a literal <code>&#x2699;</code> in the default font. Plain Unicode
+  has no usable monochrome house or magnifier (the obvious candidates are emoji and would render in colour),
+  so these should come from <b>Segoe MDL2 Assets</b>, which is present on Windows and Xbox:
+  Home <code>E80F</code>, Library <code>E8F1</code>, Search <code>E721</code>. Worth confirming each glyph
+  against the font at implementation rather than trusting this list — and worth switching the gear to
+  <code>E713</code> at the same time so the row is one font.</p>
+
+  <p>Worst-case header width, since CLAUDE.md requires this check and it is now the binding constraint —
+  measured as 12.5px SemiBold plus a 13px glyph, 6 epx gap, 28 epx padding:</p>
+
+  <div class="tbl-scroll"><table>
+    <tr><th>Zone</th><th>Contents</th><th>epx</th></tr>
+    <tr><td>Left</td><td>Home · Browse · Search, icon + label</td><td>~262 + 8 spacing = <b>270</b></td></tr>
+    <tr><td>Right</td><td>sort combo (Albums / Liked only) 132 + 10 gap</td><td><b>142</b></td></tr>
+    <tr><td>Right</td><td>gear + profile incl. its 16 left margin</td><td><b>86</b></td></tr>
+    <tr><td colspan="2"><b>Worst case</b></td><td><b>498</b> of 864 — 366 epx spare</td></tr>
+  </table></div>
+
+  <p>This is the version of the top row that stops changing: adding Songs, or any future browse cut, touches
+  only the subcategory row. Rev 1's flat row reached ~777 of 864 once Songs landed, which was the other half
+  of why the flat shape was wrong.</p>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">03</span><h2>Home — shelf geometry</h2></div>
+
+  <p>The vertical budget is the whole problem. Fixed chrome on the 960×540 canvas, taken from
+  <code>MainPage.xaml</code> rather than re-guessed:</p>
+
+  <div class="tbl-scroll"><table>
+    <tr><th>Band</th><th>y</th><th>Source</th></tr>
+    <tr><td>Top-level tab row</td><td class="key">24 – 54</td><td><code>Margin="48,24,48,0"</code>, height 30</td></tr>
+    <tr><td>Status row</td><td class="key">62 – 82</td><td>Same three-zone Grid as Browse's subcategory row (§07), but with the tabs zone empty — so crawl progress sits in the <b>same place on every tab</b> instead of jumping when you switch. Noah's call, 2026-08-08.</td></tr>
+    <tr><td><b>Content band</b></td><td class="key"><b>92 – 450</b></td><td>The <code>Margin="48,92,48,90"</code> every grid already uses. <b>358 epx.</b></td></tr>
+    <tr><td>Scrim reaches full opacity</td><td class="key">450.4</td><td>Existing gradient, unchanged</td></tr>
+    <tr><td>Now Playing strip</td><td class="key">450 – 496</td><td><code>Margin="48,0,48,44"</code>, height 46</td></tr>
+    <tr><td>Hint bar</td><td class="key">~510 – 524</td><td><code>Margin="48,0,48,14"</code></td></tr>
+  </table></div>
+
+  <h3>Solving for tile size</h3>
+
+  <p>The requirement that fixes every other number: <b>two shelves fully visible, plus the third shelf's
+  label and enough of its art to read as "there is more below."</b> One-and-a-bit shelves looks broken;
+  three full shelves forces art too small to recognise at ten feet.</p>
+
+  <pre>shelf block = 15 (label) + 5 (gap) + tile + 16 (gap to next shelf)
+tile        = art + 4 + 13 (title) + 11 (subtitle)
+
+2 × block + 15 (3rd label) + 18 (3rd art peek)  ≤  358
+2 × (art + 64)                                  ≤  325
+art                                             ≤  98.5   →  <b>art = 96</b></pre>
+
+  <div class="tbl-scroll"><table>
+    <tr><th>Element</th><th>y</th></tr>
+    <tr><td>Shelf 1 — label / art / text</td><td class="key">92–107 · 112–208 · 212–236</td></tr>
+    <tr><td>Shelf 2 — label / art / text</td><td class="key">252–267 · 272–368 · 372–396</td></tr>
+    <tr><td>Shelf 3 — label / art</td><td class="key">412–427 · 432–450 <span style="color:var(--dim)">(18 epx visible, fading under the scrim)</span></td></tr>
+  </table></div>
+
+  <h3>Solving for horizontal pitch</h3>
+
+  <p>Same trap as the album grid twice over (CLAUDE.md's grid-tile-math entry): <b>pitch is the slot, art is
+  the content</b>, and the gutter lives in the slot, never as a container margin. A shelf additionally wants
+  a deliberate <em>partial</em> tile at the right edge — that peek is the only affordance saying the row
+  scrolls, since there is no scrollbar at ten feet.</p>
+
+  <div class="tbl-scroll"><table>
+    <tr><th>Pitch</th><th>Full tiles</th><th>Peek</th><th>Reads as</th></tr>
+    <tr><td class="key">112</td><td>7 (784)</td><td>80 epx = 83% of a tile</td><td>a clipped 8th tile — looks like a bug</td></tr>
+    <tr><td class="key">116</td><td>7 (812)</td><td>52 = 54%</td><td>ambiguous</td></tr>
+    <tr><td class="key"><b>120</b></td><td><b>7 (840)</b></td><td><b>24 = 25%</b></td><td><b>deliberate peek ✓</b></td></tr>
+    <tr><td class="key">144 (browse grid's)</td><td>6 (864)</td><td>0</td><td>no scroll affordance at all</td></tr>
+  </table></div>
+
+  <p><b>Pitch 120 = 96 art + 24 gutter.</b> Tiles at x = 0, 120, … 720; the 7th ends at 816; the 8th begins
+  at 840 and shows 24 epx before the viewport edge at 864.</p>
+
+  <div class="callout"><span class="lbl">Why shelf tiles are smaller than browse tiles</span>
+  <p>96 against the browse grid's 131 is not an inconsistency to fix. A shelf's job is density — 7 items per
+  row against the grid's 6, over several rows of different <em>kinds</em> of thing. At 96 epx a tile is 192
+  physical px on a 1080p TV and 384 on 4K, comfortably above where cover art stops being recognisable, and
+  the art cache's existing 300px grid decode cap covers both sizes so no new cache key appears. What must
+  not diverge is the gutter <em>discipline</em>: no container margin, gutter in the slot, tile centred in
+  the slot.</p></div>
+
+  <h3>Scrolling and focus</h3>
+
+  <ul>
+    <li>One vertical <code>ScrollViewer</code> over the shelf stack; each shelf its own horizontal
+    <code>ListView</code> with an <code>ItemsStackPanel</code>, scrolling independently. UWP's own focus
+    navigation supplies bring-into-view on Right, so nothing is hand-wired.</li>
+    <li>Each shelf keeps its own offset. Moving down from a shelf scrolled far right lands on whatever is
+    geometrically below you — correct at ten feet, and free from XYFocus.</li>
+  </ul>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">04</span><h2>The shelf catalog, and making Home customisable</h2></div>
+
+  <p>Noah's framing — <em>bring the most functionality the user needs to the Home screen; if they need
+  something more specific, they go to Browse</em> — makes the shelf list the centre of the design rather
+  than a nicety. Home has to earn being the thing you land on.</p>
+
+  <h3>Rendering from a persisted list is the cheap 90%</h3>
+
+  <p>Driving the shelf stack from a persisted <code>{ kind, enabled, order }</code> list instead of a
+  hardcoded sequence costs almost nothing, because that loop is being written either way, and the list goes
+  in the same personal-library document as <code>RecentEntry</code> (§05). <b>The expensive part is the
+  editor, and the proposal is not to build one.</b></p>
+
+  <p>Instead: <b>Menu on any shelf → Move up · Move down · Hide this shelf</b>, plus a
+  <b>Show hidden shelves…</b> entry to bring one back. <code>ContextMenuControl</code> already exists and is
+  already used on Home for item actions, so this is a handful of menu items rather than a Settings screen or
+  a drag-and-drop interaction. It is also better: you reorder the thing while looking at it.</p>
+
+  <p>Menu is contextual, so it needs to serve two scopes on one press. Proposal: the menu opens with the
+  focused <em>item's</em> actions and a <code>Shelf ▸</code> section beneath them, rather than a mode
+  toggle — one press, no ambiguity about which scope you are in. Mockup G-4.</p>
+
+  <h3>What can actually be a shelf</h3>
+
+  <div class="tbl-scroll"><table>
+    <tr><th>Shelf</th><th>Backing data</th><th>Cost</th></tr>
+    <tr><td><b>Recently played</b></td><td><code>RecentEntry</code> — §05</td><td>new state</td></tr>
+    <tr><td><b>Recently added</b></td><td><code>Album.DateCreated</code>, populated by all three sources</td><td>free</td></tr>
+    <tr><td><b>Your playlists</b></td><td><code>PersonalLibraryService.Playlists</code></td><td>free</td></tr>
+    <tr><td><b>Liked songs</b> (most recent first)</td><td><code>LikeEntry</code> already carries timestamps</td><td>free</td></tr>
+    <tr><td><b>Recently played artists</b></td><td>falls out of <code>RecentEntry.Kind == Artist</code></td><td>free</td></tr>
+    <tr><td><b>From your library</b> (random sample)</td><td><code>MusicLibrary.Albums</code></td><td>free</td></tr>
+  </table></div>
+
+  <div class="callout f"><span class="lbl">"Top artists" is not shippable in G, and shouldn't fake it</span>
+  <p>Top-anything needs play counts, which do not exist anywhere in this app. <code>RecentEntry</code> is a
+  12-entry container-level history, not a counter — "top" derived from it would mean "what you happened to
+  start in the last few days," presented with the authority of a statistic. Recording a per-container
+  <code>PlayCount</code> alongside the history is a small addition, but the shelf should not appear until
+  those counts have accumulated real data. <b>"Recently played artists" is the honest version and ships
+  now</b>; "Top artists" becomes available later without a schema change if the counter goes in during G.</p></div>
+
+  <h3>Default order, and the empty cases</h3>
+
+  <p>Default: Recently played · Recently added · Your playlists · Liked songs · From your library.
+  <b>Recently played artists</b> ships hidden by default — six shelves out of the box is more scrolling than
+  a default should ask for, and its whole point is that it is one Menu press away.</p>
+
+  <p><b>An empty shelf is omitted entirely</b>, never shown empty or disabled — the rule Decision 4 applies
+  to All Songs and Phase C applied to the My Music pill. There is no "you have no recently played music"
+  row; the shelves below simply move up. The consequence worth stating plainly is what a new user sees on
+  their first launch after onboarding: <b>Recently added, then From your library</b>, both populated the
+  moment the first crawl page lands. That is the entire reason the random shelf exists — it is the only one
+  whose emptiness is impossible while a source has albums.</p>
+
+  <p>It is not filler, either. Against a 4,288-album library the real problem is that you have forgotten most
+  of what you own, and a random sample answers "I want music in ten seconds" better than any browse cut.</p>
+
+  <h3>The randomness has to be frozen</h3>
+
+  <div class="callout f"><span class="lbl">Load-bearing — this is a focus bug if implemented naively</span>
+  <p>A crawl publishes roughly once a second and every publish rebuilds the bound collections. If the random
+  shelf re-samples on each rebuild, tiles reshuffle under the player's thumb about once a second and the
+  focused container is destroyed each time. <b>The sample is drawn once when Home is entered and held for
+  that page instance</b>; later publishes reconcile the frozen id list against the live index. Re-entering
+  Home draws a fresh sample — that is the intended "it changes when you come back" behaviour.</p>
+  <p>The freeze also decides when the shelf may appear: a sample over 1,240 of an eventual 4,288 albums is
+  worse than none, so it is <b>withheld while any source is actively crawling</b> and drawn once the library
+  settles.</p></div>
+
+  <p>Every other shelf goes through <code>ViewModels/AlbumTileReconciler.cs</code> — the existing O(n)
+  reconcile-in-place algorithm <code>ArtistPage</code> already reuses. No <code>Clear()</code>, per the
+  standing rule. "Recently added" also needs the total-order tiebreak that rule requires:
+  <code>DateCreated desc (nulls last), then Id ordinal</code>. Without the <code>Id</code> tiebreak, albums
+  sharing a timestamp — common, since a batch copied to a USB drive at once carries near-identical
+  <code>StorageFile.DateCreated</code> — can swap places between rebuilds and become focus-moving
+  <code>Move</code> operations for nothing.</p>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">05</span><h2>"Recently played" — the one new piece of state</h2></div>
+
+  <div class="callout f"><span class="lbl">Naming — deliberate deviation from the brief</span>
+  <p>COMBINED-PLAN calls this shelf <b>"Jump back in."</b> Proposing <b>"Recently played"</b>, because "jump
+  back in" promises resume, and queue-and-position resume is an explicitly deferred future feature that does
+  not exist. A on one of these tiles opens the album; X plays it <em>from the start</em>. The other name
+  would be the shelf itself telling a lie, same family as a letter rail over a recency-ordered list. Rename
+  it back when resume ships.</p></div>
+
+  <p>A new <code>RecentEntry</code> in the portable <code>Lanternfish.Personal</code> assembly, added to
+  <code>PersonalLibraryDocument</code> beside <code>Playlists</code> and <code>Likes</code>, with
+  <code>CurrentSchemaVersion</code> bumped 1 → 2. Hand-written
+  <code>Utf8JsonWriter</code>/<code>JsonDocument</code> like everything else in that file — never
+  <code>JsonSerializer</code>. Portable, so it is unit-testable the way <code>PersonalLibraryEdits</code> is.</p>
+
+  <pre>RecentEntry
+  entryId
+  kind          Album | Artist | Playlist
+  containerKey  merged album key / normalized artist key / playlistId
+  title         display snapshot
+  subtitle      display snapshot
+  playedAtUtc
+  playCount     incremented, not yet surfaced - see §04's "Top artists" note</pre>
+
+  <p>Identity plus a display snapshot, no resolved URIs — the rule Decision 2 sets for
+  <code>PlaylistEntry</code>, for the same reason: the source may be offline or removed by the time you come
+  back.</p>
+
+  <h3>Art, without a second art path</h3>
+
+  <p>The entry stores <em>no</em> art reference. On render the shelf looks <code>containerKey</code> up in
+  the live merged index and reuses the existing <code>AlbumTileViewModel</code> art path verbatim — same
+  <code>ArtCache</code>, same <code>(SourceId, itemId, cap)</code> disk key, same
+  <code>ContainerContentChanging</code> realize/release discipline. A miss (source disabled, server gone,
+  album deleted) renders the existing monogram fallback at 45% opacity and X reports "unavailable" rather
+  than failing silently — honest about a missing source instead of quietly dropping rows, and no new caching
+  or decode code exists at all.</p>
+
+  <h3>When an entry is recorded</h3>
+
+  <p><b>On a container starting playback</b> — album played from the grid or an album page, artist via
+  <code>ArtistPlaybackHelper</code>, playlist, or Liked Songs. Not per track, and explicitly not on "Play
+  next" or "Add to queue", which are queue edits rather than statements of intent.</p>
+
+  <p>That is not only semantics. <code>PersonalLibraryStore</code> writes the entire document on every
+  mutation, so hanging history off <code>PlaybackEngine.CurrentTrackChanged</code> would rewrite the whole
+  playlists-and-likes file once per track, forever. Container-level recording is a handful of writes per
+  session. Dedupe by <code>(kind, containerKey)</code>, moving an existing entry to the front and
+  incrementing its count rather than appending; cap the list at 12.</p>
+
+  <div class="callout"><span class="lbl">Resolved 2026-08-08 — the rule stays absolute</span>
+  <p>Rev 1 proposed carving out history writes as the one persist failure that stays silent. <b>Noah's call:
+  no exception</b> — a failed history write surfaces like every other one. Instead, every surfaced failure
+  now carries an <b>error code</b> so it is identifiable in a bug report rather than merely visible (§06).</p></div>
+
+  <p>Menu on a Recently played tile also gets <b>Remove from Recently played</b>. Without it, history is a
+  list the user writes to and can never edit.</p>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">06</span><h2>Error codes</h2></div>
+
+  <p>Noah's ask, 2026-08-08: every failure the user can see should be identifiable in a GitHub issue or a
+  review, not just visible. Today a failure surfaces as prose — <em>"Couldn't save your playlist."</em> —
+  which tells you a category and nothing about which of several call sites produced it.</p>
+
+  <div class="tbl-scroll"><table>
+    <tr><th>Rule</th><th>Detail</th></tr>
+    <tr><td>Format</td><td class="key">XMP-&lt;AREA&gt;&lt;nn&gt;</td></tr>
+    <tr><td>Areas</td><td><code>SRC</code> connect/source · <code>LIB</code> crawl/index · <code>PER</code> personal store · <code>PLY</code> playback · <code>ART</code> art cache · <code>CFG</code> settings/registry · <code>AUT</code> auth</td></tr>
+    <tr><td>User-visible</td><td>Appended in parentheses: <em>"Couldn't save your playlist. (XMP-PER03)"</em></td></tr>
+    <tr><td>Log</td><td>Same code plus the exception type/message, so a quoted code lands on one call site</td></tr>
+    <tr><td>Storage</td><td>One central append-only file of <code>const string</code>s, one per code, each with a one-line doc comment. Plain consts, <b>not</b> an enum — no reflection, safe under .NET Native.</td></tr>
+  </table></div>
+
+  <div class="callout f"><span class="lbl">The rule that makes codes worth having</span>
+  <p><b>Never renumber, never reuse.</b> A code retired from the codebase stays in the file marked retired.
+  The entire value is that an issue filed a year ago still resolves to the same call site, and that only
+  holds if codes are assigned by a person exactly once. Specifically: <b>do not derive them</b> from
+  exception type names, file paths, or hashes — anything derived silently changes when the code is
+  refactored, which is precisely when a stale bug report is being read.</p></div>
+
+  <p>Scope note: Phase G introduces the file and uses it for the paths it touches (personal-store persists
+  including history, and the crawl/publish path). Retrofitting every existing error site is a separate sweep
+  — worth doing, but not smuggled into this phase.</p>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">07</span><h2>Browse — and the zoned subcategory row</h2></div>
+
+  <p><code>BrowsePage</code> is today's <code>MainPage</code> with the mode pills demoted to a second row and
+  the My Music mode deleted. Subcategories: <b>Albums · Artists · Liked Songs · Playlists</b>, with
+  <b>Songs</b> inserted after Artists at Phase E2.</p>
+
+  <p>The subcategory row is <b>a real three-zone <code>Grid</code> (<code>Auto</code> / <code>*</code> /
+  <code>Auto</code>)</b>, not two independently top-left-anchored elements:</p>
+
+  <pre>y 62–82   [ subcategory tabs ]   [ elastic spacer ]   [ crawl progress ]
+            Auto                     *                    Auto, MaxWidth 330, trimmed</pre>
+
+  <p>That is the same pattern the hint bars were converted to, and it is what structurally fixes the
+  overlap in §02: the elastic middle column absorbs every width combination, and if the two ever did meet,
+  the progress column trims rather than overprints. Worst case is roughly 375 epx of tabs against 330 of
+  progress text — 705 of 864, so they do not even come close today.</p>
+
+  <p>Content stays at <code>Margin="48,92,48,90"</code>, so the shipped 131/144/6-column/864-box tile math,
+  the jump bar's <code>Margin="0,92,12,90"</code>, the scrim and the strip are all untouched. The
+  subcategory row fits in the band the crawl-progress line used to sit in alone.</p>
+
+  <p>Per-subcategory chrome is unchanged from what ships today: the Albums sort combo and the Liked Songs
+  sort combo stay in the <em>top</em> row's right zone (mutually exclusive, as now), which keeps them out of
+  contention with the progress text. The jump bar keeps its existing gating — Albums under the Title sort,
+  Artists, and Liked Songs under Title.</p>
+
+  <h3>Where Browse lands</h3>
+
+  <p>Browse remembers its last subcategory, persisted, so returning from an album lands where you were and a
+  relaunch does too. First ever entry is Albums.</p>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">08</span><h2>Search — a tab and a button, not either/or</h2></div>
+
+  <p>Search becomes the third top-level tab, and <b>Y still opens Search from anywhere</b>. These are not
+  competing options:</p>
+
+  <ul>
+    <li><b>Y is the speed affordance</b> — one press from any screen, and the Xbox platform convention
+    CLAUDE.md locks app-wide. Nothing in a nav row can beat it, so it does not get removed.</li>
+    <li><b>The magnifier is the discovery affordance</b> — Y is invisible unless you read the hint bar,
+    which a new player does not. Same shape as Settings having a visible gear.</li>
+  </ul>
+
+  <p>A tab also beats the search-bar-on-Browse option that was considered and dropped: a bar would cost
+  vertical band in every browse subcategory, out of a 358 epx budget that is already the binding constraint,
+  and it would still need a press to reach. Activating the Search tab puts focus straight in the query box —
+  one press worse than Y, zero worse than the bar.</p>
+
+  <p>Phase E1 rebuilds <code>SearchPage</code> as a real multi-entity surface (songs / albums / artists /
+  playlists) and lands before G, so by the time this tab exists it has something worth showing. Reaching
+  Search via the tab rather than Y changes nothing about the page itself except that B returns to whichever
+  tab pushed it (§02).</p>
+
+  <div class="callout q"><span class="lbl">Small consequence worth noting</span>
+  <p>The hint bar currently advertises <code>Y Search</code> on every browsing screen. On the Search page
+  itself that entry should drop, and <code>Home</code>'s hint bar keeps it. Trivial, but it is exactly the
+  kind of per-screen hint-bar drift that has needed hand-nudging before — the shared three-zone bottom
+  chrome should take the entries as data rather than each page re-listing them.</p></div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">09</span><h2>Controller map and focus behaviour</h2></div>
+
+  <div class="tbl-scroll"><table>
+    <tr><th>Input</th><th>On Home</th><th>Note</th></tr>
+    <tr><td class="key">A</td><td>Open the item (album → AlbumPage, artist → ArtistPage, playlist → PlaylistPage)</td><td>Free via <code>IsItemClickEnabled</code></td></tr>
+    <tr><td class="key">B</td><td>Nothing — Home is the stack root</td><td>Already guarded on <code>CanGoBack</code>; no change</td></tr>
+    <tr><td class="key">X</td><td>Play now</td><td>Album/playlist reuse existing helpers; artist uses <code>ArtistPlaybackHelper</code></td></tr>
+    <tr><td class="key">Y</td><td>Search</td><td>App-wide, unchanged — see §08</td></tr>
+    <tr><td class="key">View</td><td>Now Playing</td><td>App-wide, unchanged</td></tr>
+    <tr><td class="key">Menu</td><td>Item actions, plus a <code>Shelf ▸</code> section (move / hide)</td><td>Reuses <code>ContextMenuControl</code>; §04, mockup G-4</td></tr>
+    <tr><td class="key">LB / RB</td><td>Previous / next shelf</td><td>Free on Home — no jump bar here. Keeps LB/RB meaning "step along the current axis", as on Browse and the queue.</td></tr>
+    <tr><td class="key">D-pad ↑↓</td><td>Between shelves; ↑ from shelf 1 reaches the tab row</td><td>Geometry</td></tr>
+    <tr><td class="key">D-pad ←→</td><td>Within a shelf; ← at the left end does not escape to another shelf</td><td>List navigation</td></tr>
+  </table></div>
+
+  <div class="callout f"><span class="lbl">Load-bearing — restore focus by identity, not index</span>
+  <p>Home is the hub, so you return to it constantly, and <code>NavigationCacheMode</code> stays
+  <code>Disabled</code> (enabling it for Home would reopen the leak class CLAUDE.md documents — a cached
+  page never fires <code>Unloaded</code> and never disposes its view-model). Home is therefore rebuilt every
+  return and focus must be restored explicitly from a record held in an app-lifetime singleton.</p>
+  <p>The trap: restoring by <code>(shelfIndex, itemIndex)</code> is wrong in the most common case of all.
+  You play an album, come back, and that album is now <em>first</em> in Recently played — so the remembered
+  index points at something else, and the shelf may not have existed at all before you played something.
+  Restore by <b>(shelf kind, item key)</b>, falling back to the same index within that shelf, falling back
+  to the first item of the first shelf. Restoration runs through <code>FocusHelpers.EnsureListFocus</code>
+  so it inherits the dispatcher-defer fix — a synchronous <code>Focus()</code> before layout has realized a
+  container returns <code>false</code> and silently does nothing, which is the exact bug already fixed once
+  here.</p></div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">10</span><h2>Mockups</h2></div>
+
+  <p class="legend"><b>Illustrative art, measured layout.</b> Colours and album names are decorative; the
+  positions, sizes and pitches are the §03 numbers. Dashed orange marks are rulers, not UI.</p>
+
+  <div class="screen-block">
+    <div class="screen-cap"><span class="tag">G-1</span><span class="nm">Home — settled library</span>
+      <span class="desc">history, playlists and likes present; five shelves, two and a bit visible</span></div>
+    <div class="viewport"><div class="stage"><div class="tv">
+
+      <div class="hdr">
+        <div class="tabs">
+          <div class="tab on"><span class="ico">⌂</span>Home</div>
+          <div class="tab"><span class="ico">▤</span>Browse</div>
+          <div class="tab"><span class="ico">⌕</span>Search</div>
+        </div>
+        <div class="hdr-right"><div class="gear">⚙</div><div class="profile">ND</div></div>
+      </div>
+
+      <div class="shelves">
+        <div class="shelf">
+          <div class="shelf-lbl">Recently played</div>
+          <div class="strip">
+            <div class="stile foc"><div class="sart a"><span class="mono">K</span></div><div class="stitle">Kid A</div><div class="ssub">Radiohead</div></div>
+            <div class="stile"><div class="sart b"><span class="mono">L</span></div><div class="stitle">Late Night Tales</div><div class="ssub">Playlist · 42 songs</div></div>
+            <div class="stile"><div class="sart c"><span class="mono">S</span></div><div class="stitle">Spirit of Eden</div><div class="ssub">Talk Talk</div></div>
+            <div class="stile"><div class="sart d"><span class="mono">B</span></div><div class="stitle">Boards of Canada</div><div class="ssub">Artist</div></div>
+            <div class="stile dim"><div class="sart"><span class="mono">M</span><span class="pill-badge">unavailable</span></div><div class="stitle">Mezzanine</div><div class="ssub">Massive Attack</div></div>
+            <div class="stile"><div class="sart e"><span class="mono">V</span></div><div class="stitle">Vespertine</div><div class="ssub">Björk</div></div>
+            <div class="stile"><div class="sart a"><span class="mono">I</span></div><div class="stitle">In Rainbows</div><div class="ssub">Radiohead</div></div>
+            <div class="stile"><div class="sart b"><span class="mono">A</span></div><div class="stitle">Amnesiac</div><div class="ssub">Radiohead</div></div>
+          </div>
+        </div>
+
+        <div class="shelf">
+          <div class="shelf-lbl">Recently added</div>
+          <div class="strip">
+            <div class="stile"><div class="sart c"><span class="mono">Á</span></div><div class="stitle">Ágætis byrjun</div><div class="ssub">Sigur Rós</div></div>
+            <div class="stile"><div class="sart d"><span class="mono">T</span></div><div class="stitle">Third</div><div class="ssub">Portishead</div></div>
+            <div class="stile"><div class="sart e"><span class="mono">S</span></div><div class="stitle">Selected Ambient…</div><div class="ssub">Aphex Twin</div></div>
+            <div class="stile"><div class="sart a"><span class="mono">L</span></div><div class="stitle">Loveless</div><div class="ssub">My Bloody Valentine</div></div>
+            <div class="stile"><div class="sart b"><span class="mono">H</span></div><div class="stitle">Homogenic</div><div class="ssub">Björk</div></div>
+            <div class="stile"><div class="sart c"><span class="mono">R</span></div><div class="stitle">Rounds</div><div class="ssub">Four Tet</div></div>
+            <div class="stile"><div class="sart d"><span class="mono">M</span></div><div class="stitle">Music Has The Right…</div><div class="ssub">Boards of Canada</div></div>
+            <div class="stile"><div class="sart e"><span class="mono">E</span></div><div class="stitle">Endtroducing</div><div class="ssub">DJ Shadow</div></div>
+          </div>
+        </div>
+
+        <div class="shelf">
+          <div class="shelf-lbl">Your playlists <span class="cnt">6</span></div>
+          <div class="strip">
+            <div class="stile"><div class="sart heart"><span class="mono">♥</span></div></div>
+            <div class="stile"><div class="sart c"></div></div>
+            <div class="stile"><div class="sart d"></div></div>
+            <div class="stile"><div class="sart e"></div></div>
+            <div class="stile"><div class="sart a"></div></div>
+            <div class="stile"><div class="sart b"></div></div>
+            <div class="stile"><div class="sart c"></div></div>
+            <div class="stile"><div class="sart d"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="ruler v" style="left:912px;top:92px;height:358px;"></div>
+      <div class="ruler" style="left:812px;top:60px;">7 tiles · 840 · peek 24</div>
+      <div class="ruler h" style="left:48px;top:450px;width:864px;">y 450 — content clip / strip top</div>
+
+      <div class="scrim"></div>
+      <div class="strip-np">
+        <div class="np-art"></div>
+        <div><div class="np-t">Everything In Its Right Place</div><div class="np-s">Radiohead — Kid A</div></div>
+        <div class="np-time">1:42 / 4:11</div>
+      </div>
+      <div class="hints">
+        <div class="l"><span>A <b>Open</b></span><span>X <b>Play</b></span><span>Y <b>Search</b></span></div>
+        <div class="c"><span>View <b>Now Playing</b></span><span>Menu <b>Options</b></span></div>
+        <div class="r"><span>LB / RB — shelf</span></div>
+      </div>
+
+    </div></div></div>
+    <p class="legend">Glyphs here are stand-ins for Segoe MDL2 <code>E80F</code> / <code>E8F1</code> /
+    <code>E721</code> (§02). The dimmed <em>Mezzanine</em> tile is a history entry whose source is currently
+    unreachable: it stays visible with a badge rather than disappearing.</p>
+  </div>
+
+  <div class="screen-block">
+    <div class="screen-cap"><span class="tag">G-2</span><span class="nm">Home — first launch after onboarding</span>
+      <span class="desc">no history, no likes, no playlists; those shelves omitted entirely</span></div>
+    <div class="viewport"><div class="stage"><div class="tv">
+
+      <div class="hdr">
+        <div class="tabs">
+          <div class="tab on"><span class="ico">⌂</span>Home</div>
+          <div class="tab"><span class="ico">▤</span>Browse</div>
+          <div class="tab"><span class="ico">⌕</span>Search</div>
+        </div>
+        <div class="hdr-right"><div class="gear">⚙</div><div class="profile">ND</div></div>
+      </div>
+
+      <div class="shelves">
+        <div class="shelf">
+          <div class="shelf-lbl">Recently added</div>
+          <div class="strip">
+            <div class="stile foc"><div class="sart a"><span class="mono">Á</span></div><div class="stitle">Ágætis byrjun</div><div class="ssub">Sigur Rós</div></div>
+            <div class="stile"><div class="sart b"><span class="mono">T</span></div><div class="stitle">Third</div><div class="ssub">Portishead</div></div>
+            <div class="stile"><div class="sart c"><span class="mono">S</span></div><div class="stitle">Selected Ambient…</div><div class="ssub">Aphex Twin</div></div>
+            <div class="stile"><div class="sart d"><span class="mono">L</span></div><div class="stitle">Loveless</div><div class="ssub">My Bloody Valentine</div></div>
+            <div class="stile"><div class="sart e"><span class="mono">H</span></div><div class="stitle">Homogenic</div><div class="ssub">Björk</div></div>
+            <div class="stile"><div class="sart a"><span class="mono">R</span></div><div class="stitle">Rounds</div><div class="ssub">Four Tet</div></div>
+            <div class="stile"><div class="sart b"><span class="mono">M</span></div><div class="stitle">Music Has The Right…</div><div class="ssub">Boards of Canada</div></div>
+            <div class="stile"><div class="sart c"><span class="mono">E</span></div><div class="stitle">Endtroducing</div><div class="ssub">DJ Shadow</div></div>
+          </div>
+        </div>
+
+        <div class="shelf">
+          <div class="shelf-lbl">From your library</div>
+          <div class="strip">
+            <div class="stile"><div class="sart c"><span class="mono">P</span></div><div class="stitle">Pink Moon</div><div class="ssub">Nick Drake</div></div>
+            <div class="stile"><div class="sart d"><span class="mono">O</span></div><div class="stitle">OK Computer</div><div class="ssub">Radiohead</div></div>
+            <div class="stile"><div class="sart e"><span class="mono">B</span></div><div class="stitle">Blue</div><div class="ssub">Joni Mitchell</div></div>
+            <div class="stile"><div class="sart a"><span class="mono">G</span></div><div class="stitle">Grace</div><div class="ssub">Jeff Buckley</div></div>
+            <div class="stile"><div class="sart b"><span class="mono">D</span></div><div class="stitle">Dummy</div><div class="ssub">Portishead</div></div>
+            <div class="stile"><div class="sart c"><span class="mono">T</span></div><div class="stitle">The Bends</div><div class="ssub">Radiohead</div></div>
+            <div class="stile"><div class="sart d"><span class="mono">I</span></div><div class="stitle">Illinois</div><div class="ssub">Sufjan Stevens</div></div>
+            <div class="stile"><div class="sart e"><span class="mono">A</span></div><div class="stitle">Aja</div><div class="ssub">Steely Dan</div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="scrim"></div>
+      <div class="hints">
+        <div class="l"><span>A <b>Open</b></span><span>X <b>Play</b></span><span>Y <b>Search</b></span></div>
+        <div class="c"><span>View <b>Now Playing</b></span><span>Menu <b>Options</b></span></div>
+        <div class="r"><span>LB / RB — shelf</span></div>
+      </div>
+
+    </div></div></div>
+    <p class="legend">Two shelves, both real, both playable — and no Now Playing strip, because nothing has
+    played yet. This is the state that decides whether Home is worth landing on, and it is why <b>From your
+    library</b> exists as a shelf rather than as filler text.</p>
+  </div>
+
+  <div class="screen-block">
+    <div class="screen-cap"><span class="tag">G-3</span><span class="nm">Browse — Albums, mid-crawl</span>
+      <span class="desc">the zoned subcategory row; grid geometry untouched from shipped</span></div>
+    <div class="viewport"><div class="stage"><div class="tv">
+
+      <div class="hdr">
+        <div class="tabs">
+          <div class="tab"><span class="ico">⌂</span>Home</div>
+          <div class="tab on"><span class="ico">▤</span>Browse</div>
+          <div class="tab"><span class="ico">⌕</span>Search</div>
+        </div>
+        <div class="hdr-right">
+          <div class="sortcombo"><span>Artist (A–Z)</span><span>⌄</span></div>
+          <div class="gear">⚙</div><div class="profile">ND</div>
+        </div>
+      </div>
+
+      <div class="subrow">
+        <div class="subcats">
+          <div class="subcat on">Albums</div>
+          <div class="subcat">Artists</div>
+          <div class="subcat ghost">Songs</div>
+          <div class="subcat">Liked Songs</div>
+          <div class="subcat">Playlists</div>
+        </div>
+        <div class="spacer"></div>
+        <div class="prog">Adding watch.dember.net — 1,240 albums so far…</div>
+      </div>
+
+      <div class="grid">
+        <div class="grow">
+          <div class="gtile foc"><div class="gart"><span class="mono">A</span></div><div class="gtitle">Ágætis byrjun</div><div class="gsub">Sigur Rós</div></div>
+          <div class="gtile"><div class="gart"><span class="mono">A</span></div><div class="gtitle">Amnesiac</div><div class="gsub">Radiohead</div></div>
+          <div class="gtile"><div class="gart"><span class="mono">A</span></div><div class="gtitle">Aja</div><div class="gsub">Steely Dan</div></div>
+          <div class="gtile"><div class="gart"><span class="mono">B</span></div><div class="gtitle">Blue</div><div class="gsub">Joni Mitchell</div></div>
+          <div class="gtile"><div class="gart"><span class="mono">D</span></div><div class="gtitle">Dummy</div><div class="gsub">Portishead</div></div>
+          <div class="gtile"><div class="gart"><span class="mono">E</span></div><div class="gtitle">Endtroducing</div><div class="gsub">DJ Shadow</div></div>
+        </div>
+        <div class="grow">
+          <div class="gtile"><div class="gart"><span class="mono">G</span></div><div class="gtitle">Grace</div><div class="gsub">Jeff Buckley</div></div>
+          <div class="gtile"><div class="gart"><span class="mono">H</span></div><div class="gtitle">Homogenic</div><div class="gsub">Björk</div></div>
+          <div class="gtile"><div class="gart"><span class="mono">I</span></div><div class="gtitle">Illinois</div><div class="gsub">Sufjan Stevens</div></div>
+          <div class="gtile"><div class="gart"><span class="mono">I</span></div><div class="gtitle">In Rainbows</div><div class="gsub">Radiohead</div></div>
+          <div class="gtile"><div class="gart"><span class="mono">K</span></div><div class="gtitle">Kid A</div><div class="gsub">Radiohead</div></div>
+          <div class="gtile"><div class="gart"><span class="mono">L</span></div><div class="gtitle">Loveless</div><div class="gsub">My Bloody Val…</div></div>
+        </div>
+      </div>
+
+      <div class="jump">
+        <span class="on">A</span><span>B</span><span>C</span><span>D</span><span>E</span><span>F</span>
+        <span>G</span><span>H</span><span>I</span><span>J</span><span>K</span><span>L</span>
+        <span>M</span><span>N</span><span>O</span><span>P</span><span>R</span><span>S</span>
+        <span>T</span><span>V</span><span>W</span>
+      </div>
+
+      <div class="scrim"></div>
+      <div class="hints">
+        <div class="l"><span>A <b>Open</b></span><span>X <b>Play</b></span><span>Y <b>Search</b></span></div>
+        <div class="c"><span>View <b>Now Playing</b></span><span>Menu <b>Options</b></span></div>
+        <div class="r"><span>LB / RB — jump letter</span></div>
+      </div>
+
+    </div></div></div>
+    <p class="legend">The subcategory row is text tabs with an accent underline, deliberately unlike the
+    top-level pills — you always know which row you are in. <b>Songs</b> is ghosted only to show where E2
+    inserts it; it is not in Phase G. Crawl progress now sits in the row's right zone, which is the
+    structural fix for the §02 overlap.</p>
+  </div>
+
+  <div class="screen-block">
+    <div class="screen-cap"><span class="tag">G-4</span><span class="nm">Home — Menu on a shelf item</span>
+      <span class="desc">item actions and shelf actions in one menu, one press</span></div>
+    <div class="viewport"><div class="stage"><div class="tv">
+
+      <div class="hdr">
+        <div class="tabs">
+          <div class="tab on"><span class="ico">⌂</span>Home</div>
+          <div class="tab"><span class="ico">▤</span>Browse</div>
+          <div class="tab"><span class="ico">⌕</span>Search</div>
+        </div>
+        <div class="hdr-right"><div class="gear">⚙</div><div class="profile">ND</div></div>
+      </div>
+
+      <div class="shelves">
+        <div class="shelf selshelf">
+          <div class="shelf-lbl">Recently added</div>
+          <div class="strip">
+            <div class="stile foc"><div class="sart a"><span class="mono">Á</span></div><div class="stitle">Ágætis byrjun</div><div class="ssub">Sigur Rós</div></div>
+            <div class="stile"><div class="sart b"><span class="mono">T</span></div><div class="stitle">Third</div><div class="ssub">Portishead</div></div>
+            <div class="stile"><div class="sart c"><span class="mono">S</span></div><div class="stitle">Selected Ambient…</div><div class="ssub">Aphex Twin</div></div>
+            <div class="stile"><div class="sart d"><span class="mono">L</span></div><div class="stitle">Loveless</div><div class="ssub">My Bloody Valentine</div></div>
+            <div class="stile"><div class="sart e"><span class="mono">H</span></div><div class="stitle">Homogenic</div><div class="ssub">Björk</div></div>
+            <div class="stile"><div class="sart a"><span class="mono">R</span></div><div class="stitle">Rounds</div><div class="ssub">Four Tet</div></div>
+            <div class="stile"><div class="sart b"><span class="mono">M</span></div><div class="stitle">Music Has The Right…</div><div class="ssub">Boards of Canada</div></div>
+            <div class="stile"><div class="sart c"><span class="mono">E</span></div><div class="stitle">Endtroducing</div><div class="ssub">DJ Shadow</div></div>
+          </div>
+        </div>
+        <div class="shelf">
+          <div class="shelf-lbl">Your playlists <span class="cnt">6</span></div>
+          <div class="strip">
+            <div class="stile"><div class="sart heart"><span class="mono">♥</span></div></div>
+            <div class="stile"><div class="sart c"></div></div>
+            <div class="stile"><div class="sart d"></div></div>
+            <div class="stile"><div class="sart e"></div></div>
+            <div class="stile"><div class="sart a"></div></div>
+            <div class="stile"><div class="sart b"></div></div>
+            <div class="stile"><div class="sart c"></div></div>
+            <div class="stile"><div class="sart d"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dimlayer"></div>
+      <div class="menu" style="left:118px;top:150px;">
+        <div class="hd">Ágætis byrjun</div>
+        <div class="mi on">Play now</div>
+        <div class="mi">Play next</div>
+        <div class="mi">Add to queue</div>
+        <div class="mi">Like</div>
+        <div class="mi">Add to playlist…</div>
+        <div class="sep"></div>
+        <div class="hd">Shelf · Recently added</div>
+        <div class="mi">Move shelf up</div>
+        <div class="mi">Move shelf down</div>
+        <div class="mi">Hide this shelf</div>
+        <div class="mi">Show hidden shelves…</div>
+      </div>
+
+      <div class="hints">
+        <div class="l"><span>A <b>Select</b></span></div>
+        <div class="c"><span>B <b>Close</b></span></div>
+        <div class="r"></div>
+      </div>
+
+    </div></div></div>
+    <p class="legend">The focused shelf's label turns accent while the menu is open, so "Move shelf up"
+    has an unambiguous referent. This replaces a Settings editor entirely — the persisted
+    <code>{kind, enabled, order}</code> list is the whole feature, and this menu is its only UI.</p>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">11</span><h2>Scope</h2></div>
+
+  <h3>In</h3>
+  <ul>
+    <li><code>HomePage</code> + <code>HomeViewModel</code>; shelves rendered from the persisted list; the
+    §03 geometry.</li>
+    <li><code>Controls/TopNavControl.xaml</code> — the three-tab row, shared by Home, Browse and Search;
+    the pop-don't-push rule.</li>
+    <li><code>Controls/ShelfControl.xaml</code> — one horizontal shelf, reused per shelf kind; reconcile
+    in place via the existing <code>AlbumTileReconciler</code>.</li>
+    <li>Six shelf kinds (§04) + Menu reorder/hide + <code>Show hidden shelves…</code>.</li>
+    <li><code>RecentEntry</code> + schema v2 in <code>Lanternfish.Personal</code>, with tests beside the
+    existing 26 — round-trip, dedupe-moves-to-front, cap, play-count increment, bad-row tolerance.</li>
+    <li>Recording hooks at the four container-play sites; <b>Remove from Recently played</b> in the menu.</li>
+    <li><code>MainPage</code> → <code>BrowsePage</code>: subcategory row as a real three-zone Grid, My Music
+    mode and its sub-tab strip deleted, Liked Songs and Playlists promoted to peer subcategories, last
+    subcategory persisted.</li>
+    <li>Search promoted to a tab; Y unchanged; the hint bar's Search entry becomes data rather than a
+    per-page literal.</li>
+    <li>Launch retargeted to <code>HomePage</code>; focus-restore-by-identity on return to Home.</li>
+  </ul>
+
+  <h3>Out</h3>
+  <ul>
+    <li><b>Songs subcategory</b> — Phase E2. It slots into the subcategory row with no change to the top
+    row, which is the whole reason this shape was chosen.</li>
+    <li><b>"Top artists" shelf</b> — the counter ships, the shelf does not (§04).</li>
+    <li><b>Queue and position resume</b> — a listed future feature; its absence is why the shelf is called
+    Recently played (§05).</li>
+    <li><b>Onboarding</b> — Phase H. Home assumes at least one source; §04's crawl-state cases are the
+    fallback for a user who escapes that flow, not a substitute for it.</li>
+    <li><b>The visual pass</b> — Phase I. Built to the existing palette, type sizes and ambient-visualizer
+    settings. Whether Home's ambient layer should be more prominent than the browse screens' 0.16 opacity is
+    an I question and is deliberately not answered here.</li>
+    <li><b>Hardware verification</b> — F5 remains deferred; this will be build-clean and console-unverified
+    like Phases 0/B/C/D. The §03 numbers <em>should</em> be checked against a real render on the dev box per
+    the grid-tile history — that is a PC render and does not pay down the F5 debt.</li>
+  </ul>
+</section>
+
+</div>

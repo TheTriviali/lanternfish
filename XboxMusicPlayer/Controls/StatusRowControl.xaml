@@ -1,0 +1,52 @@
+<UserControl
+    x:Class="Lanternfish.Controls.StatusRowControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <!--
+        Phase G (design/ui-plan-home.html §03/§07) - the band at y 62-82, on EVERY top-level tab.
+
+        Noah's call, 2026-08-08: crawl progress sits in the same place on every tab rather than
+        jumping when you switch. Home and Search leave the left zone empty; Browse fills it with
+        its subcategory tabs.
+
+        ⚠ A REAL THREE-ZONE GRID (Auto / * / Auto), not two independently top-left-anchored
+        elements - and that is what structurally fixes a LIVE bug found reading BrowsePage.xaml
+        during the design gate. There, SubTabPanel sat at Margin="48,60,48,0" (roughly y 60-80)
+        and RefreshProgressText at Margin="48,72,48,0" (roughly y 72-87), both top-left-anchored:
+        during a crawl, in My Music mode, "Liked Songs" and "Adding watch.dember.net - 1,240
+        albums so far…" OVERPRINTED each other. Same family as the two red error lines that were
+        anchored to an identical spot and fixed earlier that day, and the same family as the
+        hint-bar margin hack HANDOFF documents.
+
+        The elastic middle column absorbs every width combination, and if the two ever did meet,
+        the progress column TRIMS rather than overprints. Worst case today is roughly 375 epx of
+        tabs against 330 of progress text - 705 of 864, nowhere near contention - but the point
+        of the zoned grid is that the check does not have to be redone every time a subcategory
+        is added, which E2 will do.
+    -->
+    <Grid Height="20" VerticalAlignment="Top">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+
+        <ContentPresenter Grid.Column="0" VerticalAlignment="Center" Content="{x:Bind LeftContent, Mode=OneWay}"/>
+
+        <!-- MaxWidth 330 plus CharacterEllipsis: a source's DisplayName is often a raw
+             IP/hostname, which is long, and it inflates this line exactly when a new source is
+             being added - the worst case HANDOFF's own bug #2 hit. Non-focusable chrome, same as
+             the hint bar. -->
+        <TextBlock Grid.Column="2" x:Name="ProgressTextBlock"
+                   Text="{x:Bind ProgressText, Mode=OneWay}"
+                   Visibility="{x:Bind ProgressText, Mode=OneWay, Converter={StaticResource StringToVisibilityConverter}}"
+                   FontSize="11" Foreground="{StaticResource TvInkMutedBrush}"
+                   VerticalAlignment="Center" HorizontalAlignment="Right"
+                   MaxWidth="330" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"
+                   IsHitTestVisible="False"/>
+    </Grid>
+</UserControl>

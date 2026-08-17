@@ -1,0 +1,119 @@
+<UserControl
+    x:Class="Lanternfish.Controls.ShelfControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <!--
+        Phase G (design/ui-plan-home.html §03) - ONE horizontal shelf: a label and a strip of
+        96 epx tiles. Reused per shelf kind; the tiles are heterogeneous by construction, which
+        is why there is one ShelfTileViewModel type rather than one per kind.
+
+        ⚠ PHASE I CHANGED WHAT THIS BLOCK SITS IN, BUT NOT THE BLOCK. The content band shrank
+        358 -> 340 (y 92..432 - see Controls/BottomChromeControl.xaml), and Home additionally
+        spends y 92..256 on the feature card, so the shelf stack's viewport is 176 epx: exactly
+        one 163 epx block plus 13 of the next shelf's 15 epx label. Every number below is
+        UNCHANGED - Home paid for the new bottom margin out of the card (160 -> 148), not out of
+        the shelves - so the tile arithmetic is still solved against the ORIGINAL §03 constraint,
+        which is why that derivation is left standing as written.
+
+        ================= VERTICAL: where every number comes from =================
+        The content band was 358 epx (y 92-450, Margin="48,92,48,90") when §03 was solved.
+        §03 solves for tile size from ONE requirement: two shelves fully visible,
+        plus the third shelf's label and enough of its art to read as "there is more below".
+
+            shelf block = 15 (label) + 5 (gap) + tile + 16 (gap to next shelf)
+            tile        = art + gap + title + subtitle
+
+            2 x block + 15 (3rd label) + peek  <=  358
+            2 x (36 + tile) + 15 + peek        <=  358
+
+        ⚠ §03 solves this as tile = 124 (art 96 + 4 + 13 + 11) with an 18 epx peek, and those two
+        TEXT numbers do not survive contact with XAML - see Styles/SharedTemplates.xaml's
+        ShelfTileTemplate for the full note. They came from the mockup's CSS, where a line-height
+        shorter than the font size is harmless; here the row sits in a clipping ItemsWrapGrid slot
+        and the subtitle's descenders were cut on the first real render. Corrected to
+        tile = 127 (96 + 3 + 15 + 13), which costs 6 epx of the third shelf's art sliver
+        (18 -> 12) and keeps art at 96.
+
+        So: label 15, gap 5, tile 127 = 147 tall, plus a 16 epx bottom margin applied below = a
+        163 epx block pitch. Shelf 1's label at y 92, shelf 2's at 255, shelf 3's at 418 with its
+        art running 438-450, fading under the scrim.
+
+        ================= HORIZONTAL: pitch is the SLOT =================
+        ⚠ The trap that broke the album grid twice in one day (CLAUDE.md's grid-tile-math entry):
+        ItemWidth is the SLOT width - tile PLUS gutter - not the tile's width, and the gutter
+        must live in the slot, never as a container Margin.
+
+            pitch 120 = 96 art + 24 gutter
+            full-width strip: 7 full tiles = 840; the 8th slot starts at 840 and shows 24 epx
+            before the viewport's right edge at 864 -> a deliberate 25%-of-a-tile peek.
+
+        Home hosts two of these strips per row. ShelfWrapPanel gives each one 384 epx, so it
+        likewise shows 3 full slots (360) and 24 epx of its fourth. That is deliberately the
+        same small scroll affordance, not the former 48-epx half-tile that looked accidentally
+        clipped in the Home render.
+
+        §03 rejected the alternatives on exactly this arithmetic: pitch 112 leaves an 83% peek
+        that reads as a clipped tile (a bug), 116 leaves an ambiguous 54%, and the browse grid's
+        144 fits 6 with NO peek and therefore no scroll affordance at all - and at ten feet the
+        peek is the only affordance saying the row scrolls, since there is no scrollbar.
+
+        ⚠ HorizontalContentAlignment is LEFT, not Center - and this is the one place this shelf
+        deliberately differs from the album grid, which centres. The album grid centres because
+        6 x 144 = 864 exactly fills the safe box and the leftover splits evenly at both ends.
+        Here the strip deliberately OVERFLOWS to create the peek, so the first tile must start at
+        the safe margin: art lands at x = 0, 120 … 720, the 7th ends at 816, and the 24 epx
+        gutter carries to the 8th slot at 840. Centring instead would put art at 12, 132 … and
+        leave only 12 epx of the 8th visible - half the intended peek. Same discipline, different
+        correct answer, re-derived rather than copied.
+
+        ItemsWrapGrid with Orientation="Vertical" and MaximumRowsOrColumns="1" rather than an
+        ItemsStackPanel: an ItemsStackPanel has no slot concept at all (containers size to
+        content), so the gutter would have to become a per-item Margin - the exact thing the rule
+        above forbids. A one-row wrap grid virtualizes and gives a real ItemWidth.
+    -->
+    <!-- The 16 epx gap to the next shelf lives HERE, on the element that collapses, not on the
+         host's ItemTemplate. On the template it would be a margin around a zero-height control,
+         so every hidden shelf would leave a 16 epx hole and the y positions in §03's table would
+         drift by 16 per empty shelf above. -->
+    <StackPanel x:Name="Root" Margin="0,0,0,16">
+        <Grid Height="15" Margin="0,0,0,5">
+            <StackPanel Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                <TextBlock x:Name="LabelText" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                <TextBlock x:Name="CountText" FontSize="10.5" Foreground="{StaticResource TvInkDimBrush}"
+                           VerticalAlignment="Center"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- ⚠ STRETCHES, no fixed Width (changed 2026-08-09). It used to be a hard 864 - the full
+             safe box - back when Home stacked one shelf per row. Home now lays shelves out TWO
+             PER ROW (Controls/ShelfWrapPanel.cs), so the strip has to take whatever column width
+             it is handed, and the column width is derived from the panel's own width. One source
+             of truth: nothing here restates that width, and Core/StripEdgeFade.cs reads ActualWidth, so
+             the right-edge fade follows automatically. -->
+        <ListView x:Name="Strip" Height="127"
+                  HorizontalAlignment="Stretch"
+                  ItemTemplate="{StaticResource ShelfTileTemplate}"
+                  Padding="0" SelectionMode="None"
+                  IsItemClickEnabled="True" ItemClick="Strip_ItemClick"
+                  ContainerContentChanging="Strip_ContainerContentChanging"
+                  ScrollViewer.HorizontalScrollMode="Enabled"
+                  ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+                  ScrollViewer.VerticalScrollMode="Disabled"
+                  ScrollViewer.VerticalScrollBarVisibility="Disabled">
+        <!-- Panel and container geometry moved to Styles/SharedTemplates.xaml at E1, so this
+             shelf and Search's result sections cannot drift apart. The "no Margin, ever" rule
+             (the gutter is ItemWidth 120 minus the tile's 96 - a margin double-counts it, which
+             is how the album grid got 5 columns instead of 6) now lives with the definition. -->
+            <ListView.ItemsPanel>
+                <StaticResource ResourceKey="ShelfStripItemsPanel"/>
+            </ListView.ItemsPanel>
+            <ListView.ItemContainerStyle>
+                <StaticResource ResourceKey="ShelfStripItemContainerStyle"/>
+            </ListView.ItemContainerStyle>
+        </ListView>
+    </StackPanel>
+</UserControl>

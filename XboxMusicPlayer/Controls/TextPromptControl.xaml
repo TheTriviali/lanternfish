@@ -1,0 +1,54 @@
+<UserControl
+    x:Class="Lanternfish.Controls.TextPromptControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Lanternfish.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <!--
+        Phase D - single-line text entry for "name this playlist" (create and rename). Modelled
+        deliberately on Controls/ContextMenuControl.xaml rather than on ContentDialog: same
+        centered card over a dim scrim, same self-owned A/B hint footer, same
+        "host page routes B here while IsOpen" contract. Three reasons not to use ContentDialog:
+        it brings its own light-dismiss/focus/theming behaviour that would have to be fought
+        back into this app's dark 960x540 canvas, it isn't laid out in the Viewbox's coordinate
+        space so its text would render at a different effective size than everything around it,
+        and the app already has an approved, gamepad-proven modal shape for exactly this.
+
+        The TextBox IS focusable, unlike anything in ContextMenuControl - that's the entire
+        point of this control, and it's what makes the Xbox on-screen keyboard appear when the
+        field takes focus (the platform does that automatically for a focused text input in a
+        gamepad session; no explicit InputPane call needed).
+
+        Save/Cancel are not drawn as buttons: A commits and B cancels, per the same hint-footer
+        convention ContextMenuControl uses, so this adds no focusable chrome beyond the field
+        itself and there's no ambiguity about where focus should be while typing.
+    -->
+    <Grid x:Name="Root" Visibility="Collapsed">
+        <Rectangle Fill="{StaticResource TvDimScrimBrush}"/>
+
+        <Border Width="360" Background="#FF0D1713" BorderThickness="1" BorderBrush="#29EAF2ED"
+                CornerRadius="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel Margin="18,16,18,14">
+                <TextBlock x:Name="TitleText" FontSize="14" FontWeight="SemiBold"
+                           Foreground="{StaticResource TvInkBrush}" TextTrimming="CharacterEllipsis"/>
+
+                <TextBox x:Name="EntryBox" Margin="0,12,0,0" FontSize="13"
+                         Height="34" Padding="10,0" CornerRadius="3"
+                         VerticalContentAlignment="Center"
+                         KeyDown="EntryBox_KeyDown"
+                         MaxLength="80"/>
+
+                <TextBlock x:Name="ErrorText" FontSize="11" Foreground="#FFE0705A" Margin="0,6,0,0"
+                           TextWrapping="Wrap" Visibility="Collapsed"/>
+
+                <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,14,0,0">
+                    <local:InputHint Button="A" Label="Save"/>
+                    <local:InputHint Button="B" Label="Cancel"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

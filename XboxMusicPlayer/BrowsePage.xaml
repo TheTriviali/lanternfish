@@ -1,0 +1,516 @@
+﻿<Page
+    x:Class="Lanternfish.BrowsePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Lanternfish"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:Lanternfish.ViewModels"
+    xmlns:controls="using:Lanternfish.Controls"
+    mc:Ignorable="d"
+    Background="{StaticResource TvBackgroundBrush}">
+
+    <!--
+        Phase 7a/7b (see CHANGELOG.md / PHILOSOPHY.md §9) - the real Library / home screen. Every
+        Phase 1-6.5 spike control is gone (7a's own first task, per project convention -
+        the real UI deletes throwaway spikes). Laid out at the exact 960x540 epx canvas PHILOSOPHY.md §9.1
+        specifies - 1 CSS px in design/ui-plan.html IS 1 unit here - inside a Viewbox so it
+        scales uniformly to whatever window size actually exists (PC dev, any TV) without
+        touching a single number below; Xbox's own compositor already presents a 960x540
+        effective-pixel canvas, so this Viewbox is a no-op scale of 1.0 there.
+
+        Phase 7b's ambient visualizer fills this SAME 960x540 Grid rather than reaching past
+        it to the literal physical screen edge - deliberately NOT calling
+        SetDesiredBoundsMode(UseCoreWindow) for that reason. §9.5's own warning is that call
+        disables the platform's automatic safe-area protection APP-WIDE; skipping it means
+        every page's hardcoded 48/27 margins stay exactly as correct as they are today, at the
+        cost of the ambient layer not quite reaching the true screen edge on TVs with real
+        overscan. A deliberate, documented scope choice, not an oversight - revisit only if a
+        real TV shows a visible gap at the literal edge.
+    -->
+    <Viewbox Stretch="Uniform">
+    <Grid Width="960" Height="540" Background="{StaticResource TvBackgroundBrush}" XYFocusKeyboardNavigation="Enabled">
+
+        <!-- ambient visualizer (§6: "behind browsing, heavily dimmed, low amplitude, 30fps
+             default") - first child so everything else paints on top of it. -->
+        <controls:SpectrumVisualizerControl x:Name="AmbientVisualizer" Opacity="0.16" Amplitude="0.55"/>
+
+        <!-- ================= level 1: the three top-level tabs (Phase G, §02) =================
+             Was a bespoke five-column header Grid holding an Albums/Artists/My Music mode
+             switch, the sort combos, "+ Add Source", the gear and the profile. The tabs, gear
+             and profile moved into Controls/TopNavControl.xaml, shared with Home and Search so
+             the row is defined once; what stays here is only the chrome that is genuinely
+             Browse's, handed to that control through its right-content slot.
+
+             The mode switch itself is GONE, not relocated: Albums/Artists/Liked Songs/Playlists
+             are now the second row's subcategories, driven by the single BrowseCategory enum.
+             See that enum's own header for why one field instead of a mode plus an independent
+             sub-tab is the whole safety argument for this two-level shell. -->
+        <controls:TopNavControl x:Name="TopNav" SelectedTab="Browse"
+                                Margin="48,24,48,0" VerticalAlignment="Top">
+            <controls:TopNavControl.RightContent>
+                <!-- A StackPanel, which does not stretch, so a Collapsed child costs no width.
+                     All three items here are pairwise mutually exclusive by category.
+
+                     Phase H deleted the fourth, "+ Add Source" (design/ui-plan-onboarding-h.md
+                     §5). It was gated on ShowAddSourceButton ("zero sources configured"), which
+                     says NOTHING about the category - so it and "+ New Playlist" were once
+                     assumed mutually exclusive, given the same header cell, and a fresh install
+                     sitting on Playlists drew both on top of each other (fixed 2026-08-08). With
+                     a real first-run flow that state is unreachable in normal use, and Noah's
+                     reason for deleting rather than keeping it is stronger than the
+                     header-overflow one: he does not want the Add Source button to MOVE. It now
+                     lives in exactly one place, permanently - Home's empty state. -->
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <!-- PHILOSOPHY.md §9.6 - the Albums sort toggle. Albums only: Artists is
+                         always alphabetical, and "Recently Added" has no letter-ordering promise
+                         for the jump bar to keep (see LibraryViewModel.RebuildJumpBar). -->
+                    <ComboBox x:Name="SortModeCombo" VerticalAlignment="Center"
+                              FontSize="11" MinWidth="132" Height="30" CornerRadius="3"
+                              Background="Transparent" BorderThickness="1" BorderBrush="{StaticResource TvChromeStrokeBrush}"
+                              Foreground="{StaticResource TvInkBrush}"
+                              Visibility="{Binding ShowSortCombo, Converter={StaticResource BoolToVisibilityConverter}}"
+                              SelectedIndex="0" SelectionChanged="SortModeCombo_SelectionChanged">
+                        <ComboBoxItem Content="Artist (A-Z)"/>
+                        <ComboBoxItem Content="Recently Added"/>
+                    </ComboBox>
+
+                    <!-- Liked Songs' own sort. A separate control rather than more items on the
+                         combo above: they sort different collections by different keys, and one
+                         combo whose option list changed with the category would make the
+                         selected index meaningless across a switch. "Title (A-Z)" is also what
+                         gates the jump bar here - see LibraryViewModel.SupportsLikedJumpBar. -->
+                    <ComboBox x:Name="LikedSortCombo" VerticalAlignment="Center"
+                              FontSize="11" MinWidth="132" Height="30" CornerRadius="3"
+                              Background="Transparent" BorderThickness="1" BorderBrush="{StaticResource TvChromeStrokeBrush}"
+                              Foreground="{StaticResource TvInkBrush}"
+                              Visibility="{Binding ShowLikedSortCombo, Converter={StaticResource BoolToVisibilityConverter}}"
+                              SelectedIndex="0" SelectionChanged="LikedSortCombo_SelectionChanged">
+                        <ComboBoxItem Content="Recently Liked"/>
+                        <ComboBoxItem Content="Title (A-Z)"/>
+                    </ComboBox>
+
+                    <Button x:Name="NewPlaylistButton" Click="NewPlaylistButton_Click"
+                            Height="30" Padding="12,0" CornerRadius="3" Background="Transparent"
+                            BorderThickness="1" BorderBrush="{StaticResource TvChromeStrokeBrush}"
+                            VerticalAlignment="Center"
+                            Visibility="{Binding ShowNewPlaylistButton, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <TextBlock FontSize="11" VerticalAlignment="Center" Foreground="{StaticResource TvInkBrush}">
+                            <Run Text="+" FontWeight="Bold" Foreground="{StaticResource TvAccentBrush}"/><Run Text="  New Playlist"/>
+                        </TextBlock>
+                    </Button>
+                </StackPanel>
+            </controls:TopNavControl.RightContent>
+        </controls:TopNavControl>
+
+        <!-- ================= level 2: subcategories, inside the shared status row (§07) ========
+             The subcategory tabs and the crawl-progress line are the two outer zones of ONE
+             three-zone Grid, which is what structurally fixes the overlap the design gate found
+             by reading this very file: SubTabPanel sat at Margin="48,60,48,0" and
+             RefreshProgressText at Margin="48,72,48,0", both top-left-anchored, so during a
+             crawl in My Music mode "Liked Songs" and "Adding watch.dember.net - 1,240 albums so
+             far..." OVERPRINTED each other. See Controls/StatusRowControl.xaml for the full note.
+
+             TEXT TABS WITH AN ACCENT UNDERLINE, deliberately unlike the top row's icon+label
+             pills (§02): the two rows must never be mistaken for each other, and
+             glyph-vs-no-glyph reads at ten feet far better than a size difference would.
+
+             A ListView rather than four Buttons so left/right movement between subcategories is
+             the platform's own list navigation instead of hand-wired XYFocus, and so the row is
+             one focus stop from the tabs above it. Songs shipped at E2 as one more ListViewItem
+             here (originally right after Artists; moved one slot right in the 2026-08-16 render
+             pass to Artists, Albums, Songs, Liked Songs, Playlists) - nothing else in the shell
+             changes when this row's visual order does. -->
+        <controls:StatusRowControl x:Name="StatusRow" Margin="48,62,48,0" VerticalAlignment="Top"
+                                   ProgressText="{Binding CombinedStatusText}">
+            <controls:StatusRowControl.LeftContent>
+                <ListView x:Name="SubcategoryTabs"
+                          Padding="0" SelectionMode="None" IsItemClickEnabled="True" ItemClick="Subcategory_ItemClick"
+                          ScrollViewer.HorizontalScrollBarVisibility="Hidden" ScrollViewer.VerticalScrollMode="Disabled">
+                    <ListView.ItemsPanel>
+                        <ItemsPanelTemplate><StackPanel Orientation="Horizontal" Spacing="22"/></ItemsPanelTemplate>
+                    </ListView.ItemsPanel>
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="Margin" Value="0"/>
+                            <Setter Property="MinWidth" Value="0"/>
+                            <Setter Property="MinHeight" Value="0"/>
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <!-- Each tab is NAMED and Subcategory_ItemClick matches on the reference, not
+                         on a position. Order here is now purely visual - reordering these, or
+                         inserting All Songs at E2, cannot send the user to the wrong
+                         subcategory. The previous index-based mapping did exactly that: its
+                         lookup fell through to the default for every click, which was invisible
+                         while the default happened to be the tab most people pressed. -->
+                    <!-- R2 render feedback (2026-08-16, Noah): visual order is now Artists, Albums,
+                         Songs, Liked Songs, Playlists - Songs moved one slot right of its original
+                         "right after Artists" placement. Order here is still purely visual (see
+                         this block's own header) - Subcategory_ItemClick matches by reference, so
+                         this reorder cannot send a click to the wrong subcategory. -->
+                    <ListViewItem x:Name="ArtistsTab">
+                        <Border x:Name="ArtistsTabUnderline" BorderThickness="0,0,0,2" Padding="0,0,0,1">
+                            <TextBlock x:Name="ArtistsTabText" Text="Artists" FontSize="12.5"/>
+                        </Border>
+                    </ListViewItem>
+                    <ListViewItem x:Name="AlbumsTab">
+                        <Border x:Name="AlbumsTabUnderline" BorderThickness="0,0,0,2" Padding="0,0,0,1">
+                            <TextBlock x:Name="AlbumsTabText" Text="Albums" FontSize="12.5"/>
+                        </Border>
+                    </ListViewItem>
+                    <ListViewItem x:Name="SongsTab">
+                        <Border x:Name="SongsTabUnderline" BorderThickness="0,0,0,2" Padding="0,0,0,1">
+                            <TextBlock x:Name="SongsTabText" Text="Songs" FontSize="12.5"/>
+                        </Border>
+                    </ListViewItem>
+                    <ListViewItem x:Name="LikedTab">
+                        <Border x:Name="LikedTabUnderline" BorderThickness="0,0,0,2" Padding="0,0,0,1">
+                            <TextBlock x:Name="LikedTabText" Text="Liked Songs" FontSize="12.5"/>
+                        </Border>
+                    </ListViewItem>
+                    <ListViewItem x:Name="PlaylistsTab">
+                        <Border x:Name="PlaylistsTabUnderline" BorderThickness="0,0,0,2" Padding="0,0,0,1">
+                            <TextBlock x:Name="PlaylistsTabText" Text="Playlists" FontSize="12.5"/>
+                        </Border>
+                    </ListViewItem>
+                </ListView>
+            </controls:StatusRowControl.LeftContent>
+        </controls:StatusRowControl>
+
+        <!-- ================= album grid (§9.4) =================
+             Two geometry changes in the second quality-audit pass (2026-08-05):
+             - Top margin 64 -> 82. The grid's own top edge is where scrolled tiles get
+               clipped, and at 64 that was only 4 epx below the header row - tiles scrolling
+               past visibly crowded the chips ("album art nears too close to the elements on
+               the top of the screen"). 82 clears the header band (ends at 56) and the crawl
+               progress line below it (62..76) with real air.
+             ⚠ PHASE I: the bottom margin is 108, not 90 - the content band is 340 epx now
+               (y 92..432), because the bottom chrome became one panel at y 442..516 with a
+               24 epx margin under it. See Controls/BottomChromeControl.xaml. The grid's
+               vertical slot math (ItemHeight 181) was NOT changed to suit; what that costs
+               the second row is a matter for a real render, not for arithmetic - this exact
+               grid is the one CLAUDE.md records breaking twice on confident arithmetic.
+             - Bottom margin 0 -> 90, which was exactly where NowPlayingStripControl's top
+               border sat (540 - 44 strip margin - 46 strip height). The GridView used to run
+               to the literal bottom of the canvas, so its ScrollViewer's scrollbar ran the
+               full height too and crossed that border line - the intersection Noah flagged.
+               Ending the viewport ON the line means the bar stops there instead. The
+               scroll-under-chrome fade is preserved by steepening the scrim below rather than
+               by overlapping the strip. -->
+        <GridView x:Name="AlbumGridView"
+                  ItemsSource="{Binding DisplayedAlbums}"
+                  ItemTemplate="{StaticResource AlbumTileTemplate}"
+                  Visibility="{Binding IsAlbums, Converter={StaticResource BoolToVisibilityConverter}}"
+                  Margin="48,92,48,108" Padding="0,6,0,40"
+                  IsItemClickEnabled="True" ItemClick="AlbumGridView_ItemClick"
+                  ContainerContentChanging="AlbumGridView_ContainerContentChanging"
+                  SelectionMode="None"
+                  XYFocusUp="{x:Bind SubcategoryTabs}"
+                  ScrollViewer.VerticalScrollMode="Auto">
+            <GridView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <!--
+                        Tile geometry, corrected twice (2026-08-05). ItemWidth is the SLOT
+                        width the panel hands each container - it must include the gutter, not
+                        just the tile:
+                          - Originally 147 with a 16 epx container Margin on top: the gutter
+                            was double-counted (147 already = 131 + 16), so a slot only fit
+                            131 content and 864/147 = 5 columns instead of §9.4's 6 - the
+                            "album art looks left-aligned" report.
+                          - Then briefly 131 with a 13 epx Margin: worse. The slot's content
+                            box became 131 - 13 = 118, but AlbumTileTemplate has a hard
+                            Width="131", so every tile was CLIPPED 13 epx on its right edge -
+                            art rendered non-square and the "N sources" badge (top-right) lost
+                            its right half. That's the regression Noah caught.
+                        Correct: slot = tile + gutter, and slot x 6 = 864 = exactly the safe
+                        content box (960 - 48 each side). The container has NO margin at all -
+                        the gutter lives only in the slot size, and
+                        HorizontalContentAlignment="Center" below centers the tile in its slot,
+                        so the leftover splits evenly and the first and last columns sit
+                        symmetrically inside the safe box (Noah's "should be centered").
+
+                        ⚠ HORIZONTAL IS UNCHANGED BY PHASE I AND MUST STAY SO: ItemWidth is
+                        still 144, still 6 columns, still an 864 box. Only the VERTICAL numbers
+                        moved, and only because the content band shrank.
+
+                        ================= PHASE I: solving for two COMPLETE rows =============
+                        The band went 358 -> 340 (Controls/BottomChromeControl.xaml). At the old
+                        tile size that put the second row's captions under the clip: a real
+                        render showed row 2's art whole and its artist line sliced mid-glyph,
+                        which is the one thing this grid exists to let you read. Noah's call was
+                        to keep the new bottom panel and find the room here.
+
+                            need: padTop + tile + gutter + tile <= 340
+                            was:      12   + 168  +   13   + 168  = 361   (21 over)
+                            now:       6   + 161  +   10   + 161  = 338   (2 spare)
+
+                        Where the 23 came from, cheapest-first:
+                          - top padding 12 -> 6. The tabs end at y 82 and this grid starts at
+                            92, so art now sits 16 epx below them rather than 22. Still real
+                            air - the 2026-08-05 complaint was about an 8 epx gap.
+                          - vertical gutter 13 -> 10. Rows are already separated by a caption
+                            block; this is the least load-bearing number in the set.
+                          - the rest out of ART: 131 -> 124 square, so the tile is 124 x 161
+                            (124 art + 6 + 15 title + 16 subtitle). 5% smaller art, and the
+                            TEXT ROWS ARE UNTOUCHED - those three numbers are the ones CLAUDE.md
+                            records being clipped twice, and they are not where to find space.
+
+                        The tile is now narrower than its 144 slot by 20 rather than 13, so
+                        column gutters widen slightly. That is the visible cost, and it is the
+                        one that does not make anything unreadable.
+                    -->
+                    <ItemsWrapGrid Orientation="Horizontal" ItemWidth="144" ItemHeight="171"/>
+                </ItemsPanelTemplate>
+            </GridView.ItemsPanel>
+            <GridView.ItemContainerStyle>
+                <Style TargetType="GridViewItem">
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="Margin" Value="0"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                    <Setter Property="VerticalContentAlignment" Value="Top"/>
+                </Style>
+            </GridView.ItemContainerStyle>
+        </GridView>
+
+        <!-- ================= artist grid (Phase C, design doc §02) =================
+             Structurally identical to the album grid above - same 144/181 slot math, same
+             864 epx safe content box, same GridView shape - just a different ItemsSource/
+             ItemTemplate. No ContainerContentChanging handler: unlike an Album tile, an
+             Artist tile never loads art asynchronously (no backend exposes an artist photo
+             yet - see ArtistTileViewModel's own header), so there's no realize/release
+             lifecycle to hook. -->
+        <GridView x:Name="ArtistGridView"
+                  ItemsSource="{Binding DisplayedArtists}"
+                  ItemTemplate="{StaticResource ArtistTileTemplate}"
+                  Visibility="{Binding IsArtists, Converter={StaticResource BoolToVisibilityConverter}}"
+                  Margin="48,92,48,108" Padding="0,6,0,40"
+                  IsItemClickEnabled="True" ItemClick="ArtistGridView_ItemClick"
+                  SelectionMode="None"
+                  XYFocusUp="{x:Bind SubcategoryTabs}"
+                  ScrollViewer.VerticalScrollMode="Auto">
+            <GridView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsWrapGrid Orientation="Horizontal" ItemWidth="144" ItemHeight="171"/>
+                </ItemsPanelTemplate>
+            </GridView.ItemsPanel>
+            <GridView.ItemContainerStyle>
+                <Style TargetType="GridViewItem">
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="Margin" Value="0"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                    <Setter Property="VerticalContentAlignment" Value="Top"/>
+                </Style>
+            </GridView.ItemContainerStyle>
+        </GridView>
+
+        <!-- Liked Songs - row list, not a grid, per Decision 4's explicit steer. -->
+        <ListView x:Name="LikedSongsListView"
+                  ItemsSource="{Binding MyMusic.LikedSongs}"
+                  ItemTemplate="{StaticResource PersonalTrackRowTemplate}"
+                  Visibility="{Binding ShowLikedSongsList, Converter={StaticResource BoolToVisibilityConverter}}"
+                  Margin="48,92,48,108" Padding="0,0,0,40"
+                  SelectionMode="None" IsItemClickEnabled="True" ItemClick="LikedSongsListView_ItemClick"
+                  XYFocusUp="{x:Bind SubcategoryTabs}"
+                  ScrollViewer.VerticalScrollMode="Auto">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="MinHeight" Value="0"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+        </ListView>
+
+        <!-- R2 (2026-08-16) - Songs, a flat row list like Liked Songs above (same
+             PersonalTrackRowTemplate, same slot math - see SearchTrackRowViewModel/
+             LibraryViewModel.DisplayedSongs' own headers for why the row type is reused rather
+             than a fourth one written). -->
+        <ListView x:Name="SongsListView"
+                  ItemsSource="{Binding DisplayedSongs}"
+                  ItemTemplate="{StaticResource PersonalTrackRowTemplate}"
+                  Visibility="{Binding IsSongs, Converter={StaticResource BoolToVisibilityConverter}}"
+                  Margin="48,92,48,108" Padding="0,0,0,40"
+                  SelectionMode="None" IsItemClickEnabled="True" ItemClick="SongsListView_ItemClick"
+                  XYFocusUp="{x:Bind SubcategoryTabs}"
+                  ScrollViewer.VerticalScrollMode="Auto">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="MinHeight" Value="0"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+        </ListView>
+
+        <!-- R2 render feedback (2026-08-16, Noah: "songs appeared as they loaded and a smaller
+             toast-style element let the user know the status"). The old blocking ProgressRing
+             overlay is GONE - rows now stream into SongsListView above as they resolve, and the
+             loading status lives in StatusRow's own shared zone instead (ProgressText, bound to
+             CombinedStatusText below) rather than a second floating element on this page - see
+             LibraryViewModel.CombinedStatusText's own header for why that zone is shared rather
+             than duplicated. Only the true empty/error end state still gets a centered line here,
+             since at that point it IS the only thing on screen. -->
+        <TextBlock Text="{Binding SongsErrorText}" Foreground="{StaticResource TvInkMutedBrush}" FontSize="13"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520"
+                   TextWrapping="Wrap" TextAlignment="Center"
+                   Visibility="{Binding ShowSongsError, Converter={StaticResource BoolToVisibilityConverter}}"/>
+
+        <!-- Playlists - tile grid, same 144/181 slot math as every other grid in the app. -->
+        <GridView x:Name="PlaylistGridView"
+                  ItemsSource="{Binding MyMusic.Playlists}"
+                  ItemTemplate="{StaticResource PlaylistTileTemplate}"
+                  Visibility="{Binding ShowPlaylistsGrid, Converter={StaticResource BoolToVisibilityConverter}}"
+                  Margin="48,92,48,108" Padding="0,6,0,40"
+                  IsItemClickEnabled="True" ItemClick="PlaylistGridView_ItemClick"
+                  SelectionMode="None"
+                  XYFocusUp="{x:Bind SubcategoryTabs}"
+                  ScrollViewer.VerticalScrollMode="Auto">
+            <GridView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsWrapGrid Orientation="Horizontal" ItemWidth="144" ItemHeight="171"/>
+                </ItemsPanelTemplate>
+            </GridView.ItemsPanel>
+            <GridView.ItemContainerStyle>
+                <Style TargetType="GridViewItem">
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="Margin" Value="0"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                    <Setter Property="VerticalContentAlignment" Value="Top"/>
+                </Style>
+            </GridView.ItemContainerStyle>
+        </GridView>
+
+        <!-- Empty states. Text, never a spinner: PHILOSOPHY.md §5.5 reserves the spinner for
+             the library's own Empty state, and these two collections are authoritative the
+             moment they load - "you have no liked songs" is a fact, not a pending result.
+             Each names the action that fills it rather than just reporting absence.
+
+             Bound to LibraryViewModel's MODE-GATED ShowLikedEmptyState/ShowPlaylistsEmptyState,
+             NOT to MyMusic's same-named sub-tab properties - binding straight through to the
+             child painted "No liked songs yet" across the Albums grid (fixed 2026-08-08; see
+             those properties' own comment for the full trap). -->
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" MaxWidth="520"
+                    Visibility="{Binding ShowLikedEmptyState, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock Text="No liked songs yet" FontSize="15" Foreground="{StaticResource TvInkBrush}" HorizontalAlignment="Center"/>
+            <TextBlock Text="Open any track or album's Options menu and choose Like." FontSize="12"
+                       Foreground="{StaticResource TvInkMutedBrush}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+        </StackPanel>
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="6" MaxWidth="520"
+                    Visibility="{Binding ShowPlaylistsEmptyState, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock Text="No playlists yet" FontSize="15" Foreground="{StaticResource TvInkBrush}" HorizontalAlignment="Center"/>
+            <TextBlock Text="Use + New Playlist above, or open a track's Options menu and choose Add to playlist." FontSize="12"
+                       Foreground="{StaticResource TvInkMutedBrush}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+        </StackPanel>
+
+        <!-- ================= jump bar (Phase C, design doc §03) =================
+             See Controls/JumpBarControl.xaml's own header for the positioning math and why
+             it never touches the grids' 864 epx content box above. -->
+        <controls:JumpBarControl x:Name="JumpBar" Margin="0,92,12,90" HorizontalAlignment="Right" Width="24"/>
+
+        <!-- Empty state (PHILOSOPHY.md §5.5 - Empty is the ONLY state a spinner is legal for).
+             Split in two 2026-08-08: §5.5 says a spinner is legal here, not that it's always
+             HONEST here. MusicLibrary.State collapses "crawling, nothing indexed yet" and
+             "there is nothing to crawl" onto the same Empty, so a fresh install sat under a
+             ProgressRing promising music that was never coming (Noah's report). The spinner now
+             requires at least one enabled source; otherwise a plain line names the next action.
+             Both are mode-gated - this is the Albums/Artists crawl's status and says nothing
+             about My Music, which has its own empty states above. -->
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10"
+                    Visibility="{Binding ShowLibrarySpinner, Converter={StaticResource BoolToVisibilityConverter}}">
+            <ProgressRing IsActive="True" Width="36" Height="36" Foreground="{StaticResource TvAccentBrush}"/>
+            <TextBlock Text="Finding your music…" Foreground="{StaticResource TvInkMutedBrush}" FontSize="13" HorizontalAlignment="Center"/>
+        </StackPanel>
+        <TextBlock Text="{Binding LibraryEmptyMessage}"
+                   Visibility="{Binding ShowLibraryEmptyMessage, Converter={StaticResource BoolToVisibilityConverter}}"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520"
+                   Foreground="{StaticResource TvInkMutedBrush}" FontSize="13"
+                   TextWrapping="Wrap" TextAlignment="Center"/>
+
+        <!-- Bottom scrim - fades tiles out as they approach the strip.
+             Gradient steepened (2026-08-05, second quality-audit pass) to reach full opacity
+             at offset 0.30 instead of 0.66. The grid's viewport now ends at y=450 (see its
+             bottom margin above), and 412 + 0.30*128 = 450.4 - so content is already fully
+             faded exactly where it now gets clipped, and the hard cut is invisible. Without
+             this the clip edge would show through at roughly 35% brightness. -->
+        <Rectangle HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="168" IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#0007100C" Offset="0"/>
+                    <GradientStop Color="#FF07100C" Offset="0.36"/>
+                    <GradientStop Color="#FF07100C" Offset="1"/>
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <!-- Bottom-left message stack. These two were separately anchored at the IDENTICAL
+             Margin="48,0,48,102"/Bottom/Left and would have rendered ON TOP of each other the
+             first time both had text - a persistent personal-library save failure plus any
+             transient playback error is an entirely reachable combination, and the result is
+             two red lines overprinted into noise. Found reading the file, not on hardware
+             (2026-08-08); a StackPanel makes "both visible" stack instead of collide, and
+             costs nothing when only one is showing since each child keeps its own Visibility.
+             Same lesson as the hint-bar zones: don't hand-anchor two variable-length siblings
+             into one spot and hope they never coincide.
+
+             Child 1 - personal-library status: the load warning for a corrupt/unreadable file,
+             and any save failure. Phase D's exit condition is that a save failure is
+             OBSERVABLE - this is where that lands, and it's why every PersonalLibraryService
+             call site routes its PersistResult somewhere instead of discarding it.
+             Child 2 - transient playback failure (X "play now") - previously a silent catch{}
+             meant pressing X could do nothing with zero feedback; see BrowsePage.PlayAlbumNow. -->
+        <StackPanel Margin="48,0,48,102" Spacing="3" VerticalAlignment="Bottom" HorizontalAlignment="Left" IsHitTestVisible="False">
+            <TextBlock Text="{Binding MyMusic.StatusText}"
+                       Visibility="{Binding MyMusic.StatusText, Converter={StaticResource StringToVisibilityConverter}}"
+                       FontSize="11" Foreground="#FFE0705A" TextWrapping="Wrap" MaxWidth="700"/>
+            <TextBlock x:Name="PlaybackErrorText" Foreground="#FFE0705A" FontSize="11" TextWrapping="Wrap" MaxWidth="600"/>
+        </StackPanel>
+
+        <!-- ================= bottom chrome - non-focusable (PHILOSOPHY.md §7 / §9.2) ===========
+             Phase I: the Now Playing strip and the hint bar are ONE rounded panel now
+             (Controls/BottomChromeControl.xaml, y 442-516), and the 1 epx rule between them is
+             gone. The hint bar keeps its real left/center/right zones via a 3-column Grid
+             (Auto/*/Auto) - never a StackPanel + HorizontalAlignment="Right"+margin hack, see
+             HANDOFF.md's own diagnosis of that pattern. Noah's requested grouping:
+             left = primary actions, center = navigation, right = source switching. -->
+        <controls:BottomChromeControl Margin="48,0,48,24" VerticalAlignment="Bottom">
+            <controls:BottomChromeControl.Hints>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="18" HorizontalAlignment="Left">
+                        <controls:InputHint Button="A" Label="Open"/>
+                        <controls:InputHint Button="X" Label="Play"/>
+                        <controls:InputHint Button="Y" Label="Search"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="18" HorizontalAlignment="Center">
+                        <controls:InputHint Button="View" Label="Player"/>
+                        <controls:InputHint Button="Menu" Label="Options"/>
+                    </StackPanel>
+                    <!-- LT/RT (2026-08-16, Noah's render feedback) - subcategory cycling, next
+                         to LB/RB's jump-bar pair in the same right zone rather than a third
+                         floating hint elsewhere on the row. -->
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="18" HorizontalAlignment="Right">
+                        <controls:InputHint Button="LeftTrigger" SecondaryButton="RightTrigger"
+                                            ShowSecondary="True" Label="Switch tab"/>
+                        <controls:InputHint Button="LeftShoulder" SecondaryButton="RightShoulder"
+                                            ShowSecondary="True" Label="Jump letter"/>
+                    </StackPanel>
+                </Grid>
+            </controls:BottomChromeControl.Hints>
+        </controls:BottomChromeControl>
+
+        <!-- Album context menu (design/ui-plan-context-menu.html) - last children so they
+             paint over everything above, including the hint bar/strip. -->
+        <controls:ContextMenuControl x:Name="AlbumContextMenu" Closed="AlbumContextMenu_Closed"/>
+        <!-- Phase D - "name this playlist", for + New Playlist and for the Menu > Rename
+             action on a playlist tile. After the menu, so it layers above it: creating a
+             playlist from inside the "Add to playlist" menu opens this on top. -->
+        <controls:TextPromptControl x:Name="NamePrompt" Closed="NamePrompt_Closed"/>
+
+    </Grid>
+    </Viewbox>
+</Page>

@@ -1,0 +1,52 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Plain modern SDK-style project, same "different stack, different rules" territory as
+    VisualizerHarness - full CoreCLR, plain `dotnet test`, no MSBuild.exe path juggling, no
+    .NET Native traps. Never ships; exists purely to exercise Lanternfish.Personal
+    headlessly, satisfying Phase B's exit condition (COMBINED-PLAN.md) that there be no
+    test project in this repo. Covers only the NEW Phase B code (the store + failover
+    resolver) - see the plan's scope note on why pre-existing MusicLibrary/AlbumMerger
+    logic isn't retrofitted with tests in this same pass.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.11.1" />
+    <PackageReference Include="xunit" Version="2.9.2" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="2.8.2" />
+    <!--
+      TEST-ONLY, and deliberately so. NAudio is the harness's FFT, and VisualizerFftParityTests
+      uses it as the EXTERNAL REFERENCE that pins AudioPipeline.FftMagnitudeScale: the app's
+      FftProcessor scales by 2/N where NAudio scales by 1/N, so without that constant every band
+      would read +6 dB hotter here than where the 74 scenes were tuned - a divergence that is
+      invisible by inspection and only shows up as "the scenes look slightly wrong". Never
+      referenced by the app, which takes no DSP dependency at all (docs/visualizer-harness-log.md
+      records why: .NET Native AOT risk, same reasoning that rejected SQLitePCLRaw).
+    -->
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Lanternfish.Personal\Lanternfish.Personal.csproj" />
+  </ItemGroup>
+
+  <!--
+    The scene audio pipeline, source-linked rather than project-referenced. Lanternfish is a
+    .NET Native UWP project and cannot be referenced from a net10 test project at all - but these
+    four files were written to be free of Windows.* types precisely so they could be exercised
+    here. The UWP-specific half (draining SampleBus, the render loop) lives in ScenePresenter and
+    is deliberately NOT linked.
+  -->
+  <ItemGroup>
+    <Compile Include="..\XboxMusicPlayer\Visualizer\AudioPipeline.cs" Link="Visualizer\AudioPipeline.cs" />
+    <Compile Include="..\XboxMusicPlayer\Visualizer\FftProcessor.cs" Link="Visualizer\FftProcessor.cs" />
+    <Compile Include="..\XboxMusicPlayer\Visualizer\LoudnessMeter.cs" Link="Visualizer\LoudnessMeter.cs" />
+    <Compile Include="..\XboxMusicPlayer\Visualizer\ShelfAnalyzer.cs" Link="Visualizer\ShelfAnalyzer.cs" />
+  </ItemGroup>
+
+</Project>

@@ -1,0 +1,51 @@
+<UserControl
+    x:Class="Lanternfish.Controls.AmbientArtBedControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    IsHitTestVisible="False" IsTabStop="False"
+    d:DesignWidth="960" d:DesignHeight="540">
+
+    <!--
+        Phase I (design/ui-plan-home-i.html, decision 2) - the current album's art blurred to a
+        colour bed behind Home. The spec draws it as blur(64) at opacity .55 over a flat
+        #07100CBF.
+
+        ================= HOW THE BLUR IS DONE, and why not a real one =================
+        ⚠ There is no gaussian blur available here. A real one means a Win2D
+        (Microsoft.Graphics.Canvas.Effects) GaussianBlurEffect behind a CompositionEffectBrush,
+        and Win2D is a new package dependency on a .NET Native UWP target whose whole locked
+        toolchain exists because native-code packages are fragile through ilc - CLAUDE.md rejects
+        SQLitePCLRaw on exactly that ground. Not worth it for a background wash.
+
+        So the bed is a DOWNSCALE-UPSCALE blur: the art is decoded at
+        AmbientArtBedControl.BedDecodeCap (24 px on its long edge) and stretched over the whole
+        canvas. Bilinear magnification of a 24 px source is, in effect, a very large-radius blur -
+        the same trick every media app uses for this - and it costs one tiny bitmap rather than an
+        effect graph running every frame. What it is NOT is a mathematically correct gaussian, and
+        at high opacity it would read as soft blocks; the 0.55 opacity and the #BF scrim over it
+        are what turn that into the colour field the spec actually draws.
+
+        ⚠ A 24 px decode is a THIRD cache variant of the same album's art (the disk tier keys on
+        sourceId + itemId + cap). That is deliberate and bounded: only the one currently featured
+        album is ever fetched at this cap.
+
+        The image is scaled 1.3x about its centre so the softened edges of the upscale fall
+        outside the canvas rather than showing as a seam at the frame.
+    -->
+    <Grid>
+        <Image x:Name="BedImage" Stretch="UniformToFill" Opacity="0.55"
+               HorizontalAlignment="Stretch" VerticalAlignment="Stretch"
+               RenderTransformOrigin="0.5,0.5">
+            <Image.RenderTransform>
+                <ScaleTransform ScaleX="1.3" ScaleY="1.3"/>
+            </Image.RenderTransform>
+        </Image>
+
+        <!-- The flat knock-back the spec puts over the blur. Without it the bed competes with
+             tile art for attention, which is the one thing an ambient layer must not do. -->
+        <Rectangle Fill="#BF07100C"/>
+    </Grid>
+</UserControl>

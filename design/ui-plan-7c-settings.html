@@ -1,0 +1,730 @@
+<title>Xbox Music Player — 7c Settings Proposal</title>
+<style>
+  :root {
+    --paper:      #F2F4F3;
+    --paper-2:    #E8ECEA;
+    --ink:        #1A211D;
+    --ink-2:      #4A574F;
+    --ink-3:      #7C8A82;
+    --rule:       #C9D2CD;
+    --rule-soft:  #DEE4E1;
+    --accent:     #2E7D4F;
+    --dim:        #B5622A;
+    --flag:       #A3341F;
+
+    --mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+
+    --scale: 1.5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper:     #141A17;
+      --paper-2:   #1C2420;
+      --ink:       #E4EAE6;
+      --ink-2:     #A8B5AD;
+      --ink-3:     #74837B;
+      --rule:      #2E3934;
+      --rule-soft: #232C28;
+      --accent:    #5FB981;
+      --dim:       #D98A4E;
+      --flag:      #E0705A;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper:     #141A17;
+    --paper-2:   #1C2420;
+    --ink:       #E4EAE6;
+    --ink-2:     #A8B5AD;
+    --ink-3:     #74837B;
+    --rule:      #2E3934;
+    --rule-soft: #232C28;
+    --accent:    #5FB981;
+    --dim:       #D98A4E;
+    --flag:      #E0705A;
+  }
+  :root[data-theme="light"] {
+    --paper:     #F2F4F3;
+    --paper-2:   #E8ECEA;
+    --ink:       #1A211D;
+    --ink-2:     #4A574F;
+    --ink-3:     #7C8A82;
+    --rule:      #C9D2CD;
+    --rule-soft: #DEE4E1;
+    --accent:    #2E7D4F;
+    --dim:       #B5622A;
+    --flag:      #A3341F;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px 120px; }
+
+  /* ---------- masthead ---------- */
+  .mast { padding: 64px 0 28px; border-bottom: 2px solid var(--ink); margin-bottom: 8px; }
+  .eyebrow {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--dim); margin-bottom: 18px;
+  }
+  h1 {
+    font-size: clamp(30px, 5vw, 52px); line-height: 1.04; margin: 0 0 16px;
+    font-weight: 700; letter-spacing: -.025em; text-wrap: balance; max-width: 20ch;
+  }
+  .standfirst { font-size: 18px; color: var(--ink-2); max-width: 62ch; margin: 0; }
+  .mast-meta {
+    display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 26px;
+    font-family: var(--mono); font-size: 11.5px; color: var(--ink-3);
+  }
+  .mast-meta b { color: var(--ink-2); font-weight: 600; }
+
+  /* ---------- sections ---------- */
+  section { padding-top: 56px; }
+  .sec-head { display: flex; align-items: baseline; gap: 16px; border-bottom: 1px solid var(--rule); padding-bottom: 10px; margin-bottom: 26px; }
+  .sec-num { font-family: var(--mono); font-size: 12px; color: var(--dim); letter-spacing: .1em; flex: none; }
+  h2 { font-size: clamp(21px, 2.6vw, 27px); margin: 0; font-weight: 650; letter-spacing: -.015em; text-wrap: balance; }
+  h3 { font-size: 17px; margin: 34px 0 10px; font-weight: 650; letter-spacing: -.005em; }
+  p { max-width: 68ch; margin: 0 0 15px; }
+  ul, ol { max-width: 66ch; padding-left: 20px; margin: 0 0 15px; }
+  li { margin-bottom: 7px; }
+  strong { font-weight: 650; }
+  code {
+    font-family: var(--mono); font-size: .875em;
+    background: var(--paper-2); padding: 1.5px 5px; border-radius: 2px;
+    border: 1px solid var(--rule-soft);
+  }
+
+  .callout {
+    border-left: 3px solid var(--accent); background: var(--paper-2);
+    padding: 16px 20px; margin: 22px 0; max-width: 74ch;
+  }
+  .callout.warn { border-left-color: var(--flag); }
+  .callout p:last-child { margin-bottom: 0; }
+  .callout .lbl {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--accent); display: block; margin-bottom: 7px;
+  }
+  .callout.warn .lbl { color: var(--flag); }
+
+  /* ---------- tables ---------- */
+  .tbl-scroll { overflow-x: auto; margin: 20px 0 26px; }
+  table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 14px 9px 0; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+  th {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--ink-3); border-bottom: 1px solid var(--rule); font-weight: 500; white-space: nowrap;
+  }
+  td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
+  td.key { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+
+  /* ---------- mockup frame ---------- */
+  .screen-block { margin: 30px 0 42px; }
+  .screen-cap {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 12px;
+    padding-bottom: 8px; border-bottom: 1px solid var(--rule-soft);
+  }
+  .screen-cap .tag {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--paper); background: var(--ink); padding: 2px 7px; border-radius: 2px;
+  }
+  .screen-cap .nm { font-weight: 650; font-size: 15px; }
+  .screen-cap .desc { color: var(--ink-3); font-size: 13.5px; }
+
+  .viewport { overflow-x: auto; padding-bottom: 6px; }
+  .stage {
+    width: calc(960px * var(--scale)); height: calc(540px * var(--scale));
+    flex: none; position: relative;
+  }
+  .tv {
+    width: 960px; height: 540px; transform: scale(var(--scale)); transform-origin: top left;
+    position: relative; overflow: hidden;
+    background: #07100C; color: #EAF2ED;
+    font-family: var(--sans); font-size: 13px; line-height: 1.3;
+  }
+
+  /* controls */
+  .ctrls { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 14px; align-items: center; }
+  .ctrls .grp { display: flex; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
+  .ctrls button {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .06em;
+    background: var(--paper); color: var(--ink-2); border: 0; padding: 7px 12px; cursor: pointer;
+    border-right: 1px solid var(--rule);
+  }
+  .ctrls .grp button:last-child { border-right: 0; }
+  .ctrls button:hover { background: var(--paper-2); color: var(--ink); }
+  .ctrls button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .ctrls button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ctrls .hint { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+
+  /* ---------- inside the TV: shared ---------- */
+  .safe-ov { position: absolute; inset: 0; pointer-events: none; z-index: 90; display: none; }
+  .show-safe .safe-ov { display: block; }
+  .safe-ov .box {
+    position: absolute; left: 48px; right: 48px; top: 27px; bottom: 27px;
+    outline: 1px dashed rgba(217,138,78,.85);
+  }
+
+  .layer { position: absolute; inset: 0; z-index: 10; }
+
+  .hdr { position: absolute; left: 48px; right: 48px; top: 30px; }
+  .hdr h4 { font-size: 22px; font-weight: 600; margin: 0 0 3px; letter-spacing: -.01em; }
+  .hdr .sub { font-size: 12px; color: rgba(234,242,237,.55); }
+
+  /* hint bar */
+  .hints {
+    position: absolute; left: 48px; right: 48px; bottom: 14px; height: 20px;
+    display: flex; align-items: center; gap: 18px; font-size: 11px; color: rgba(234,242,237,.55);
+  }
+  .btn-g {
+    display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+    font-size: 9.5px; font-weight: 700; line-height: 14px; text-align: center;
+    margin-right: 5px; vertical-align: -2px; color: #07100C;
+  }
+  .g-a { background: #6FBF5C; } .g-b { background: #E0705A; }
+  .g-x { background: #5E9BE0; } .g-y { background: #E8C34E; }
+
+  /* state legend under mockups */
+  .anno { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px 24px; margin-top: 16px; }
+  .anno div { font-size: 13px; color: var(--ink-2); padding-left: 13px; border-left: 2px solid var(--rule); }
+  .anno b { color: var(--ink); font-weight: 600; display: block; font-size: 12.5px; }
+
+  .foot { margin-top: 72px; padding-top: 22px; border-top: 2px solid var(--ink); font-size: 13px; color: var(--ink-3); }
+  a { color: var(--accent); }
+
+  /* =====================================================================
+     NEW for this proposal: settings rail, source rows, toggles, kind/auth
+     cards. Kept in the same visual language as ui-plan.html's existing
+     component CSS above (same inks, same corner radii, same focus
+     treatment) rather than inventing a second style.
+     ===================================================================== */
+
+  .rail { position: absolute; left: 48px; top: 66px; width: 190px; }
+  .rail-item {
+    height: 40px; display: flex; align-items: center; gap: 10px; padding: 0 10px;
+    border-radius: 3px; margin-bottom: 4px; border-left: 3px solid transparent;
+    color: rgba(234,242,237,.55); font-size: 13px;
+  }
+  .rail-item .ico {
+    width: 20px; height: 20px; border-radius: 4px; flex: none;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px; background: rgba(234,242,237,.10); color: rgba(234,242,237,.6);
+  }
+  .rail-item.sel {
+    border-left-color: #5FB981; background: rgba(95,185,129,.10);
+    color: #EAF2ED; font-weight: 600;
+  }
+  .rail-item.sel .ico { background: rgba(95,185,129,.22); color: #5FB981; }
+
+  .pane { position: absolute; left: 274px; top: 66px; width: 638px; bottom: 45px; border-left: 1px solid rgba(234,242,237,.13); padding-left: 26px; }
+
+  .setting-row { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 6px 0 14px; }
+  .setting-row .lbl { font-size: 13.5px; color: #EAF2ED; }
+  .setting-row .cap { font-size: 11px; color: rgba(234,242,237,.5); margin-top: 4px; max-width: 480px; line-height: 1.45; }
+
+  .toggle { width: 34px; height: 18px; border-radius: 9px; background: rgba(234,242,237,.18); position: relative; flex: none; margin-top: 2px; }
+  .toggle i { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #EAF2ED; transition: left .1s ease; }
+  .toggle.on { background: rgba(95,185,129,.85); }
+  .toggle.on i { left: 18px; background: #07100C; }
+
+  .rule { border-top: 1px solid rgba(234,242,237,.13); margin: 4px 0 14px; }
+
+  .sec-lbl {
+    display: flex; align-items: baseline; justify-content: space-between;
+    font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase;
+    color: rgba(234,242,237,.4); margin-bottom: 8px;
+  }
+  .sec-lbl .hint { text-transform: none; letter-spacing: 0; font-family: var(--sans); }
+
+  .src-list { display: flex; flex-direction: column; gap: 5px; }
+  .src-row {
+    height: 42px; display: flex; align-items: center; gap: 12px; padding: 0 10px;
+    border-radius: 3px;
+  }
+  .src-badge {
+    width: 26px; height: 26px; border-radius: 5px; flex: none; font-size: 11px; font-weight: 700;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(234,242,237,.10); color: rgba(234,242,237,.75);
+  }
+  .src-name { flex: 1; min-width: 0; }
+  .src-name .n1 { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .src-name .n2 { font-size: 10.5px; color: rgba(234,242,237,.5); }
+  .src-pri { font-family: var(--mono); font-size: 10.5px; color: rgba(234,242,237,.4); flex: none; width: 28px; text-align: center; }
+  .src-status { display: flex; align-items: center; gap: 5px; font-size: 10.5px; color: rgba(234,242,237,.55); flex: none; width: 68px; }
+  .src-status .dot { width: 6px; height: 6px; border-radius: 50%; flex: none; }
+  .dot-ready { background: #6FBF5C; }
+  .dot-offline { background: #E0705A; }
+
+  .show-focus .src-row.foc { outline: 3px solid #5FB981; outline-offset: 2px; background: rgba(95,185,129,.08); }
+  .show-focus .rail-item.rfoc { outline: 3px solid #5FB981; outline-offset: 2px; }
+
+  .src-add {
+    height: 42px; display: flex; align-items: center; gap: 10px; padding: 0 10px;
+    border-radius: 3px; border: 1px dashed rgba(234,242,237,.28); color: rgba(234,242,237,.55);
+    font-size: 12px; margin-top: 3px;
+  }
+  .src-add .plus {
+    width: 20px; height: 20px; border-radius: 50%; border: 1px solid rgba(234,242,237,.4);
+    display: flex; align-items: center; justify-content: center; font-size: 12px; flex: none;
+  }
+
+  .kind-list { position: absolute; left: 48px; top: 78px; width: 864px; display: flex; flex-direction: column; gap: 9px; }
+  .kind-card {
+    height: 58px; display: flex; align-items: center; gap: 16px; padding: 0 18px;
+    border-radius: 4px; background: rgba(234,242,237,.05); border: 1px solid rgba(234,242,237,.10);
+  }
+  .kind-card .ico {
+    width: 34px; height: 34px; border-radius: 6px; background: rgba(234,242,237,.10);
+    display: flex; align-items: center; justify-content: center; font-size: 15px; flex: none;
+  }
+  .kind-card .nm { font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+  .kind-card .ds { font-size: 11.5px; color: rgba(234,242,237,.55); }
+  .show-focus .kind-card.foc {
+    outline: 3px solid #5FB981; outline-offset: 2px;
+    box-shadow: 0 10px 26px rgba(0,0,0,.5); background: rgba(95,185,129,.08);
+  }
+  .show-focus .kind-card.foc .nm { color: #5FB981; }
+
+  .auth-list { position: absolute; left: 48px; top: 158px; width: 864px; display: flex; flex-direction: column; gap: 12px; align-items: center; }
+  .auth-card {
+    width: 520px; border-radius: 6px; background: rgba(234,242,237,.05);
+    border: 1px solid rgba(234,242,237,.14); padding: 12px 20px; text-align: center;
+  }
+  .auth-card .nm { font-size: 13px; font-weight: 600; }
+  .auth-card .ds { font-size: 11px; color: rgba(234,242,237,.5); margin-top: 3px; }
+  .auth-card.big {
+    padding: 22px 20px; border-color: rgba(95,185,129,.55); background: rgba(95,185,129,.08);
+  }
+  .auth-card.big .nm { font-size: 17px; color: #5FB981; }
+  .auth-card.big .ds { font-size: 12px; color: rgba(234,242,237,.7); margin-top: 6px; }
+  .show-focus .auth-card.foc { outline: 3px solid #5FB981; outline-offset: 3px; }
+</style>
+
+<div class="wrap">
+
+<div class="mast">
+  <div class="eyebrow">Triviali's Xbox Music Player · Phase 7c · Proposal, not yet approved</div>
+  <h1>Settings &amp; source management</h1>
+  <p class="standfirst">
+    HANDOFF.md's gate for this phase: no mockup existed, so none of this gets built until it's been
+    thought through against apps with the same job — add a server, pick how to sign in, decide which
+    server wins when two of them have the same album — and looked at by Noah. This document is that
+    pass. Same 960×540 canvas convention as <code>ui-plan.html</code>; these numbers are XAML numbers
+    the same way that file's are, once this is approved.
+  </p>
+  <div class="mast-meta">
+    <span><b>Canvas</b> 960 × 540 epx</span>
+    <span><b>Theme</b> dark (Xbox default)</span>
+    <span><b>Status</b> proposal — no XAML written yet</span>
+  </div>
+</div>
+
+<section>
+  <div class="sec-head"><span class="sec-num">00</span><h2>What comparable apps do with this exact problem</h2></div>
+  <p>
+    Three data points, chosen because each one is solving a piece of what 7c needs to solve — not a
+    general "TV app" survey, a targeted one.
+  </p>
+
+  <h3>Jellyfin's own Android TV client</h3>
+  <p>
+    Jellyfin's team rewrote their sign-in flow after user complaints that it wasn't obvious how to
+    stay logged in and that managing more than one server was awkward. What they landed on: discovery
+    shows <em>every</em> server found on the network (not just the first), with manual entry as the
+    fallback; a saved login auto-signs-in on launch; and settings moved behind a small persistent
+    toolbar rather than being buried in a menu. The add-server and add-user screens were redone with
+    bigger text and layouts that don't fight the on-screen keyboard.
+  </p>
+
+  <h3>Plex's Android TV client</h3>
+  <p>
+    Plex links a TV device to an account with a short code you enter on a phone or computer — the
+    exact shape Quick Connect already is here, just for account linking instead of server auth. It's
+    corroborating evidence for the same call PHILOSOPHY.md §8 already made: on a device with no
+    keyboard, a big code you approve elsewhere beats typed credentials by enough that it's worth
+    building the whole picker around making it the obvious first choice.
+  </p>
+
+  <h3>Android TV's own Leanback settings pattern</h3>
+  <p>
+    The platform's standard settings shape is a vertical list of categories down the left, content
+    for the selected one on the right — explicitly recommended <em>because</em> D-pad/gamepad
+    navigation is two-axis and a rail turns "which setting" into one clean left/right decision instead
+    of scrolling one long mixed page. Xbox's own system Settings app uses the same shape. §11.3's "no
+    nav rail" call for the <em>library</em> doesn't contradict this — that argument was about spending
+    permanent home-screen space on a problem four hint-bar buttons already solve. Settings is one of
+    those four buttons, entered on purpose, not fighting the ambient visualizer for space. A rail
+    inside it is the opposite situation from a rail around the whole app.
+  </p>
+
+  <div class="callout">
+    <span class="lbl">What this rules in</span>
+    <p>
+      A settings screen shaped like Leanback/Xbox Settings (category rail + detail pane), an add-server
+      flow shaped like Jellyfin's (discover/pick a kind → form → connect, big text, one thing at a
+      time), and an auth picker that leans on Quick Connect exactly as hard as Plex's account-link code
+      does — all three independently point the same direction PHILOSOPHY.md §8 already committed to.
+    </p>
+  </div>
+
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>Source</th><th>What it confirms</th></tr>
+    <tr><td>Jellyfin Android TV (<a href="https://jellyfin.org/posts/android-tv-12/">jellyfin.org/posts/android-tv-12</a>, <a href="https://jellyfin.org/posts/android-tv-14/">…-14</a>)</td><td>Show every discovered server, not just one; big text on the add-server form; settings behind one persistent entry point, not scattered</td></tr>
+    <tr><td>Plex Android TV (<a href="https://support.plex.tv/articles/203395277-connect-app-to-your-plex-account/">support.plex.tv/…/connect-app-to-your-plex-account</a>)</td><td>A short approve-elsewhere code is the platform's own answer to "no keyboard" — validates Quick Connect's BIG treatment</td></tr>
+    <tr><td>Android TV Leanback / Xbox Settings</td><td>Category rail + detail pane is the established shape for a multi-section settings screen on a D-pad, distinct from the library's own "no rail" call</td></tr>
+  </table>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">01</span><h2>Shape of the screen</h2></div>
+  <p>
+    One page (<code>SettingsPage</code>), not a nested <code>Frame</code>: a left rail with two
+    categories today (room for more later — Playback, About — without restructuring anything), and a
+    right pane whose content swaps by <code>Visibility</code> based on which rail item is selected.
+    Deliberately not a second navigable <code>Frame</code> inside the first — that's a common source of
+    gamepad-focus and back-stack bugs for very little payoff when there are only two panes to swap.
+    Reached via <b>Menu</b> from the Library screen, replacing the temporary
+    <code>ContentDialog</code> Phase 7b built as a stopgap for the 60fps toggle (MainPage.xaml.cs's own
+    "TEMPORARY home" comment). Library's hint bar currently doesn't advertise Menu at all even though
+    it's already wired — this adds that label as part of the same change.
+  </p>
+
+  <div class="ctrls">
+    <span class="hint">scale</span>
+    <div class="grp" id="scaleGrp">
+      <button type="button" data-s="1">1× (epx)</button>
+      <button type="button" data-s="1.5" aria-pressed="true">1.5×</button>
+      <button type="button" data-s="2">2× (actual px)</button>
+    </div>
+    <div class="grp">
+      <button type="button" id="safeBtn" aria-pressed="false">safe area</button>
+      <button type="button" id="focusBtn" aria-pressed="true">focus visual</button>
+    </div>
+  </div>
+
+  <!-- ============ SETTINGS — SOURCES ============ -->
+  <div class="screen-block">
+    <div class="screen-cap">
+      <span class="tag">7c proposal</span>
+      <span class="nm">Settings — Sources &amp; Library</span>
+      <span class="desc">the default landing pane · focus on MINISERVER row</span>
+    </div>
+    <div class="viewport">
+    <div class="stage"><div class="tv" data-screen>
+      <div class="layer">
+        <div class="hdr"><h4>Settings</h4></div>
+
+        <div class="rail">
+          <div class="rail-item sel"><span class="ico">⇄</span>Sources &amp; Library</div>
+          <div class="rail-item"><span class="ico">≈</span>Visualizer</div>
+        </div>
+
+        <div class="pane">
+          <div class="setting-row">
+            <div>
+              <div class="lbl">Merge duplicate albums</div>
+              <div class="cap">Combine the same album from more than one source into one tile. Turn this off to see every copy from every source, unmerged.</div>
+            </div>
+            <div class="toggle on"><i></i></div>
+          </div>
+          <div class="rule"></div>
+          <div class="sec-lbl"><span>Sources</span><span class="hint">LB / RB — reorder priority</span></div>
+          <div class="src-list">
+            <div class="src-row">
+              <div class="src-badge">SB</div>
+              <div class="src-name"><div class="n1">Home NAS</div><div class="n2">Subsonic</div></div>
+              <div class="src-pri">1st</div>
+              <div class="src-status"><span class="dot dot-ready"></span>Ready</div>
+            </div>
+            <div class="src-row foc">
+              <div class="src-badge">JF</div>
+              <div class="src-name"><div class="n1">MINISERVER</div><div class="n2">Jellyfin</div></div>
+              <div class="src-pri">2nd</div>
+              <div class="src-status"><span class="dot dot-ready"></span>Ready</div>
+            </div>
+            <div class="src-row">
+              <div class="src-badge">EM</div>
+              <div class="src-name"><div class="n1">Friend's Emby</div><div class="n2">Emby</div></div>
+              <div class="src-pri">3rd</div>
+              <div class="src-status"><span class="dot dot-offline"></span>Offline</div>
+            </div>
+            <div class="src-row">
+              <div class="src-badge">◧</div>
+              <div class="src-name"><div class="n1">This device</div><div class="n2">Local files</div></div>
+              <div class="src-pri">4th</div>
+              <div class="src-status"><span class="dot dot-ready"></span>Ready</div>
+            </div>
+            <div class="src-add"><span class="plus">+</span>Add a source</div>
+          </div>
+        </div>
+
+        <div class="hints">
+          <span><b class="btn-g g-a">A</b>Open</span>
+          <span><b class="btn-g g-x">X</b>Remove</span>
+          <span>LB / RB — Reorder</span>
+          <span style="margin-left:auto;opacity:.6"><b class="btn-g g-b">B</b>Back</span>
+        </div>
+      </div>
+      <div class="safe-ov"><div class="box"></div></div>
+    </div></div>
+    </div>
+    <div class="anno">
+      <div><b>Rail, not a header toggle</b>Leanback/Xbox Settings' own shape — left/right picks the category, up/down works the list, never ambiguous on a D-pad.</div>
+      <div><b>Add tile, not a button</b>Same pattern as a profile-picker's "add profile" card — no new hint-bar vocabulary, A already means "open" on every focusable thing in this app.</div>
+      <div><b>Status dot reuses the filter-chip logic</b><code>SourceStatus.State</code> already drives this exact dot on Library's chips (<code>RefreshStateToOfflineVisibilityConverter</code>) — same converter, new home.</div>
+      <div><b>Priority column is read-only display</b>The actual reorder happens via LB/RB on the focused row, matching Library's existing "LB/RB cycles the source filter" muscle memory rather than inventing a drag gesture with no mouse to drag with.</div>
+    </div>
+  </div>
+
+  <!-- ============ SETTINGS — VISUALIZER ============ -->
+  <div class="screen-block">
+    <div class="screen-cap">
+      <span class="tag">7c proposal</span>
+      <span class="nm">Settings — Visualizer</span>
+      <span class="desc">where §6.2's 60fps toggle migrates to, out of the Menu ContentDialog</span>
+    </div>
+    <div class="viewport">
+    <div class="stage"><div class="tv" data-screen>
+      <div class="layer">
+        <div class="hdr"><h4>Settings</h4></div>
+
+        <div class="rail">
+          <div class="rail-item"><span class="ico">⇄</span>Sources &amp; Library</div>
+          <div class="rail-item sel rfoc"><span class="ico">≈</span>Visualizer</div>
+        </div>
+
+        <div class="pane">
+          <div class="setting-row">
+            <div>
+              <div class="lbl">Smooth background visualizer (60 fps)</div>
+              <div class="cap">Doubles the rendering rate behind the browse screens. Slightly smoother; makes the console work harder and can spin the fans up, which you'll hear during quiet passages. 30&nbsp;fps is recommended for a dimmed background layer.</div>
+            </div>
+            <div class="toggle"><i></i></div>
+          </div>
+        </div>
+
+        <div class="hints">
+          <span><b class="btn-g g-a">A</b>Toggle</span>
+          <span style="margin-left:auto;opacity:.6"><b class="btn-g g-b">B</b>Back</span>
+        </div>
+      </div>
+      <div class="safe-ov"><div class="box"></div></div>
+    </div></div>
+    </div>
+    <div class="anno">
+      <div><b>Exact copy carried over</b>Verbatim from <code>MainPage.ShowQuickSettingsAsync</code>'s caption — PHILOSOPHY.md §6.2's fan-noise framing, not "wastes power."</div>
+      <div><b>Sticky, unchanged</b><code>AmbientVisualizerSettings.HighFrameRate</code> already persists across launches (Noah's 2026-08-05 call) — this screen is a new home for it, not a behavior change.</div>
+      <div><b>Second rail item proves the shape scales</b>A future "Playback" or "About" category is one more <code>rail-item</code> plus one more pane, not a redesign.</div>
+    </div>
+  </div>
+
+  <!-- ============ ADD A SOURCE — PICK KIND ============ -->
+  <div class="screen-block">
+    <div class="screen-cap">
+      <span class="tag">7c proposal</span>
+      <span class="nm">Add a source</span>
+      <span class="desc">reached from the "+ Add a source" tile above</span>
+    </div>
+    <div class="viewport">
+    <div class="stage"><div class="tv" data-screen>
+      <div class="layer">
+        <div class="hdr"><h4>Add a source</h4><div class="sub">What do you want to connect?</div></div>
+
+        <div class="kind-list">
+          <div class="kind-card foc">
+            <div class="ico">◧</div>
+            <div><div class="nm">Local files</div><div class="ds">Play music stored on this Xbox or a USB drive</div></div>
+          </div>
+          <div class="kind-card">
+            <div class="ico">S</div>
+            <div><div class="nm">Subsonic</div><div class="ds">Airsonic, Navidrome, or any Subsonic-compatible server</div></div>
+          </div>
+          <div class="kind-card">
+            <div class="ico">J</div>
+            <div><div class="nm">Jellyfin</div><div class="ds">Self-hosted, with Quick Connect support</div></div>
+          </div>
+          <div class="kind-card">
+            <div class="ico">E</div>
+            <div><div class="nm">Emby</div><div class="ds">Self-hosted media server</div></div>
+          </div>
+        </div>
+
+        <div class="hints">
+          <span><b class="btn-g g-a">A</b>Select</span>
+          <span style="margin-left:auto;opacity:.6"><b class="btn-g g-b">B</b>Cancel</span>
+        </div>
+      </div>
+      <div class="safe-ov"><div class="box"></div></div>
+    </div></div>
+    </div>
+    <div class="anno">
+      <div><b>Local needs no form</b>Selecting it goes straight to the existing multi-select file picker (already built, just relocated from MainPage's spike UI) and returns here on success.</div>
+      <div><b>Subsonic skips the auth picker entirely</b>It only ever speaks salted-token username+password (<code>SubsonicSource</code> has no <code>IMediaBrowserAuthStrategy</code> notion) — selecting it goes straight to a URL/username/password form, no capability probe, no picker screen.</div>
+      <div><b>Own Frame back-stack entries, on purpose</b>Each step of this wizard is its own <code>Page</code> rather than one page juggling wizard state — B naturally steps back through Kind → Connect → (Quick Connect if chosen), which is what the back stack is for.</div>
+    </div>
+  </div>
+
+  <!-- ============ AUTH-METHOD PICKER ============ -->
+  <div class="screen-block">
+    <div class="screen-cap">
+      <span class="tag">7c proposal</span>
+      <span class="nm">Sign-in method — Jellyfin</span>
+      <span class="desc">shown after Server URL, only for Jellyfin/Emby, only the methods the server actually supports</span>
+    </div>
+    <div class="viewport">
+    <div class="stage"><div class="tv" data-screen>
+      <div class="layer">
+        <div class="hdr"><h4>How do you want to sign in?</h4><div class="sub">MINISERVER.local — checked what this server supports</div></div>
+
+        <div class="auth-list">
+          <div class="auth-card big foc">
+            <div class="nm">Quick Connect</div>
+            <div class="ds">No typing. Approve a code from your phone or computer.</div>
+          </div>
+          <div class="auth-card">
+            <div class="nm">Sign in with a password</div>
+            <div class="ds">Your username and password on this server</div>
+          </div>
+          <div class="auth-card">
+            <div class="nm">Use an API key</div>
+            <div class="ds">Paste a key and User ID from the server's admin panel</div>
+          </div>
+        </div>
+
+        <div class="hints">
+          <span><b class="btn-g g-a">A</b>Select</span>
+          <span style="margin-left:auto;opacity:.6"><b class="btn-g g-b">B</b>Back</span>
+        </div>
+      </div>
+      <div class="safe-ov"><div class="box"></div></div>
+    </div></div>
+    </div>
+    <div class="anno">
+      <div><b>Exactly §8's rule, drawn</b>Quick Connect only appears when <code>/QuickConnect/Enabled</code> probes true, and it's visually loud when it does — never offered when it can't work.</div>
+      <div><b>Emby never sees this card</b><code>QuickConnectAuthStrategy</code> is Jellyfin-only (Emby has no such endpoint) — Emby's version of this screen shows only the bottom two cards.</div>
+      <div><b>Picking this navigates to the existing Quick Connect screen</b>Verbatim, already spec'd in <code>ui-plan.html</code>'s own "QUICK CONNECT" mockup (92 epx code, escape hatch to password always visible) — not redrawn here, it doesn't need to change.</div>
+      <div><b>API key needs two fields, not one</b><code>ApiKeyAuthStrategy</code> requires a paired User ID alongside the key (keys are server-wide, not user-bound) — the form behind this card has both, with a one-line note on where to find each.</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">02</span><h2>Controller map for these screens</h2></div>
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>Screen</th><th>A</th><th>X</th><th>LB/RB</th><th>B</th></tr>
+    <tr><td>Settings (either pane)</td><td>Open / toggle</td><td>Remove (Sources pane, source row focused only)</td><td>Reorder priority (Sources pane, source row focused only)</td><td>Back to Library</td></tr>
+    <tr><td>Add a source</td><td>Select kind</td><td>—</td><td>—</td><td>Cancel, back to Settings</td></tr>
+    <tr><td>Connect / sign-in picker</td><td>Select</td><td>—</td><td>—</td><td>Back one step</td></tr>
+  </table>
+  </div>
+  <p>
+    X and LB/RB already mean different things on other screens (X is "play album now" on Library, for
+    instance) — that's an established pattern in this app, not a new one; every page rebinds them to
+    whatever's contextually useful. Left/right between the rail and the pane, up/down within whichever
+    column has focus, both need the same explicit <code>XYFocusUp/Down/Left/Right</code> wiring §11.5
+    already mandates everywhere else.
+  </p>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">03</span><h2>What's genuinely new vs. what's wiring</h2></div>
+  <p>
+    Worth being honest about, since HANDOFF's "what already exists to build on" list undersells one
+    gap: everything about <em>persisting</em> a connected source is already built
+    (<code>SourceReconnect.UpsertSourceConfigAsync</code>, <code>CredentialVault</code>,
+    <code>MusicLibrary.AddSourceAsync</code>/<code>RemoveSourceAsync</code>,
+    <code>PlaybackEngine.AddSource</code>) — 7c's Core-layer work is almost entirely new pages calling
+    existing methods. The one piece of actual new logic is the capability probe itself.
+  </p>
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>Piece</th><th>Status</th></tr>
+    <tr><td><code>GET /QuickConnect/Enabled</code> probe</td><td><strong>Does not exist yet</strong> — every reference to it today is in comments/docs, not code. Small addition: an unauthenticated GET against the base URL, needed before the auth picker can decide what to show.</td></tr>
+    <tr><td>Registering a newly-connected source</td><td>Exists — <code>SourceReconnect.UpsertSourceConfigAsync</code> + <code>CredentialVault.Save*</code> + <code>MusicLibrary.AddSourceAsync</code> + <code>PlaybackEngine.AddSource</code>, same four calls regardless of which auth method was used (the "unification" <code>SourceReconnect.cs</code>'s header describes).</td></tr>
+    <tr><td>Removing a source</td><td>Exists — <code>MusicLibrary.RemoveSourceAsync</code> already deletes its cached snapshot; this just needs a confirm dialog in front of it ("Remove {name}? You'll need to add it again to use it.").</td></tr>
+    <tr><td>Reordering priority</td><td>Exists — <code>MusicLibrary.SourcePriorityOrder</code> setter, plus <code>SourceRegistry.SaveAsync</code> to persist it. UI just needs to move an item and write both.</td></tr>
+    <tr><td>Merge-duplicates toggle</td><td>Exists — <code>MusicLibrary.MergeDuplicates</code> setter re-runs the merge with no network call.</td></tr>
+    <tr><td>60fps toggle</td><td>Exists — <code>AmbientVisualizerSettings.HighFrameRate</code>, just moving its only caller.</td></tr>
+  </table>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">04</span><h2>Calls made without asking, and why</h2></div>
+  <ol>
+    <li><strong>One page with a swapped pane, not a nested Frame.</strong> Only two categories exist; a second navigable Frame buys nothing today and is a common source of gamepad-focus/back-stack bugs.</li>
+    <li><strong>Add-source steps ARE separate pages.</strong> Unlike the settings root, this is a genuine multi-step wizard (kind → form → maybe Quick Connect) where B stepping back through real Frame history is the correct, idiomatic behavior — not one page hand-rolling wizard state.</li>
+    <li><strong>Menu on Library only opens Settings, not every page.</strong> Matches today's precedent (Menu is only wired on MainPage right now) and §11.3's four-destinations framing — reversible later if it turns out to be missed from Album/Now Playing/Search.</li>
+    <li><strong>No ambient visualizer behind Settings.</strong> Matches AlbumPage/SearchPage, which already don't render it — PHILOSOPHY.md §6 frames ambient as "behind <em>browsing</em>" specifically, and Settings isn't browsing.</li>
+  </ol>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">05</span><h2>Actually open — these need you, not a default</h2></div>
+  <ol>
+    <li>
+      <strong>Does this rail/pane shape look right, or did you want something flatter</strong> (e.g. one
+      scrolling page, sources on top, visualizer toggle at the bottom, no rail at all)? The rail buys
+      room to grow (Playback/About later) at the cost of one more concept to learn. I think it's the
+      right call given the Leanback/Xbox-Settings precedent above, but it's the single biggest shape
+      decision here.
+    </li>
+    <li>
+      <strong>"Add a source" as a tile at the end of the list, or a dedicated button/hint-bar entry?</strong>
+      I went with the tile (no new hint-bar vocabulary, matches the profile-picker convention) — flag if
+      that reads as hidden rather than discoverable.
+    </li>
+  </ol>
+  <p>
+    Everything else above (page split, controller bindings, exact copy, which calls are new vs. wiring)
+    is a default I'm comfortable committing to and would rather you correct after seeing it than
+    interrupt you to ask about individually.
+  </p>
+</section>
+
+<div class="foot">
+  Comparable-app research: <a href="https://jellyfin.org/posts/android-tv-12/">jellyfin.org/posts/android-tv-12</a>,
+  <a href="https://jellyfin.org/posts/android-tv-14/">…/android-tv-14</a>,
+  <a href="https://support.plex.tv/articles/203395277-connect-app-to-your-plex-account/">support.plex.tv — connect app to your Plex account</a>,
+  Android TV Leanback / <code>BrowseSupportFragment</code> design guidance.
+  Companion to <code>PHILOSOPHY.md</code> §8 and <code>HANDOFF.md</code>'s Phase 7c kickoff section. Not
+  yet approved — nothing here has been turned into XAML.
+</div>
+
+</div>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+
+    var grp = document.getElementById('scaleGrp');
+    grp.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      Array.prototype.forEach.call(grp.querySelectorAll('button'), function (x) {
+        x.setAttribute('aria-pressed', String(x === b));
+      });
+      root.style.setProperty('--scale', b.dataset.s);
+    });
+
+    function toggle(btn, cls) {
+      btn.addEventListener('click', function () {
+        var on = btn.getAttribute('aria-pressed') !== 'true';
+        btn.setAttribute('aria-pressed', String(on));
+        Array.prototype.forEach.call(document.querySelectorAll('[data-screen]'), function (tv) {
+          tv.classList.toggle(cls, on);
+        });
+      });
+    }
+    toggle(document.getElementById('safeBtn'), 'show-safe');
+    toggle(document.getElementById('focusBtn'), 'show-focus');
+  })();
+</script>

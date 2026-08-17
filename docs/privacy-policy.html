@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanternfish — Privacy Policy</title>
+<style>
+  :root { color-scheme: dark light; }
+  body {
+    background: #07100C;
+    color: #EAF2ED;
+    font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    max-width: 720px;
+    margin: 0 auto;
+    padding: 48px 24px 80px;
+    line-height: 1.6;
+  }
+  h1 { font-size: 1.6rem; margin-bottom: 4px; }
+  .updated { color: rgba(234, 242, 237, 0.55); font-size: 0.85rem; margin-bottom: 32px; }
+  h2 { font-size: 1.1rem; margin-top: 36px; border-bottom: 1px solid rgba(234, 242, 237, 0.14); padding-bottom: 6px; }
+  p, li { color: #EAF2ED; }
+  ul { padding-left: 20px; }
+  li { margin-bottom: 8px; }
+  a { color: #5FB981; }
+  .summary {
+    background: rgba(95, 185, 129, 0.12);
+    border: 1px solid rgba(234, 242, 237, 0.16);
+    border-radius: 8px;
+    padding: 16px 20px;
+    margin: 24px 0 32px;
+  }
+  .summary p { margin: 0; }
+  code { background: #1E2C25; padding: 1px 6px; border-radius: 4px; font-size: 0.9em; }
+</style>
+</head>
+<body>
+
+<h1>Lanternfish — Privacy Policy</h1>
+<div class="updated">Last updated: August 16, 2026</div>
+
+<div class="summary">
+  <p><strong>Short version:</strong> Lanternfish does not collect, transmit, or sell any of
+  your data to its developer or to any third party. Everything the app stores stays on your
+  Xbox. Almost every network connection it makes is one <em>you</em> configure, to your own
+  music server — the one exception is an optional, on-by-default lyrics lookup on LRCLIB,
+  described below, which you can turn off.</p>
+</div>
+
+<h2>What Lanternfish stores, and where</h2>
+<p>Lanternfish is a music player for Xbox. To do its job, it stores a few things locally on
+your console, using Windows' own storage APIs:</p>
+<ul>
+  <li><strong>Server connection details</strong> (address, username, and password/API key)
+  for any Jellyfin, Emby, or Subsonic/OpenSubsonic server you connect it to. Credentials are
+  stored using Windows' built-in Credential Locker (<code>PasswordVault</code>), the same
+  secure storage Windows itself uses for saved passwords — not in a plain file, and not
+  accessible to any other app.</li>
+  <li><strong>Your local music library index</strong> — track and album metadata read from
+  files on a USB drive or connected server, cached locally so the app doesn't have to
+  re-scan everything on every launch.</li>
+  <li><strong>Playlists, liked songs, and playback history</strong> that you create inside the
+  app.</li>
+  <li><strong>Your Xbox gamertag</strong>, read from the console you're signed into, shown in
+  the app purely for display (a "signed in as" label). It is not sent anywhere.</li>
+</ul>
+<p>None of the above ever leaves your console except as described in the next section — it
+is not sent to Lanternfish's developer, and there is no account, sign-up, or profile with us
+of any kind.</p>
+
+<h2>What gets transmitted, and to whom</h2>
+<p>Lanternfish makes network connections only when you tell it to, and only to the
+destination you specify:</p>
+<ul>
+  <li>When you connect a Jellyfin, Emby, or Subsonic server, the app sends your login
+  credentials and playback requests <strong>directly to that server</strong> — a server you
+  chose and, in almost every case, that you or someone you trust runs. Lanternfish's
+  developer never sees this traffic; it does not pass through any server we operate, because
+  we don't operate one.</li>
+  <li><strong>Lyrics lookups on LRCLIB.</strong> If a song has no lyrics available from your
+  server or local files, and you open the lyrics view for it, Lanternfish sends that song's
+  title, artist, and album name to <a href="https://lrclib.net">LRCLIB</a> — a free,
+  independent, keyless lyrics database not operated by Lanternfish's developer — to look for a
+  match. This only happens for a song you are actively viewing lyrics for and that had no
+  lyrics found any other way; it never happens automatically or in the background, and it can
+  be turned off entirely in Settings → Library ("Fetch missing lyrics online"). LRCLIB has its
+  own privacy practices, independent of Lanternfish's.</li>
+</ul>
+<p>Lanternfish contains no analytics, no crash reporting, no advertising, and no
+third-party tracking of any kind.</p>
+
+<h2>Data we do <em>not</em> collect</h2>
+<ul>
+  <li>No account creation or sign-in with Lanternfish itself.</li>
+  <li>No usage analytics or telemetry sent to the developer.</li>
+  <li>No advertising identifiers.</li>
+  <li>No data is sold or shared with third parties, because none is collected in the first
+  place.</li>
+</ul>
+
+<h2>Local files and USB storage</h2>
+<p>If you play music from a USB drive, Lanternfish reads audio files and their metadata from
+that drive using Windows' removable-storage APIs. This access is used only to find and play
+your music; nothing about your drive's contents is transmitted anywhere.</p>
+
+<h2>Children's privacy</h2>
+<p>Lanternfish does not knowingly collect information from anyone, including children, since
+it does not collect information at all in the sense described above.</p>
+
+<h2>Changes to this policy</h2>
+<p>If Lanternfish ever adds a feature that changes what it stores or transmits, this page
+will be updated and the "Last updated" date above will change accordingly.</p>
+
+<h2>Contact</h2>
+<p>Questions about this policy or the app can be sent to
+<a href="mailto:lanternfishsupport@gmail.com">lanternfishsupport@gmail.com</a>.</p>
+
+</body>
+</html>

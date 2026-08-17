@@ -1,0 +1,581 @@
+<title>Home — A1</title>
+<style>
+  :root{
+    --ground:#0C1310; --plate:#101917; --ink:#E7EDE9; --ink-mute:#93A39B;
+    --ink-dim:#68786F; --rule:#22302A; --accent:#5FB981; --accent-soft:#5FB98122;
+  }
+  @media (prefers-color-scheme: light){
+    :root{
+      --ground:#EEF2EF; --plate:#FFFFFF; --ink:#101815; --ink-mute:#4E5C55;
+      --ink-dim:#7B8A82; --rule:#D2DBD6; --accent:#2E7A52; --accent-soft:#2E7A5218;
+    }
+  }
+  :root[data-theme="light"]{
+    --ground:#EEF2EF; --plate:#FFFFFF; --ink:#101815; --ink-mute:#4E5C55;
+    --ink-dim:#7B8A82; --rule:#D2DBD6; --accent:#2E7A52; --accent-soft:#2E7A5218;
+  }
+  :root[data-theme="dark"]{
+    --ground:#0C1310; --plate:#101917; --ink:#E7EDE9; --ink-mute:#93A39B;
+    --ink-dim:#68786F; --rule:#22302A; --accent:#5FB981; --accent-soft:#5FB98122;
+  }
+
+  body{
+    background:var(--ground); color:var(--ink);
+    font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+    font-size:15px; line-height:1.55; margin:0; padding:0 24px 96px;
+  }
+  .wrap{max-width:1008px;margin:0 auto;}
+
+  .masthead{padding:64px 0 40px;border-bottom:1px solid var(--rule);}
+  .eyebrow{font-size:11px;letter-spacing:.16em;text-transform:uppercase;
+    color:var(--accent);font-weight:600;margin:0 0 14px;}
+  h1{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+    font-size:40px;line-height:1.1;font-weight:700;letter-spacing:-.02em;
+    margin:0 0 16px;text-wrap:balance;}
+  .lede{font-size:16px;color:var(--ink-mute);max-width:62ch;margin:0;}
+  .lede + .lede{margin-top:12px;}
+  .lede b{color:var(--ink);font-weight:600;}
+
+  .concept{padding:56px 0;border-bottom:1px solid var(--rule);}
+  .concept-head{display:flex;align-items:baseline;gap:14px;flex-wrap:wrap;margin-bottom:6px;}
+  .letter{font-family:Consolas,ui-monospace,monospace;font-size:12px;font-weight:700;
+    letter-spacing:.1em;color:var(--accent);border:1px solid var(--accent);
+    border-radius:2px;padding:2px 7px;}
+  h2{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;
+    font-size:26px;font-weight:650;letter-spacing:-.01em;margin:0;}
+  .thesis{color:var(--ink-mute);margin:0 0 26px;max-width:70ch;}
+  .caption{font-family:Consolas,ui-monospace,monospace;font-size:10.5px;
+    letter-spacing:.1em;text-transform:uppercase;color:var(--ink-dim);margin:0 0 10px;}
+
+  .stage{overflow-x:auto;padding:20px;background:var(--plate);
+    border:1px solid var(--rule);border-radius:2px;}
+  .stage + .stage{margin-top:16px;}
+  .notes{display:grid;grid-template-columns:1fr 260px;gap:32px;margin-top:24px;}
+  @media (max-width:820px){ .notes{grid-template-columns:1fr;} }
+  .notes ul{margin:0;padding-left:18px;}
+  .notes li{margin-bottom:9px;color:var(--ink-mute);}
+  .notes li b{color:var(--ink);font-weight:600;}
+  .geo{font-family:Consolas,ui-monospace,monospace;font-size:12px;line-height:1.7;
+    color:var(--ink-dim);border-left:2px solid var(--rule);padding-left:14px;
+    font-variant-numeric:tabular-nums;}
+  .geo b{display:block;color:var(--ink-mute);font-weight:600;letter-spacing:.1em;
+    text-transform:uppercase;font-size:10px;margin-bottom:8px;}
+  .risk{margin-top:20px;font-size:13.5px;color:var(--ink-mute);
+    background:var(--accent-soft);border-left:2px solid var(--accent);padding:10px 14px;}
+  .risk b{color:var(--ink);font-weight:600;}
+  code{font-family:Consolas,ui-monospace,monospace;font-size:.92em;color:var(--ink);}
+
+  /* ---------- the 960x540 canvas: 1px == 1 epx ---------- */
+  .tv{position:relative;width:960px;height:540px;flex:none;
+    background:#07100C;color:#EAF2ED;overflow:hidden;
+    font-family:"Segoe UI",system-ui,sans-serif;box-shadow:0 0 0 1px #1d2a23;}
+  .tv *{box-sizing:border-box;}
+  .crop{position:relative;width:960px;flex:none;background:#07100C;color:#EAF2ED;
+    overflow:hidden;font-family:"Segoe UI",system-ui,sans-serif;box-shadow:0 0 0 1px #1d2a23;}
+  .abs{position:absolute;}
+
+  .nav{left:48px;top:24px;width:864px;height:30px;display:flex;align-items:center;}
+  .pill{height:30px;padding:0 14px;border:1px solid transparent;border-radius:3px;
+    display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#8CEAF2ED;}
+  .pill.on{border-color:#5FB981;color:#EAF2ED;background:#5FB98118;}
+  .pill .g{font-size:12px;opacity:.85;}
+  .nav .sp{flex:1;}
+  .circle{width:30px;height:30px;border-radius:15px;border:1px solid #66EAF2ED;
+    display:flex;align-items:center;justify-content:center;font-size:13px;color:#8CEAF2ED;}
+  .circle.mono{border:none;background:#1E2C25;font-size:12px;font-weight:700;margin-left:10px;}
+
+  .status{left:48px;top:62px;width:864px;height:20px;display:flex;align-items:center;
+    font-size:11px;color:#6BEAF2ED;}
+  .status .sp{flex:1;}
+
+  /* ---------- NEW bottom chrome: one panel, no hairline ---------- */
+  .scrim{left:0;right:0;top:372px;height:168px;
+    background:linear-gradient(to bottom,#07100C00 0%,#07100C 36%,#07100C 100%);}
+  .panel{
+    left:48px;top:442px;width:864px;height:74px;border-radius:4px;
+    background:linear-gradient(to bottom,#EAF2ED0F,#EAF2ED07);
+    padding:8px 12px;display:flex;flex-direction:column;}
+  .np{height:34px;display:flex;align-items:center;gap:11px;}
+  .np .art{width:34px;height:34px;border-radius:2px;flex:none;}
+  .np .t{font-size:12.5px;line-height:15px;}
+  .np .s{font-size:11px;line-height:14px;color:#8CEAF2ED;}
+  .np .sp{flex:1;}
+  .np .time{font-family:Consolas,monospace;font-size:10.5px;color:#8CEAF2ED;}
+  .np .bars{display:flex;align-items:flex-end;gap:2px;height:14px;margin-left:11px;}
+  .np .bars i{width:2px;background:#5FB981;display:block;}
+  .hint{margin-top:9px;height:15px;display:flex;font-size:11px;color:#8CEAF2ED;
+    align-items:center;}
+  .hint .z{display:flex;gap:18px;}
+  .hint .sp{flex:1;}
+  .hint span span{color:#6BEAF2ED;}
+
+  /* content primitives */
+  .lbl{font-size:12.5px;font-weight:600;line-height:15px;}
+  .lbl em{font-style:normal;font-size:10.5px;color:#6BEAF2ED;margin-left:8px;font-weight:400;}
+  .tile-t{font-size:11.5px;line-height:15px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+  .tile-s{font-size:10.5px;line-height:13px;color:#8CEAF2ED;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;}
+  /* 7 tiles at a 120 pitch, then 24 epx of the 8th - and that sliver now FADES to nothing
+     instead of being sliced off. Mask, not an overlay: the ambient layer is behind it. */
+  .strip-row{display:flex;gap:24px;width:864px;overflow:hidden;
+    -webkit-mask-image:linear-gradient(to right,#000 0,#000 792px,#00000000 864px);
+    mask-image:linear-gradient(to right,#000 0,#000 792px,#00000000 864px);}
+  .strip-row > div{flex:none;}
+  .focus{outline:2px solid #5FB981;outline-offset:2px;}
+  .btn{height:30px;padding:0 16px;border:1px solid #66EAF2ED;border-radius:3px;
+    display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#EAF2ED;}
+  .btn.pri{background:#5FB981;border-color:#5FB981;color:#07100C;font-weight:600;}
+
+  .art{background:#1E2C25;}
+  .c1{background:linear-gradient(140deg,#2b4a3d,#0f211a 70%);}
+  .c2{background:linear-gradient(140deg,#4a3a2b,#241408 70%);}
+  .c3{background:linear-gradient(140deg,#2b3a4a,#0d1a2a 70%);}
+  .c4{background:linear-gradient(140deg,#4a2b3d,#26101c 70%);}
+  .c5{background:linear-gradient(140deg,#3f4a2b,#1c220f 70%);}
+  .c6{background:linear-gradient(140deg,#2b2f4a,#111324 70%);}
+  .c7{background:linear-gradient(140deg,#4a4a4a,#1c1c1c 70%);}
+  .c8{background:linear-gradient(140deg,#2b4a4a,#0f2424 70%);}
+  .c9{background:linear-gradient(140deg,#4a2b2b,#240f0f 70%);}
+  .c10{background:linear-gradient(140deg,#39304a,#181226 70%);}
+
+  /* measurement rails for the boundary study */
+  .tick{position:absolute;left:0;width:960px;height:1px;background:#5FB98159;}
+  .tickl{position:absolute;font-family:Consolas,monospace;font-size:9px;color:#5FB981;
+    background:#07100C;padding:0 4px;}
+</style>
+
+<div class="wrap">
+
+  <header class="masthead">
+    <p class="eyebrow">Triviali's Xbox Music Player · Phase I · Home</p>
+    <h1>A1, with the bottom sorted out</h1>
+    <p class="lede">B, C, D and A2 are gone — this is only what we're building. Every canvas is a real
+      960×540 layout at 1&nbsp;px = 1&nbsp;epx, with the shipped chrome in its shipped positions.</p>
+    <p class="lede" style="border-left:2px solid var(--accent);padding-left:14px;margin-top:20px;">
+      <b>This pass:</b> the clipped tile now <a href="#fade" style="color:var(--accent);">fades out</a>
+      rather than being sliced, and the bottom of the screen is
+      <a href="#boundary" style="color:var(--accent);">rebuilt as one panel</a> — no hairline, real space
+      above it, and the top and bottom margins finally match at 24&nbsp;epx.</p>
+  </header>
+
+  <!-- ================= A1 ================= -->
+  <section class="concept" id="a1">
+    <div class="concept-head"><span class="letter">A1</span><h2>Home</h2></div>
+    <p class="thesis">Feature card, one full shelf, the next shelf's label peeking under the fade. Behind it
+      all, the current album's art blurred to a bed and a full-width spectrum rising off the content's
+      baseline.</p>
+
+    <div class="stage">
+      <div class="tv">
+        <div class="abs" style="left:-120px;top:-120px;right:-120px;bottom:-120px;
+             background:
+               radial-gradient(closest-side at 26% 34%, #6e3a55 0%, #6e3a5500 100%),
+               radial-gradient(closest-side at 72% 22%, #2b5f59 0%, #2b5f5900 100%),
+               radial-gradient(closest-side at 48% 84%, #5e5026 0%, #5e502600 100%),
+               #0e1310;
+             filter:blur(64px);opacity:.55;"></div>
+        <div class="abs" style="inset:0;background:#07100CBF;"></div>
+
+        <!-- spectrum: tops die around the shelf art, baseline at the content band's floor -->
+        <div class="abs" style="left:0;right:0;top:280px;height:152px;display:flex;align-items:flex-end;gap:5px;padding:0 16px;opacity:.34;">
+          <i style="flex:1;height:34px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:70px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:50px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:112px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:84px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:136px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:92px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:58px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:122px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:76px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:42px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:100px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:64px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:128px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:82px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:38px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:106px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:56px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:94px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:46px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+        </div>
+
+        <div class="abs nav">
+          <div class="pill on"><span class="g">⌂</span>Home</div>
+          <div class="pill"><span class="g">▤</span>Browse</div>
+          <div class="pill"><span class="g">⌕</span>Search</div>
+          <div class="sp"></div>
+          <div class="circle">⚙</div><div class="circle mono">ND</div>
+        </div>
+        <div class="abs status"><div class="sp"></div><span>Refreshing Basement Jellyfin — 3,180 albums</span></div>
+
+        <!-- feature card, 148 tall -->
+        <div class="abs" style="left:48px;top:92px;width:864px;height:148px;background:#12201AE6;border-radius:3px;overflow:hidden;">
+          <div class="abs c4" style="left:0;top:0;width:148px;height:148px;"></div>
+          <div class="abs" style="left:178px;top:20px;width:430px;">
+            <div style="font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#5FB981;font-weight:600;">Pick up where you left off</div>
+            <div style="font-size:25px;font-weight:600;line-height:30px;margin-top:5px;">The Undertow Sessions</div>
+            <div style="font-size:13px;color:#8CEAF2ED;line-height:17px;margin-top:2px;">Marguerite Vance &nbsp;·&nbsp; 2019 &nbsp;·&nbsp; 11 tracks</div>
+            <div style="display:flex;gap:10px;margin-top:14px;">
+              <div class="btn pri focus">▶ Resume — track 4</div>
+              <div class="btn">⤨ Shuffle</div>
+            </div>
+          </div>
+          <div class="abs" style="right:14px;top:20px;"><div class="btn" style="border-color:#5FB981;color:#5FB981;">↻ Try something new</div></div>
+          <div class="abs" style="right:14px;bottom:12px;font-size:10.5px;color:#6BEAF2ED;">FLAC 24/96</div>
+        </div>
+
+        <div class="abs" style="left:48px;top:256px;width:864px;"><div class="lbl">Recently played <em>24</em></div></div>
+        <div class="abs strip-row" style="left:48px;top:276px;">
+          <div style="width:96px;"><div class="art c1" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Nightjar</div><div class="tile-s">Hollowfield</div></div>
+          <div style="width:96px;"><div class="art c2" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Copper &amp; Rust</div><div class="tile-s">The Ellery Brothers</div></div>
+          <div style="width:96px;"><div class="art c5" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Slow Weather</div><div class="tile-s">Ana Petrichor</div></div>
+          <div style="width:96px;"><div class="art c3" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Long Division</div><div class="tile-s">Kite Museum</div></div>
+          <div style="width:96px;"><div class="art c8" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Harbourlight</div><div class="tile-s">Soft Errata</div></div>
+          <div style="width:96px;"><div class="art c9" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Ember Season</div><div class="tile-s">Vela Ruiz</div></div>
+          <div style="width:96px;"><div class="art c6" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Paper Radio</div><div class="tile-s">Junction 7</div></div>
+          <div style="width:96px;"><div class="art c10" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Ninth Street Ferry</div><div class="tile-s">Ottoline</div></div>
+        </div>
+        <div class="abs" style="left:48px;top:419px;width:864px;"><div class="lbl">Recently added <em>412</em></div></div>
+
+        <div class="abs scrim"></div>
+        <div class="abs panel">
+          <div class="np">
+            <div class="art c4"></div>
+            <div><div class="t">Slack Tide</div><div class="s">Marguerite Vance — The Undertow Sessions</div></div>
+            <div class="sp"></div>
+            <div class="time">1:42 / 4:07</div>
+            <div class="bars"><i style="height:5px"></i><i style="height:11px"></i><i style="height:7px"></i><i style="height:14px"></i><i style="height:6px"></i><i style="height:9px"></i></div>
+          </div>
+          <div class="hint">
+            <div class="z"><span>A <span>Open</span></span><span>X <span>Play</span></span><span>Y <span>Search</span></span></div>
+            <div class="sp"></div>
+            <div class="z"><span>View <span>Now Playing</span></span><span>Menu <span>Options</span></span></div>
+            <div class="sp"></div>
+            <span>LB / RB — shelf</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <ul>
+        <li><b>First focus is Resume</b> — press A on a cold launch and music starts.</li>
+        <li>Spectrum at 0.34 and roughly twice today's amplitude; its tops die around the shelf art so no tile subtitle sits on a moving bar.</li>
+        <li>The peeking "Recently added" label is clipped by the fade rather than sitting whole at the bottom — a half-visible label says "more below" more honestly than a full one.</li>
+        <li>Card lost 12 epx (160 → 148) to pay for the new bottom margin. Nothing inside it had to shrink.</li>
+      </ul>
+      <div class="geo"><b>Band · 92 → 432</b>
+        card&nbsp;&nbsp;&nbsp;148<br>
+        gap&nbsp;&nbsp;&nbsp;&nbsp;16<br>
+        shelf&nbsp;&nbsp;147<br>
+        gap&nbsp;&nbsp;&nbsp;&nbsp;16<br>
+        label&nbsp;&nbsp;13 of 15<br>
+        = 340
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= THE FADE ================= -->
+  <section class="concept" id="fade">
+    <div class="concept-head"><h2>The shelf's right edge</h2>
+      <span style="font-size:12.5px;color:var(--ink-dim);">1:1 detail — same 96 epx tiles, same 24 epx sliver</span></div>
+    <p class="thesis">The sliver stays — it's the only thing at ten feet that says the row scrolls, since
+      there's no scrollbar. What changes is that it now falls off gradually over the last 72&nbsp;epx instead
+      of ending on a hard vertical cut.</p>
+
+    <div class="stage">
+      <div class="crop" style="height:150px;padding:16px 0 0 48px;">
+        <div style="font-size:10px;font-family:Consolas,monospace;letter-spacing:.1em;color:#5FB981;margin-bottom:8px;">BEFORE — hard clip at x 864</div>
+        <div style="display:flex;gap:24px;width:864px;overflow:hidden;">
+          <div style="width:96px;flex:none;"><div class="art c8" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Harbourlight</div><div class="tile-s">Soft Errata</div></div>
+          <div style="width:96px;flex:none;"><div class="art c9" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Ember Season</div><div class="tile-s">Vela Ruiz</div></div>
+          <div style="width:96px;flex:none;"><div class="art c6" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Paper Radio</div><div class="tile-s">Junction 7</div></div>
+          <div style="width:96px;flex:none;"><div class="art c10" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Ninth Street Ferry</div><div class="tile-s">Ottoline</div></div>
+          <div style="width:96px;flex:none;"><div class="art c3" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Long Division</div><div class="tile-s">Kite Museum</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="crop" style="height:150px;padding:16px 0 0 48px;">
+        <div style="font-size:10px;font-family:Consolas,monospace;letter-spacing:.1em;color:#5FB981;margin-bottom:8px;">AFTER — opacity ramps from x 792 to x 864</div>
+        <div class="strip-row">
+          <div style="width:96px;"><div class="art c8" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Harbourlight</div><div class="tile-s">Soft Errata</div></div>
+          <div style="width:96px;"><div class="art c9" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Ember Season</div><div class="tile-s">Vela Ruiz</div></div>
+          <div style="width:96px;"><div class="art c6" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Paper Radio</div><div class="tile-s">Junction 7</div></div>
+          <div style="width:96px;"><div class="art c10" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Ninth Street Ferry</div><div class="tile-s">Ottoline</div></div>
+          <div style="width:96px;"><div class="art c3" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Long Division</div><div class="tile-s">Kite Museum</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <ul>
+        <li>The ramp starts 24&nbsp;epx <em>inside</em> the 7th tile, so the fade reads as a gradient across art rather than as a dimmed sliver stuck onto a sharp edge.</li>
+        <li>Every shelf gets it, and the same treatment belongs on Search's result rows.</li>
+        <li>Focus still wins: a tile scrolled into view is fully opaque before it can be focused, so this never dims what you're looking at.</li>
+      </ul>
+      <div class="geo"><b>Ramp</b>
+        0 → 792&nbsp;&nbsp;opaque<br>
+        792 → 864 fade<br>
+        <br>
+        72 epx ramp<br>
+        over 1 gutter<br>
+        + the sliver
+      </div>
+    </div>
+    <p class="risk"><b>Build note, and it matters here specifically:</b> this has to be a real
+      <em>mask</em> (<code>CompositionMaskBrush</code> + a linear gradient brush on the strip's visual), not
+      the usual trick of laying a background-coloured gradient rectangle over the edge. A1 has a blurred
+      bed and a spectrum behind the shelves, so a solid <code>#07100C</code> gradient would paint a visible
+      dark smear over both.</p>
+  </section>
+
+  <!-- ================= THE BOUNDARY ================= -->
+  <section class="concept" id="boundary">
+    <div class="concept-head"><h2>The bottom of the screen</h2>
+      <span style="font-size:12.5px;color:var(--ink-dim);">1:1 detail — bottom 130 epx</span></div>
+    <p class="thesis">You were right on both counts, and they were the same fault: content was clipped at
+      y&nbsp;450 and the divider drawn at y&nbsp;450, so the line had <em>zero</em> space above it and
+      15&nbsp;epx below. It read as a seam because it was one. The fix is to stop dividing with a line and
+      start separating with space.</p>
+
+    <div class="stage">
+      <div class="crop" style="height:130px;">
+        <div class="abs" style="left:48px;top:8px;width:864px;display:flex;gap:24px;overflow:hidden;">
+          <div style="width:96px;flex:none;"><div class="tile-t">Nightjar</div><div class="tile-s">Hollowfield</div></div>
+          <div style="width:96px;flex:none;"><div class="tile-t">Copper &amp; Rust</div><div class="tile-s">The Ellery Brothers</div></div>
+          <div style="width:96px;flex:none;"><div class="tile-t">Slow Weather</div><div class="tile-s">Ana Petrichor</div></div>
+          <div style="width:96px;flex:none;"><div class="tile-t">Long Division</div><div class="tile-s">Kite Museum</div></div>
+          <div style="width:96px;flex:none;"><div class="tile-t">Harbourlight</div><div class="tile-s">Soft Errata</div></div>
+        </div>
+        <div class="abs" style="left:48px;top:32px;"><div class="lbl">Recently added <em>412</em></div></div>
+        <!-- the old seam: rule at 40 (=450), zero gap above -->
+        <div class="abs" style="left:48px;top:40px;width:864px;height:46px;border-top:1px solid #22EAF2ED;padding-top:8px;display:flex;align-items:center;gap:11px;">
+          <div class="art c4" style="width:34px;height:34px;border-radius:2px;flex:none;"></div>
+          <div><div style="font-size:12.5px;line-height:15px;">Slack Tide</div><div style="font-size:11px;line-height:14px;color:#8CEAF2ED;">Marguerite Vance — The Undertow Sessions</div></div>
+          <div style="flex:1;"></div>
+          <div style="font-family:Consolas,monospace;font-size:10.5px;color:#8CEAF2ED;">1:42 / 4:07</div>
+        </div>
+        <div class="abs hint" style="left:48px;top:101px;width:864px;margin:0;">
+          <div class="z"><span>A <span>Open</span></span><span>X <span>Play</span></span><span>Y <span>Search</span></span></div>
+          <div class="sp"></div>
+          <div class="z"><span>View <span>Now Playing</span></span><span>Menu <span>Options</span></span></div>
+          <div class="sp"></div>
+          <span>LB / RB — shelf</span>
+        </div>
+        <div class="tick" style="top:40px;"></div>
+        <div class="tickl" style="left:0;top:33px;">y450 · clip AND rule, 0 epx apart</div>
+        <div class="tickl" style="right:0;bottom:2px;">14 epx to the edge</div>
+        <div class="abs" style="right:8px;top:6px;font-family:Consolas,monospace;font-size:10px;letter-spacing:.1em;color:#E0705A;">BEFORE</div>
+      </div>
+    </div>
+
+    <div class="stage">
+      <div class="crop" style="height:130px;">
+        <!-- content fading out well above the panel -->
+        <div class="abs" style="left:48px;top:0;width:864px;display:flex;gap:24px;overflow:hidden;opacity:.55;">
+          <div style="width:96px;flex:none;"><div class="tile-t">Nightjar</div><div class="tile-s">Hollowfield</div></div>
+          <div style="width:96px;flex:none;"><div class="tile-t">Copper &amp; Rust</div><div class="tile-s">The Ellery Brothers</div></div>
+          <div style="width:96px;flex:none;"><div class="tile-t">Slow Weather</div><div class="tile-s">Ana Petrichor</div></div>
+          <div style="width:96px;flex:none;"><div class="tile-t">Long Division</div><div class="tile-s">Kite Museum</div></div>
+          <div style="width:96px;flex:none;"><div class="tile-t">Harbourlight</div><div class="tile-s">Soft Errata</div></div>
+        </div>
+        <div class="abs" style="left:48px;top:22px;opacity:.35;"><div class="lbl">Recently added <em>412</em></div></div>
+        <div class="abs" style="left:0;right:0;top:0;height:32px;background:linear-gradient(to bottom,#07100C00,#07100C);"></div>
+
+        <!-- the panel: 442..516 in page coords == 32..106 in this crop -->
+        <div class="abs" style="left:48px;top:32px;width:864px;height:74px;border-radius:4px;
+             background:linear-gradient(to bottom,#EAF2ED0F,#EAF2ED07);padding:8px 12px;display:flex;flex-direction:column;">
+          <div class="np">
+            <div class="art c4"></div>
+            <div><div class="t">Slack Tide</div><div class="s">Marguerite Vance — The Undertow Sessions</div></div>
+            <div class="sp"></div>
+            <div class="time">1:42 / 4:07</div>
+            <div class="bars"><i style="height:5px"></i><i style="height:11px"></i><i style="height:7px"></i><i style="height:14px"></i><i style="height:6px"></i><i style="height:9px"></i></div>
+          </div>
+          <div class="hint">
+            <div class="z"><span>A <span>Open</span></span><span>X <span>Play</span></span><span>Y <span>Search</span></span></div>
+            <div class="sp"></div>
+            <div class="z"><span>View <span>Now Playing</span></span><span>Menu <span>Options</span></span></div>
+            <div class="sp"></div>
+            <span>LB / RB — shelf</span>
+          </div>
+        </div>
+        <div class="tick" style="top:22px;"></div>
+        <div class="tickl" style="left:0;top:15px;">y432 · content ends</div>
+        <div class="tickl" style="left:0;top:34px;">y442 · panel</div>
+        <div class="tickl" style="right:0;bottom:2px;">24 epx to the edge — matches the top</div>
+        <div class="abs" style="right:8px;top:6px;font-family:Consolas,monospace;font-size:10px;letter-spacing:.1em;color:#5FB981;">AFTER</div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <ul>
+        <li><b>No line at all.</b> The separation is a 10&nbsp;epx gap plus a barely-there raised surface — the panel is about 5% lighter than the ground, which at ten feet on a black-green field is plenty.</li>
+        <li><b>The hint bar moves inside the panel.</b> That's what buys the symmetry: one bottom object with equal 8&nbsp;epx padding top and bottom, instead of two free-floating rows each with their own hand-tuned margin. It also gives the hint text a background, so it stops competing with whatever content is behind it.</li>
+        <li><b>Top and bottom margins now match at 24&nbsp;epx.</b> Bottom was 14 — the tighter of the two, on the edge that overscan eats first.</li>
+        <li>Panel height is fixed whether or not anything is playing, so the hint bar never moves. With nothing playing the top row shows a dimmed placeholder.</li>
+        <li>Corner radius 4 to match the card, not the 3 used on buttons — it's a surface, not a control.</li>
+      </ul>
+      <div class="geo"><b>Bottom stack</b>
+        content ends&nbsp;432<br>
+        gap&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;10<br>
+        panel top&nbsp;&nbsp;&nbsp;&nbsp;442<br>
+        &nbsp;&nbsp;pad&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;8<br>
+        &nbsp;&nbsp;now playing 34<br>
+        &nbsp;&nbsp;gap&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;9<br>
+        &nbsp;&nbsp;hints&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;15<br>
+        &nbsp;&nbsp;pad&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;8<br>
+        panel end&nbsp;&nbsp;&nbsp;&nbsp;516<br>
+        margin&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;24
+      </div>
+    </div>
+    <p class="risk"><b>The cost, stated plainly:</b> the content band shrinks 358 → 340 on <em>every</em>
+      page, not just Home. Home absorbs it (the card gives up 12 epx). Browse's album grid is the one to
+      check — it should still be two rows of tiles plus a peek, but that's arithmetic, and arithmetic is
+      what broke that grid twice before. It gets verified against a real render before this is called done.</p>
+  </section>
+
+  <!-- ================= CARD STATE 2 ================= -->
+  <section class="concept" id="cardstates">
+    <div class="concept-head"><h2>The card's other state</h2>
+      <span style="font-size:12.5px;color:var(--ink-dim);">what fills it when there's no “left off”</span></div>
+    <p class="thesis">Same card, same geometry, different job — first launch, fresh library, or any time you
+      press “↻ Try something new” on the right of the normal card.</p>
+
+    <div class="stage">
+      <div class="tv">
+        <div class="abs" style="left:-120px;top:-120px;right:-120px;bottom:-120px;
+             background:
+               radial-gradient(closest-side at 26% 34%, #3f5a6e 0%, #3f5a6e00 100%),
+               radial-gradient(closest-side at 72% 22%, #2b5f59 0%, #2b5f5900 100%),
+               radial-gradient(closest-side at 48% 84%, #4a4a6a 0%, #4a4a6a00 100%),
+               #0e1310;
+             filter:blur(64px);opacity:.55;"></div>
+        <div class="abs" style="inset:0;background:#07100CBF;"></div>
+
+        <div class="abs" style="left:0;right:0;top:280px;height:152px;display:flex;align-items:flex-end;gap:5px;padding:0 16px;opacity:.12;">
+          <i style="flex:1;height:20px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:26px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:18px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:30px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:22px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:28px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:19px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:24px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:21px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:27px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:17px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:29px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:23px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:31px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:20px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:25px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:18px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:28px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:22px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+          <i style="flex:1;height:26px;background:linear-gradient(to top,#5FB981,#5FB98100);display:block;"></i>
+        </div>
+
+        <div class="abs nav">
+          <div class="pill on"><span class="g">⌂</span>Home</div>
+          <div class="pill"><span class="g">▤</span>Browse</div>
+          <div class="pill"><span class="g">⌕</span>Search</div>
+          <div class="sp"></div>
+          <div class="circle">⚙</div><div class="circle mono">ND</div>
+        </div>
+        <div class="abs status"><div class="sp"></div><span>Up to date · 4,288 albums · 2 sources</span></div>
+
+        <div class="abs" style="left:48px;top:92px;width:864px;height:148px;background:#12201AE6;border-radius:3px;overflow:hidden;">
+          <div class="abs c6" style="left:0;top:0;width:148px;height:148px;"></div>
+          <div class="abs" style="left:178px;top:20px;width:470px;">
+            <div style="font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#5FB981;font-weight:600;">Try something new</div>
+            <div style="font-size:25px;font-weight:600;line-height:30px;margin-top:5px;">Paper Radio</div>
+            <div style="font-size:13px;color:#8CEAF2ED;line-height:17px;margin-top:2px;">Junction 7 &nbsp;·&nbsp; 2016 &nbsp;·&nbsp; 14 tracks</div>
+            <div style="display:flex;gap:10px;margin-top:14px;">
+              <div class="btn pri focus">▶ Play</div>
+              <div class="btn">⤨ Shuffle</div>
+              <div class="btn">↻ Something else</div>
+            </div>
+          </div>
+          <div class="abs" style="right:14px;top:22px;text-align:right;">
+            <div style="font-size:10.5px;color:#6BEAF2ED;">Added 8 months ago</div>
+            <div style="font-size:10.5px;color:#6BEAF2ED;margin-top:3px;">Never played</div>
+          </div>
+          <div class="abs" style="right:14px;bottom:12px;font-size:10.5px;color:#6BEAF2ED;">FLAC 16/44</div>
+        </div>
+
+        <div class="abs" style="left:48px;top:256px;width:864px;"><div class="lbl">From your library <em>4,288</em></div></div>
+        <div class="abs strip-row" style="left:48px;top:276px;">
+          <div style="width:96px;"><div class="art c7" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Grain Elevator</div><div class="tile-s">Mary Ash Trio</div></div>
+          <div style="width:96px;"><div class="art c3" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Long Division</div><div class="tile-s">Kite Museum</div></div>
+          <div style="width:96px;"><div class="art c9" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Ember Season</div><div class="tile-s">Vela Ruiz</div></div>
+          <div style="width:96px;"><div class="art c2" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Copper &amp; Rust</div><div class="tile-s">The Ellery Brothers</div></div>
+          <div style="width:96px;"><div class="art c8" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Harbourlight</div><div class="tile-s">Soft Errata</div></div>
+          <div style="width:96px;"><div class="art c5" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Slow Weather</div><div class="tile-s">Ana Petrichor</div></div>
+          <div style="width:96px;"><div class="art c1" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Low Ceiling</div><div class="tile-s">Hollowfield</div></div>
+          <div style="width:96px;"><div class="art c10" style="width:96px;height:96px;"></div><div class="tile-t" style="margin-top:3px;">Ninth Street Ferry</div><div class="tile-s">Ottoline</div></div>
+        </div>
+        <div class="abs" style="left:48px;top:419px;width:864px;"><div class="lbl">Recently added <em>412</em></div></div>
+
+        <div class="abs scrim"></div>
+        <div class="abs panel">
+          <div class="np" style="opacity:.45;">
+            <div class="art" style="background:#1E2C25;"></div>
+            <div><div class="t" style="color:#8CEAF2ED;">Nothing playing</div></div>
+            <div class="sp"></div>
+          </div>
+          <div class="hint">
+            <div class="z"><span>A <span>Play</span></span><span>X <span>Play</span></span><span>Y <span>Search</span></span></div>
+            <div class="sp"></div>
+            <div class="z"><span>View <span>Now Playing</span></span><span>Menu <span>Options</span></span></div>
+            <div class="sp"></div>
+            <span>LB / RB — shelf</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="notes">
+      <ul>
+        <li><b>Nothing-played-yet is the same card, not an empty state.</b> Your point, and the strongest argument for the variant.</li>
+        <li>The right side carries the reason it was picked — <b>“Added 8 months ago · Never played”</b>. A random album without a reason attached is just noise.</li>
+        <li>Panel drawn in its nothing-playing state here, at the same height, with the hint bar in exactly the same place.</li>
+        <li>Spectrum drops to near-flat when there's no audio — it's a live tap, so it has nothing to show.</li>
+      </ul>
+      <div class="geo"><b>What the app already knows</b>
+        play count&nbsp;&nbsp;✔ per album<br>
+        last played&nbsp;✔ per album<br>
+        date added&nbsp;&nbsp;✔ per album<br>
+        <br>
+        …history capped<br>
+        at 12 rows<br>
+        <br>
+        per-track plays ✘
+      </div>
+    </div>
+    <p class="risk"><b>The honest limit:</b> <code>RecentEntry.PlayCount</code> has been persisted since
+      Phase G and never surfaced — but only for the 12 most recent albums. So “played less than others”
+      isn't answerable; <b>“haven't touched it lately, added a while ago”</b> is, and on a 4,288-album
+      library it lands on the same suggestion nearly every time. Per-track completion would need a new
+      persisted file — post-v1, and your call.</p>
+  </section>
+
+  <!-- ================= SHELF ORDER ================= -->
+  <section class="concept" id="autosort" style="border-bottom:none;">
+    <div class="concept-head"><h2>Auto-sorting the shelves</h2>
+      <span style="font-size:12.5px;color:var(--ink-dim);">no picture needed — it's an ordering rule</span></div>
+    <p class="thesis">Every shelf already knows its own freshest timestamp: when you last played something,
+      when the newest album landed, when a playlist changed. Sort by that descending, keep hiding empty
+      shelves, and the shelf you'd actually use floats to the top under the card without anyone opening
+      Settings. Three things I'd hold to: it recomputes <b>on entering Home</b>, never while you're looking
+      at it (a shelf reordering under your focus is the exact bug class that ate gamepad focus twice in this
+      repo); “Recently played” pins first whenever it has anything, because a shelf that sometimes leads and
+      sometimes doesn't is worse than one that always does; and manual reorder stays in Settings as the
+      override rather than being replaced.</p>
+    <p class="lede">Still nothing built. Phase I starts when your TV photos land — what's too small, what's
+      hard to tell is focused, what gets eaten at the edges.</p>
+  </section>
+
+</div>

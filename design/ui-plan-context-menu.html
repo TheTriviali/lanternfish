@@ -1,0 +1,335 @@
+<title>Xbox Music Player — Album/track context menu</title>
+<style>
+  :root {
+    --paper: #F2F4F3; --paper-2: #E8ECEA; --ink: #1A211D; --ink-2: #4A574F; --ink-3: #7C8A82;
+    --rule: #C9D2CD; --rule-soft: #DEE4E1; --accent: #2E7D4F; --dim: #B5622A; --flag: #A3341F;
+    --mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+    --scale: 1.5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --paper:#141A17; --paper-2:#1C2420; --ink:#E4EAE6; --ink-2:#A8B5AD; --ink-3:#74837B;
+            --rule:#2E3934; --rule-soft:#232C28; --accent:#5FB981; --dim:#D98A4E; --flag:#E0705A; }
+  }
+  :root[data-theme="dark"] { --paper:#141A17; --paper-2:#1C2420; --ink:#E4EAE6; --ink-2:#A8B5AD; --ink-3:#74837B;
+            --rule:#2E3934; --rule-soft:#232C28; --accent:#5FB981; --dim:#D98A4E; --flag:#E0705A; }
+  :root[data-theme="light"] { --paper:#F2F4F3; --paper-2:#E8ECEA; --ink:#1A211D; --ink-2:#4A574F; --ink-3:#7C8A82;
+            --rule:#C9D2CD; --rule-soft:#DEE4E1; --accent:#2E7D4F; --dim:#B5622A; --flag:#A3341F; }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans);
+         font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px 100px; }
+
+  .mast { padding: 48px 0 26px; border-bottom: 2px solid var(--ink); margin-bottom: 8px; }
+  .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
+             color: var(--dim); margin-bottom: 16px; }
+  h1 { font-size: clamp(26px, 4.5vw, 42px); line-height: 1.08; margin: 0 0 14px; font-weight: 700;
+       letter-spacing: -.02em; max-width: 24ch; }
+  .standfirst { font-size: 16.5px; color: var(--ink-2); max-width: 66ch; margin: 0; }
+
+  section { padding-top: 46px; }
+  .sec-head { display: flex; align-items: baseline; gap: 16px; border-bottom: 1px solid var(--rule);
+              padding-bottom: 10px; margin-bottom: 22px; }
+  .sec-num { font-family: var(--mono); font-size: 12px; color: var(--dim); letter-spacing: .1em; flex: none; }
+  h2 { font-size: clamp(19px, 2.4vw, 24px); margin: 0; font-weight: 650; letter-spacing: -.015em; }
+  p { max-width: 68ch; margin: 0 0 14px; }
+  code { font-family: var(--mono); font-size: .875em; background: var(--paper-2); padding: 1.5px 5px;
+         border-radius: 2px; border: 1px solid var(--rule-soft); }
+
+  .callout { border-left: 3px solid var(--accent); background: var(--paper-2); padding: 14px 18px;
+             margin: 18px 0; max-width: 74ch; }
+  .callout.q { border-left-color: var(--dim); }
+  .callout .lbl { font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase;
+                  color: var(--accent); display: block; margin-bottom: 6px; }
+  .callout.q .lbl { color: var(--dim); }
+
+  .tbl-scroll { overflow-x: auto; margin: 16px 0 22px; }
+  table { border-collapse: collapse; width: 100%; min-width: 460px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+       color: var(--ink-3); border-bottom: 1px solid var(--rule); font-weight: 500; white-space: nowrap; }
+  td.key { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+
+  .screen-block { margin: 26px 0 38px; }
+  .screen-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 12px;
+                padding-bottom: 8px; border-bottom: 1px solid var(--rule-soft); }
+  .screen-cap .tag { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase;
+                     color: var(--paper); background: var(--ink); padding: 2px 7px; border-radius: 2px; }
+  .screen-cap .nm { font-weight: 650; font-size: 14.5px; }
+  .screen-cap .desc { color: var(--ink-3); font-size: 13px; }
+
+  .viewport { overflow-x: auto; padding-bottom: 6px; }
+  .stage { width: calc(960px * var(--scale)); height: calc(540px * var(--scale)); flex: none; position: relative; }
+  .tv { width: 960px; height: 540px; transform: scale(var(--scale)); transform-origin: top left;
+        position: relative; overflow: hidden; background: #07100C; color: #EAF2ED;
+        font-family: var(--sans); font-size: 13px; line-height: 1.3; }
+  .layer { position: absolute; inset: 0; z-index: 10; }
+
+  /* library grid, dimmed to a plausible backdrop rather than fully modeled */
+  .grid-bg { position: absolute; left: 48px; top: 64px; width: 864px; display: flex; flex-wrap: wrap; gap: 16px; opacity: .5; }
+  .tile { width: 131px; }
+  .tile .art { width: 131px; height: 131px; border-radius: 2px; background: #1E2C25; display: flex;
+               align-items: center; justify-content: center; font-size: 26px; font-weight: 700; color: rgba(234,242,237,.30); }
+  .tile .t { font-size: 12px; line-height: 15px; margin-top: 6px; }
+  .tile .a { font-size: 11px; line-height: 12px; color: rgba(234,242,237,.55); }
+  .tile.foc .art { outline: 3px solid #5FB981; outline-offset: 3px; }
+  .hdr { position: absolute; left: 48px; top: 30px; font-size: 22px; font-weight: 600; }
+
+  /* album backdrop, dimmed */
+  .ad-hero { position: absolute; left: 48px; top: 34px; display: flex; gap: 20px; width: 864px; opacity: .5; }
+  .ad-art { width: 168px; height: 168px; border-radius: 3px; background: #1E2C25; flex: none; }
+  .ad-meta h4 { font-size: 26px; margin: 6px 0 3px; font-weight: 650; }
+  .ad-meta .by { font-size: 14px; color: rgba(234,242,237,.72); }
+  .trks { position: absolute; left: 48px; top: 224px; width: 864px; opacity: .5; }
+  .trk { display: flex; align-items: center; gap: 12px; height: 27px; font-size: 12px; padding: 0 8px; }
+  .trk .no { font-family: var(--mono); font-size: 11px; color: rgba(234,242,237,.42); width: 16px; }
+  .trk .ti { flex: 1; }
+  .trk .du { font-family: var(--mono); font-size: 10.5px; color: rgba(234,242,237,.5); }
+  .trk.foc { background: rgba(95,185,129,.15); outline: 2px solid #5FB981; }
+  .trk.foc .ti { color: #5FB981; font-weight: 600; }
+
+  .hints { position: absolute; left: 48px; right: 48px; bottom: 14px; height: 20px;
+           display: flex; align-items: center; gap: 16px; font-size: 11px; color: rgba(234,242,237,.55); }
+  .btn-g { display: inline-block; width: 14px; height: 14px; border-radius: 50%; font-size: 9.5px;
+           font-weight: 700; line-height: 14px; text-align: center; margin-right: 5px; vertical-align: -2px; color: #07100C; }
+  .g-a { background: #6FBF5C; } .g-b { background: #E0705A; } .g-x { background: #5E9BE0; } .g-y { background: #E8C34E; }
+  .g-n { background: rgba(234,242,237,.75); font-size: 8px; }
+
+  /* scrim behind the menu - full canvas, flat, same brush as the queue panel's dim-scrim */
+  .ctx-scrim { position: absolute; inset: 0; background: rgba(7,16,12,.72); z-index: 20; }
+
+  /* the menu card itself - centered, fixed size regardless of trigger position (deliberately
+     NOT anchored to the focused tile/row - see the mockup's own callout on why) */
+  .ctx-card { position: absolute; left: 50%; top: 50%; transform: translate(-50%,-50%);
+              width: 300px; background: #0D1713; border: 1px solid rgba(234,242,237,.16);
+              border-radius: 4px; box-shadow: 0 24px 60px rgba(0,0,0,.55); z-index: 21; }
+  .ctx-hdr { padding: 16px 18px 12px; }
+  .ctx-hdr .ti { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ctx-hdr .by { font-size: 11px; color: rgba(234,242,237,.5); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .ctx-div { height: 1px; background: rgba(234,242,237,.14); margin: 0 0 6px; }
+  .ctx-list { padding: 6px 8px 10px; }
+  .ctx-item { height: 34px; display: flex; align-items: center; padding: 0 10px; font-size: 12.5px;
+              border-left: 3px solid transparent; border-radius: 2px; }
+  .ctx-item.foc { border-left-color: #5FB981; color: #5FB981; font-weight: 600; background: rgba(95,185,129,.08); }
+
+  /* header icon pair - gear (Settings) + profile, fixed top-right, deliberately its own
+     zone rather than tacked onto the header's already-growing title/chips/sort StackPanel
+     (see this mockup's own callout on HANDOFF's still-open header-collision bug) */
+  .icon-row { position: absolute; right: 48px; top: 26px; display: flex; align-items: center; gap: 10px; }
+  .icon-btn { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center;
+              border: 1px solid rgba(234,242,237,.22); color: rgba(234,242,237,.75); font-size: 15px; }
+  .icon-btn.foc { border-color: #5FB981; color: #5FB981; box-shadow: 0 0 0 3px rgba(95,185,129,.18); }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: #2A3D33; display: flex; align-items: center;
+            justify-content: center; font-size: 11px; font-weight: 700; color: rgba(234,242,237,.7); }
+
+  .anno { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 22px; margin-top: 14px; }
+  .anno div { font-size: 12.5px; color: var(--ink-2); padding-left: 12px; border-left: 2px solid var(--rule); }
+  .anno b { color: var(--ink); font-weight: 600; display: block; font-size: 12px; }
+
+  .foot { margin-top: 60px; padding-top: 20px; border-top: 2px solid var(--ink); font-size: 12.5px; color: var(--ink-3); }
+</style>
+
+<div class="wrap">
+
+<div class="mast">
+  <div class="eyebrow">Triviali's Xbox Music Player · Design proposal, not yet approved</div>
+  <h1>Album/track context menu</h1>
+  <p class="standfirst">
+    Menu button becomes the universal context-menu trigger everywhere (matching the original
+    ui-plan.html's "standard overflow" intent). One shared component, reused on Library/Search
+    (album context) and Album (track context). Revised from the first pass: Settings does
+    <strong>not</strong> fold into the menu (Noah's call - burying it inside a specific
+    album's actions was the wrong shape) - it gets its own gear icon instead, §03 below.
+  </p>
+</div>
+
+<section>
+  <div class="sec-head"><span class="sec-num">01</span><h2>Library — album context</h2></div>
+  <p>
+    Menu pressed with "Remain in Light" focused in the grid. Centered card, fixed position -
+    deliberately <strong>not</strong> anchored to the focused tile's on-screen position (that
+    would need real per-tile coordinate math for a tile that could be anywhere in the grid);
+    the header names the target instead, so "what does this apply to" stays unambiguous
+    without any anchor math. No Settings entry here anymore - see §03 below for why that was
+    the wrong call and what replaces it.
+  </p>
+  <div class="viewport">
+  <div class="stage"><div class="tv" data-screen>
+    <div class="layer">
+      <div class="hdr">All Music</div>
+      <div class="grid-bg">
+        <div class="tile"><div class="art">AJ</div><div class="t">…And Justice For All</div><div class="a">Metallica</div></div>
+        <div class="tile"><div class="art">MO</div><div class="t">Moonmadness</div><div class="a">Camel</div></div>
+        <div class="tile foc"><div class="art">RM</div><div class="t">Remain in Light</div><div class="a">Talking Heads</div></div>
+        <div class="tile"><div class="art">TB</div><div class="t">The Bends</div><div class="a">Radiohead</div></div>
+        <div class="tile"><div class="art">CL</div><div class="t">Close to the Edge</div><div class="a">Yes</div></div>
+        <div class="tile"><div class="art">AQ</div><div class="t">Aqualung</div><div class="a">Jethro Tull</div></div>
+      </div>
+
+      <div class="ctx-scrim"></div>
+      <div class="ctx-card">
+        <div class="ctx-hdr"><div class="ti">Remain in Light</div><div class="by">Talking Heads</div></div>
+        <div class="ctx-div"></div>
+        <div class="ctx-list">
+          <div class="ctx-item foc">Play now</div>
+          <div class="ctx-item">Play next</div>
+          <div class="ctx-item">Add to queue</div>
+        </div>
+      </div>
+
+      <div class="hints">
+        <span><b class="btn-g g-a">A</b>Select</span>
+        <span><b class="btn-g g-b">B</b>Cancel</span>
+      </div>
+    </div>
+  </div></div>
+  </div>
+  <div class="anno">
+    <div><b>Whole-album actions</b>"Play now" duplicates X, included anyway - a menu should be a complete, self-sufficient list, not assume you remember the accelerator.</div>
+    <div><b>Hint bar while open</b>Collapses to just A/B - the rest of the screen's hints don't apply while a modal menu has focus, same as how the queue panel swaps its own hint set.</div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">02</span><h2>Album — track context, no Settings entry</h2></div>
+  <p>
+    Menu pressed with "Once in a Lifetime" focused in the track list. Same component, same
+    position, same visual treatment - only the header (now a track, not an album) and the
+    item list (no Settings - it's not reachable from here today either) differ.
+  </p>
+  <div class="viewport">
+  <div class="stage"><div class="tv" data-screen>
+    <div class="layer">
+      <div class="ad-hero">
+        <div class="ad-art"></div>
+        <div class="ad-meta"><h4>Remain in Light</h4><div class="by">Talking Heads</div></div>
+      </div>
+      <div class="trks">
+        <div class="trk"><span class="no">1</span><span class="ti">Born Under Punches</span><span class="du">5:46</span></div>
+        <div class="trk"><span class="no">2</span><span class="ti">Crosseyed and Painless</span><span class="du">4:45</span></div>
+        <div class="trk"><span class="no">3</span><span class="ti">The Great Curve</span><span class="du">6:26</span></div>
+        <div class="trk foc"><span class="no">4</span><span class="ti">Once in a Lifetime</span><span class="du">4:19</span></div>
+        <div class="trk"><span class="no">5</span><span class="ti">Houses in Motion</span><span class="du">4:30</span></div>
+      </div>
+
+      <div class="ctx-scrim"></div>
+      <div class="ctx-card">
+        <div class="ctx-hdr"><div class="ti">Once in a Lifetime</div><div class="by">Talking Heads</div></div>
+        <div class="ctx-div"></div>
+        <div class="ctx-list">
+          <div class="ctx-item foc">Play now</div>
+          <div class="ctx-item">Play next</div>
+          <div class="ctx-item">Add to queue</div>
+        </div>
+      </div>
+
+      <div class="hints">
+        <span><b class="btn-g g-a">A</b>Select</span>
+        <span><b class="btn-g g-b">B</b>Cancel</span>
+      </div>
+    </div>
+  </div></div>
+  </div>
+  <div class="anno">
+    <div><b>Song-scoped, not album-scoped</b>Acts on just "Once in a Lifetime" - A on the row already plays the whole album starting here, so this is specifically for next/queue without disrupting what's currently playing.</div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">03</span><h2>Settings gets its own gear icon instead</h2></div>
+  <p>
+    Standard corner-icon pattern, top-right of the Library header. Focusable (this app's
+    second piece of header chrome after the source chips/sort combo - reachable the same
+    way, via the grid's existing <code>XYFocusUp</code>), A opens Settings on the gear.
+  </p>
+  <p>
+    The profile circle next to it - <strong>scope confirmed 2026-08-05: cosmetic only.</strong>
+    Shows the signed-in Xbox profile's gamertag/gamerpic (<code>Windows.System.User</code> +
+    <code>UserInformation</code>), nothing more. Real per-profile data isolation (separate
+    connected sources/credentials per person on a shared console) turns out to mostly already
+    exist for free: <code>ApplicationData.Current</code> and <code>PasswordVault</code> are
+    both scoped per signed-in Windows/Xbox account by the OS itself, automatically, with zero
+    app code - a different profile launching this same installed app already gets its own
+    isolated <code>SourceRegistry</code>/credentials today, no multi-user-aware code needed.
+    The one real gap is <strong>true simultaneous concurrent use</strong> - two profiles
+    signed in and both actively driving the app <em>at the same time</em> - which needs Xbox's
+    explicit <code>SupportsMultipleUsers</code> app model and doesn't have a sensible answer
+    for a single-audio-stream player anyway (whose "play" wins?). Not pursuing that tier.
+    Worth confirming the per-user isolation claim on real hardware with a second profile
+    before leaning on it, rather than just trusting the platform docs.
+  </p>
+  <div class="viewport">
+  <div class="stage"><div class="tv" data-screen>
+    <div class="layer">
+      <div class="hdr">All Music</div>
+      <div class="icon-row">
+        <div class="icon-btn foc">⚙</div>
+        <div class="avatar">N</div>
+      </div>
+      <div class="grid-bg" style="opacity:1">
+        <div class="tile"><div class="art">AJ</div><div class="t">…And Justice For All</div><div class="a">Metallica</div></div>
+        <div class="tile"><div class="art">MO</div><div class="t">Moonmadness</div><div class="a">Camel</div></div>
+        <div class="tile"><div class="art">RM</div><div class="t">Remain in Light</div><div class="a">Talking Heads</div></div>
+        <div class="tile"><div class="art">TB</div><div class="t">The Bends</div><div class="a">Radiohead</div></div>
+        <div class="tile"><div class="art">CL</div><div class="t">Close to the Edge</div><div class="a">Yes</div></div>
+        <div class="tile"><div class="art">AQ</div><div class="t">Aqualung</div><div class="a">Jethro Tull</div></div>
+      </div>
+    </div>
+  </div></div>
+  </div>
+  <div class="anno">
+    <div><b>Its own fixed zone, not the growing header stack</b>MainPage's title/chips/sort row already grows unbounded left-to-right and collides with the crawl-progress text (HANDOFF's still-open bug #2) - the icon pair sits at a fixed top-right position instead of joining that StackPanel, so it can't make the same problem worse. Doesn't fix bug #2, but doesn't compound it either.</div>
+    <div><b>First real icon in the app</b>Everywhere else (hint bars, D-pad glyphs) uses plain text/Unicode. A gear this central probably earns a real vector glyph (Segoe MDL2 Assets' FontIcon, ) rather than a Unicode ⚙ that renders inconsistently across fonts - small, deliberate, first-of-its-kind addition worth calling out rather than sneaking in.</div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">04</span><h2>Key map additions</h2></div>
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>Screen</th><th>Menu opens...</th><th>Items</th></tr>
+    <tr><td class="key">Library (MainPage)</td><td>focused album tile's menu</td><td>Play now / Play next / Add to queue</td></tr>
+    <tr><td class="key">Search</td><td>focused result tile's menu</td><td>Play now / Play next / Add to queue</td></tr>
+    <tr><td class="key">Album</td><td>focused track row's menu</td><td>Play now / Play next / Add to queue</td></tr>
+    <tr><td class="key">Library's gear icon</td><td colspan="2">A opens Settings - not on the Menu button anymore, see §03</td></tr>
+    <tr><td class="key">Now Playing / Queue panel</td><td colspan="2">out of scope - the queue panel already has its own X=remove/LB-RB=reorder scheme; a context menu here would be redundant, not additive</td></tr>
+  </table>
+  </div>
+  <p>
+    While the menu is open: <strong>A</strong> invokes the highlighted item and closes,
+    <strong>B</strong> closes without acting, <strong>Up/Down</strong> moves the highlight
+    (native <code>ListView</code> behavior, same as every other list in the app).
+  </p>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">05</span><h2>Backend surface needed</h2></div>
+  <p>
+    <code>PlaybackEngine.SetQueueAsync</code> only ever replaces the whole queue today.
+    "Play next"/"Add to queue" need two new entry points sharing the same per-track resolve
+    logic <code>SetQueueAsync</code> already has (refactored into one shared helper rather
+    than copy-pasted a third time):
+  </p>
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>Method</th><th>Behavior</th></tr>
+    <tr><td class="key">AppendAsync(tracks)</td><td>Insert at the end. "Add to queue."</td></tr>
+    <tr><td class="key">InsertNextAsync(tracks)</td><td>Insert right after <code>CurrentIndex</code> (which is <code>-1</code> on an empty queue, so <code>CurrentIndex+1</code> naturally lands at 0 either way - no special-casing needed). "Play next."</td></tr>
+  </table>
+  </div>
+  <p>
+    Both need the same first-item visualizer-tap-registration care <code>SetQueueAsync</code>'s
+    own comment already documents (only relevant when appending/inserting into a genuinely
+    empty queue). Neither auto-starts playback - matches how "add to queue" behaves
+    everywhere else (Spotify etc.): it queues, it doesn't press play for you.
+  </p>
+</section>
+
+<div class="foot">
+  Reuses the visual language of <code>design/ui-plan.html</code> and
+  <code>design/ui-plan-nowplaying-queue.html</code>. Companion to HANDOFF.md's context-menu
+  section.
+</div>
+
+</div>

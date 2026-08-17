@@ -1,0 +1,650 @@
+<title>Xbox Music Player — Artists, My Music &amp; the jump bar</title>
+<style>
+  :root {
+    --paper:      #F2F4F3;
+    --paper-2:    #E8ECEA;
+    --ink:        #1A211D;
+    --ink-2:      #4A574F;
+    --ink-3:      #7C8A82;
+    --rule:       #C9D2CD;
+    --rule-soft:  #DEE4E1;
+    --accent:     #2E7D4F;
+    --dim:        #B5622A;
+    --flag:       #A3341F;
+
+    --mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+
+    --scale: 1.5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #141A17; --paper-2: #1C2420; --ink: #E4EAE6; --ink-2: #A8B5AD;
+      --ink-3: #74837B; --rule: #2E3934; --rule-soft: #232C28;
+      --accent: #5FB981; --dim: #D98A4E; --flag: #E0705A;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #141A17; --paper-2: #1C2420; --ink: #E4EAE6; --ink-2: #A8B5AD;
+    --ink-3: #74837B; --rule: #2E3934; --rule-soft: #232C28;
+    --accent: #5FB981; --dim: #D98A4E; --flag: #E0705A;
+  }
+  :root[data-theme="light"] {
+    --paper: #F2F4F3; --paper-2: #E8ECEA; --ink: #1A211D; --ink-2: #4A574F;
+    --ink-3: #7C8A82; --rule: #C9D2CD; --rule-soft: #DEE4E1;
+    --accent: #2E7D4F; --dim: #B5622A; --flag: #A3341F;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans);
+         font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px 100px; }
+
+  .mast { padding: 48px 0 26px; border-bottom: 2px solid var(--ink); margin-bottom: 8px; }
+  .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
+             color: var(--dim); margin-bottom: 16px; }
+  h1 { font-size: clamp(26px, 4.5vw, 42px); line-height: 1.08; margin: 0 0 14px; font-weight: 700;
+       letter-spacing: -.02em; max-width: 26ch; }
+  .standfirst { font-size: 16.5px; color: var(--ink-2); max-width: 70ch; margin: 0; }
+
+  section { padding-top: 46px; }
+  .sec-head { display: flex; align-items: baseline; gap: 16px; border-bottom: 1px solid var(--rule);
+              padding-bottom: 10px; margin-bottom: 22px; }
+  .sec-num { font-family: var(--mono); font-size: 12px; color: var(--dim); letter-spacing: .1em; flex: none; }
+  h2 { font-size: clamp(19px, 2.4vw, 24px); margin: 0; font-weight: 650; letter-spacing: -.015em; }
+  h3 { font-size: 15.5px; margin: 28px 0 10px; font-weight: 650; }
+  p { max-width: 70ch; margin: 0 0 14px; }
+  ul, ol { max-width: 68ch; padding-left: 20px; margin: 0 0 14px; }
+  li { margin-bottom: 6px; }
+  code { font-family: var(--mono); font-size: .875em; background: var(--paper-2); padding: 1.5px 5px;
+         border-radius: 2px; border: 1px solid var(--rule-soft); }
+
+  .callout { border-left: 3px solid var(--accent); background: var(--paper-2); padding: 14px 18px;
+             margin: 18px 0; max-width: 76ch; }
+  .callout.q { border-left-color: var(--dim); }
+  .callout p:last-child { margin-bottom: 0; }
+  .callout .lbl { font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase;
+                  color: var(--accent); display: block; margin-bottom: 6px; }
+  .callout.q .lbl { color: var(--dim); }
+
+  .tbl-scroll { overflow-x: auto; margin: 16px 0 22px; }
+  table { border-collapse: collapse; width: 100%; min-width: 460px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+       color: var(--ink-3); border-bottom: 1px solid var(--rule); font-weight: 500; white-space: nowrap; }
+  td.key { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+
+  .screen-block { margin: 26px 0 38px; }
+  .screen-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 12px;
+                padding-bottom: 8px; border-bottom: 1px solid var(--rule-soft); }
+  .screen-cap .tag { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase;
+                     color: var(--paper); background: var(--ink); padding: 2px 7px; border-radius: 2px; }
+  .screen-cap .nm { font-weight: 650; font-size: 14.5px; }
+  .screen-cap .desc { color: var(--ink-3); font-size: 13px; }
+
+  .viewport { overflow-x: auto; padding-bottom: 6px; }
+  .stage { width: calc(960px * var(--scale)); height: calc(540px * var(--scale)); flex: none; position: relative; }
+  .tv { width: 960px; height: 540px; transform: scale(var(--scale)); transform-origin: top left;
+        position: relative; overflow: hidden; background: #07100C; color: #EAF2ED;
+        font-family: var(--sans); font-size: 13px; line-height: 1.3; }
+  .layer { position: absolute; inset: 0; z-index: 10; }
+
+  /* ---- header chrome (shared by every "library mode" screen) ---- */
+  .hdr { position: absolute; left: 48px; right: 48px; top: 24px; height: 30px;
+         display: flex; align-items: center; gap: 16px; }
+  .modeswitch { display: flex; gap: 4px; flex: none; }
+  .mode-pill { height: 30px; padding: 0 14px; border-radius: 3px; border: 1px solid transparent;
+               display: flex; align-items: center; font-size: 12.5px; font-weight: 600;
+               color: rgba(234,242,237,.55); }
+  .mode-pill.on { background: rgba(95,185,129,.14); border-color: #5FB981; color: #5FB981; }
+  .mode-pill.foc { outline: 2px solid #5FB981; outline-offset: 1px; }
+  .chips { flex: 1; display: flex; gap: 8px; overflow: hidden; min-width: 0; }
+  .chip { height: 30px; padding: 0 12px; border: 1px solid #66EAF2ED; border-radius: 3px;
+          display: flex; align-items: center; font-size: 11.5px; white-space: nowrap; flex: none;
+          color: rgba(234,242,237,.75); }
+  .chip.on { border-color: #5FB981; color: #5FB981; }
+  .addsrc { height: 30px; padding: 0 12px; border: 1px solid #66EAF2ED; border-radius: 3px;
+            display: flex; align-items: center; font-size: 11.5px; color: rgba(234,242,237,.75); flex: none; }
+  .sortcombo { height: 30px; min-width: 118px; padding: 0 10px; border: 1px solid #66EAF2ED; border-radius: 3px;
+               display: flex; align-items: center; justify-content: space-between; font-size: 11px;
+               color: rgba(234,242,237,.75); flex: none; }
+  .hdr-right { display: flex; gap: 10px; flex: none; margin-left: 16px; }
+  .gear, .profile { width: 30px; height: 30px; border-radius: 15px; display: flex; align-items: center;
+                     justify-content: center; font-size: 13px; }
+  .gear { border: 1px solid #66EAF2ED; color: rgba(234,242,237,.75); }
+  .profile { background: #1E2C25; color: rgba(234,242,237,.75); font-size: 10.5px; font-weight: 700; }
+
+  .progress { position: absolute; left: 48px; top: 72px; font-size: 11px; color: rgba(234,242,237,.55); }
+
+  /* ---- My Music sub-tab strip (only present in that mode) ---- */
+  .subtabs { position: absolute; left: 48px; top: 62px; display: flex; gap: 22px; }
+  .subtab { font-size: 12px; color: rgba(234,242,237,.5); padding-bottom: 4px; border-bottom: 2px solid transparent; }
+  .subtab.on { color: #EAF2ED; border-bottom-color: #5FB981; font-weight: 600; }
+  .subtab.foc { color: #5FB981; }
+
+  /* ---- tile grid (Albums / Artists / Playlists all share this) ---- */
+  .grid { position: absolute; left: 48px; top: 92px; width: 864px; height: 358px; }
+  .row { display: flex; gap: 13px; margin-bottom: 17px; }
+  .tile { width: 131px; }
+  .art { width: 131px; height: 131px; border-radius: 3px; background: #1E2C25; position: relative;
+         display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  .art.photo { background: linear-gradient(135deg, #24382E, #16211B); }
+  .art .fallback-name { font-weight: 700; color: rgba(234,242,237,.82); text-align: center;
+                         line-height: 1.05; padding: 6px; }
+  .tile .t1 { font-size: 12px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .t2 { font-size: 10.5px; color: rgba(234,242,237,.5); margin-top: 1px; white-space: nowrap;
+              overflow: hidden; text-overflow: ellipsis; }
+  .tile.foc .art { outline: 3px solid #5FB981; outline-offset: 3px; }
+  .tile.foc .t1 { color: #5FB981; }
+  .badge-n { position: absolute; right: 5px; bottom: 5px; font-family: var(--mono); font-size: 8.5px;
+             background: rgba(7,16,12,.75); color: #5FB981; padding: 1px 5px; border-radius: 8px; }
+
+  /* ---- jump-bar rail — lives INSIDE the existing 48epx right safe-area margin, never
+         touches the 864epx content box, so the grid tile math above is unchanged ---- */
+  .jumpbar { position: absolute; right: 12px; top: 92px; width: 24px; height: 358px;
+             display: flex; flex-direction: column; justify-content: space-between; align-items: center; }
+  .jl { font-family: var(--mono); font-size: 8.5px; color: rgba(234,242,237,.32); line-height: 1; }
+  .jl.has { color: rgba(234,242,237,.6); }
+  .jl.foc { color: #07100C; background: #5FB981; width: 16px; height: 12px; border-radius: 2px;
+            display: flex; align-items: center; justify-content: center; }
+
+  /* ---- row list (My Music: All Songs / Liked Songs, and playlist detail) ---- */
+  .songlist { position: absolute; left: 48px; top: 92px; width: 864px; height: 358px; overflow: hidden; }
+  .songrow { display: flex; align-items: center; gap: 14px; height: 33px; padding: 0 10px; border-radius: 2px; }
+  .songrow .n { width: 20px; font-family: var(--mono); font-size: 10px; color: rgba(234,242,237,.35); flex: none; }
+  .songrow .ti { flex: 1.4; min-width: 0; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .songrow .ar { flex: 1; min-width: 0; font-size: 11px; color: rgba(234,242,237,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .songrow .al { flex: 1; min-width: 0; font-size: 11px; color: rgba(234,242,237,.4); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .songrow .du { font-family: var(--mono); font-size: 10.5px; color: rgba(234,242,237,.4); flex: none; width: 60px; text-align: right; }
+  .songrow.dim { opacity: .4; }
+  .songrow.foc { background: rgba(95,185,129,.15); outline: 2px solid #5FB981; outline-offset: -2px; }
+  .songrow.foc .ti { color: #5FB981; font-weight: 600; }
+  .unavail-tag { font-size: 9px; font-family: var(--mono); color: #D98A4E; border: 1px solid #D98A4E;
+                 border-radius: 8px; padding: 0 5px; margin-left: 6px; }
+
+  /* ---- playlist-detail header ---- */
+  .pl-hdr { position: absolute; left: 48px; top: 27px; right: 48px; height: 56px; display: flex;
+            align-items: center; gap: 18px; }
+  .pl-title { font-size: 20px; font-weight: 650; }
+  .pl-sub { font-size: 11px; color: rgba(234,242,237,.5); margin-top: 2px; }
+  .pl-btn { height: 28px; padding: 0 14px; border-radius: 3px; border: 1px solid #66EAF2ED; font-size: 11.5px;
+            display: flex; align-items: center; color: rgba(234,242,237,.8); }
+  .pl-btn.foc { border-color: #5FB981; color: #5FB981; }
+
+  .hints { position: absolute; left: 48px; right: 48px; bottom: 14px; height: 20px;
+           display: flex; align-items: center; font-size: 11px; color: rgba(234,242,237,.55); }
+  .hints .z { display: flex; gap: 16px; }
+  .hints .z.l { flex: none; }
+  .hints .z.c { flex: 1; justify-content: center; }
+  .hints .z.r { flex: none; }
+  .btn-g { display: inline-block; width: 14px; height: 14px; border-radius: 50%; font-size: 9.5px;
+           font-weight: 700; line-height: 14px; text-align: center; margin-right: 5px; vertical-align: -2px;
+           color: #07100C; }
+  .g-a { background: #6FBF5C; } .g-b { background: #E0705A; }
+  .g-x { background: #5E9BE0; } .g-y { background: #E8C34E; }
+  .g-n { background: rgba(234,242,237,.75); font-size: 8px; }
+  .g-rb { background: rgba(234,242,237,.75); font-size: 7.5px; width: 22px; border-radius: 7px; }
+  .g-dp { background: rgba(234,242,237,.75); font-size: 8px; width: 22px; border-radius: 7px; }
+
+  .anno { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 22px; margin-top: 14px; }
+  .anno div { font-size: 12.5px; color: var(--ink-2); padding-left: 12px; border-left: 2px solid var(--rule); }
+  .anno b { color: var(--ink); font-weight: 600; display: block; font-size: 12px; }
+
+  .foot { margin-top: 60px; padding-top: 20px; border-top: 2px solid var(--ink); font-size: 12.5px; color: var(--ink-3); }
+  a { color: var(--accent); }
+</style>
+
+<div class="wrap">
+
+<div class="mast">
+  <div class="eyebrow">Triviali's Xbox Music Player · Library navigation · Design proposal, not yet approved</div>
+  <h1>Artists, My Music &amp; the jump bar</h1>
+  <p class="standfirst">
+    COMBINED-PLAN.md's Phase A gate: a mockup and written controller map for Albums, Artists,
+    My Music (All Songs / Liked Songs / Playlists), the jump bar, and playlist detail, before
+    any of it is built. Phase C (Artists) is the first thing to actually ship off this once
+    it's approved — the rest sequences behind Phase D/E per HANDOFF.md. Nothing below is built;
+    every screen is a mock.
+  </p>
+</div>
+
+<section>
+  <div class="sec-head"><span class="sec-num">01</span><h2>One page, one header, three modes — not three pages</h2></div>
+  <p>
+    The static "Library" title becomes a 3-way switch: <b>Albums / Artists / My Music</b>.
+    Everything else in the header — source chips, <code>+ Add source</code>, sort combo, gear,
+    profile — stays exactly where it is today, because all three modes share the same
+    source-filter/merge model and the same settings/profile chrome. This is a same-page mode
+    switch, not three separate <code>Frame.Navigate</code> destinations: no back-stack entry is
+    spent moving between them, and Search/Now Playing/Settings navigation continues to return
+    here exactly like it does today.
+  </p>
+  <div class="callout">
+    <span class="lbl">Confirmed direction</span>
+    <p>
+      Reuses <code>MainPage.xaml</code>'s existing header <code>Grid</code> almost unchanged —
+      only column 0 changes shape (static <code>TextBlock</code> → 3 <code>ToggleButton</code>-style
+      pills). The elastic source-chips column already clips/scrolls via its own
+      <code>ListView</code>, so giving column 0 ~150 epx more width is the same category of
+      change the header has already absorbed before, not a new overflow risk.
+    </p>
+  </div>
+
+  <div class="screen-block">
+    <div class="screen-cap"><span class="tag">header only</span><span class="nm">Mode switch, Albums selected</span>
+      <span class="desc">Everything right of it is today's MainPage header, untouched.</span></div>
+    <div class="viewport"><div class="stage"><div class="tv" data-screen>
+      <div class="layer">
+        <div class="hdr">
+          <div class="modeswitch">
+            <div class="mode-pill on foc">Albums</div>
+            <div class="mode-pill">Artists</div>
+            <div class="mode-pill">My Music</div>
+          </div>
+          <div class="chips"></div>
+          <div class="sortcombo">Artist (A–Z) ▾</div>
+          <div class="hdr-right">
+            <div class="gear">⚙</div>
+            <div class="profile">TD</div>
+          </div>
+        </div>
+      </div>
+    </div></div></div>
+  </div>
+
+  <div class="callout">
+    <span class="lbl">Revised 2026-08-07, after review</span>
+    <p>
+      Original draft of this section had a live source-filter chip row (<code>All Music /
+      USB / watch.dember.net / …</code>) plus a persistent <code>+ Add source</code> button
+      sitting between the mode switch and the sort combo — visible above in the screenshot
+      that prompted this revision, where a long hostname chip ran off the right edge. Noah's
+      call, and it's a better one: <b>that row doesn't earn its header-width cost.</b> Two
+      changes, both now reflected in every screen mock in this document:
+    </p>
+    <ul>
+      <li><b>No live source-filter chip row on Library/Artists/My Music at all.</b> The
+        merged "All Music" view is the only Library view — filtering to a single source
+        happens rarely enough that it doesn't need a permanent, focus-reachable row. Per-
+        source <b>enable/disable</b> (new — doesn't exist today; Settings today can only
+        fully <em>remove</em> a source) and priority order move to Settings exclusively,
+        where the existing source-row list already lives.</li>
+      <li><b>"+ Add source" stops being persistent chrome.</b> It only appears during
+        first-run onboarding (before any source is configured). Once the first source is
+        added, the app tells the user once — a plain sentence with a link, not a modal —
+        that more sources can be added from Settings later. No permanent button anywhere
+        in the Library header spends space on something used once or twice ever.</li>
+    </ul>
+    <p>
+      Net effect on the header: column 1 (previously the elastic chips row) is now empty
+      space between the mode switch and the sort combo — which also permanently retires
+      the class of header-overflow bug CLAUDE.md's own coding-conventions section already
+      documents twice. Nothing to clip, nothing to scroll, nothing to get wrong.
+    </p>
+  </div>
+
+  <div class="anno">
+    <div><b>XYFocusRight chain</b>Albums → Artists → My Music → Sort → gear. Shorter than the original draft, not longer — chips and + Add source are gone from this chain entirely.</div>
+    <div><b>XYFocusDown</b>From whichever mode pill has focus, straight to the content area's first row/tile — same as <code>SettingsButton.XYFocusDown</code> does today.</div>
+    <div><b>Selection vs. focus</b>The <code>on</code> pill shows the active mode even when focus has moved elsewhere — same idea the old selected chip used to carry, now carried by the mode switch alone.</div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">02</span><h2>Artists grid — structurally identical to Albums</h2></div>
+  <p>
+    Per HANDOFF's own steer: same tile grid, same virtualization, same
+    <code>ContainerContentChanging</code> art-realize/release discipline as
+    <code>AlbumTileViewModel</code>. The 131/144/6-column/864-box math from PHILOSOPHY.md §9.4
+    is untouched — the jump bar (section 03) lives entirely inside the existing 48 epx right
+    safe-area margin, so it never competes with tile layout at all.
+  </p>
+
+  <div class="screen-block">
+    <div class="screen-cap"><span class="tag">screen</span><span class="nm">Artists mode, jump bar visible</span>
+      <span class="desc">Focus on "Talking Heads" tile (has a real photo). Jump bar shown at right, "T" highlighted.</span></div>
+    <div class="viewport"><div class="stage"><div class="tv" data-screen>
+      <div class="layer">
+        <div class="hdr">
+          <div class="modeswitch">
+            <div class="mode-pill">Albums</div>
+            <div class="mode-pill on">Artists</div>
+            <div class="mode-pill">My Music</div>
+          </div>
+          <div class="chips"></div>
+          <div class="sortcombo">A–Z ▾</div>
+          <div class="hdr-right"><div class="gear">⚙</div><div class="profile">TD</div></div>
+        </div>
+        <div class="grid">
+          <div class="row">
+            <div class="tile"><div class="art photo">TH</div><div class="t1">Steely Dan</div><div class="t2">6 albums</div></div>
+            <div class="tile foc"><div class="art photo">TH</div><div class="t1">Talking Heads</div><div class="t2">9 albums · 2 sources</div><span class="badge-n">2</span></div>
+            <div class="tile"><div class="art"><div class="fallback-name" style="font-size:20px">Boards<br>of Canada</div></div><div class="t1">Boards of Canada</div><div class="t2">7 albums</div></div>
+            <div class="tile"><div class="art"><div class="fallback-name" style="font-size:13px">The Mysterious&nbsp;Alchemists&nbsp;Ensemble</div></div><div class="t1">The Mysterious Alchemists Ensemble</div><div class="t2">1 album</div></div>
+            <div class="tile"><div class="art photo">RB</div><div class="t1">Radiohead</div><div class="t2">9 albums</div></div>
+            <div class="tile"><div class="art"><div class="fallback-name" style="font-size:22px">場所</div></div><div class="t1">場所</div><div class="t2">3 albums</div></div>
+          </div>
+          <div class="row">
+            <div class="tile"><div class="art photo">MJ</div><div class="t1">Miles Davis</div><div class="t2">14 albums</div></div>
+            <div class="tile"><div class="art"><div class="fallback-name" style="font-size:20px">Khruangbin</div></div><div class="t1">Khruangbin</div><div class="t2">4 albums</div></div>
+          </div>
+        </div>
+        <div class="jumpbar">
+          <div class="jl has">A</div><div class="jl has">B</div><div class="jl">C</div><div class="jl">D</div>
+          <div class="jl">E</div><div class="jl">F</div><div class="jl">G</div><div class="jl">H</div>
+          <div class="jl has">K</div><div class="jl has">M</div><div class="jl">R</div>
+          <div class="jl has">S</div><div class="jl foc">T</div><div class="jl">場</div><div class="jl">#</div>
+        </div>
+        <div class="hints">
+          <div class="z l"><span><b class="btn-g g-a">A</b>Open</span><span><b class="btn-g g-x">X</b>Play</span><span><b class="btn-g g-y">Y</b>Search</span></div>
+          <div class="z c"><span><b class="btn-g g-n">▤</b>View — Now Playing</span></div>
+          <div class="z r"><span><b class="btn-g g-rb">LB/RB</b>Jump letter</span></div>
+        </div>
+      </div>
+    </div></div></div>
+  </div>
+
+  <div class="anno">
+    <div><b>Photo vs. fallback</b>A real artist photo (server-provided, if a future backend ever exposes one) renders like an album's art. Today no backend gives us one, so every tile starts as the typeset-name fallback below — a real photo is a later enhancement, not a v1 blocker.</div>
+    <div><b>Typeset-name fallback, not the album monogram</b>Noah's ask: fit the <em>full</em> name in, not one initial. See section 03a for the actual mechanism (a <code>Viewbox</code>, not manual character-width math) — it's what makes "場所" and "The Mysterious Alchemists Ensemble" both render correctly above without any script-specific code.</div>
+    <div><b>"2 sources" badge</b>Same affordance Album tiles already use for a merged multi-source row (PHILOSOPHY.md §4.7) — reused, not reinvented. Shown when the artist's underlying albums collectively span &gt;1 <code>SourceId</code>.</div>
+    <div><b>Subtitle line</b>"N albums" fills the same second text line an Album tile uses for the artist name — keeps the shared 164 epx tile height with zero XAML-height changes.</div>
+  </div>
+
+  <h3>02a — Typeset-name fallback: a <code>Viewbox</code>, not per-character math</h3>
+  <p>
+    Noah flagged this explicitly: don't hard-code Latin-script assumptions (fixed
+    character-width math, naive truncation, assuming LTR, assuming one font). The fix is to
+    not write that logic at all — wrap the fallback <code>TextBlock</code> in a
+    <code>Viewbox Stretch="Uniform"</code> inside the 131×131 art square:
+  </p>
+  <pre style="background:var(--paper-2);border:1px solid var(--rule-soft);border-radius:3px;padding:12px 14px;font-family:var(--mono);font-size:12px;overflow-x:auto;max-width:70ch;">&lt;Viewbox Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="131"&gt;
+    &lt;TextBlock Text="{x:Bind Artist.Name}" TextWrapping="Wrap" TextAlignment="Center"
+               MaxWidth="119" FontWeight="Bold" Foreground="{StaticResource TvInkBrush}"/&gt;
+&lt;/Viewbox&gt;</pre>
+  <p>
+    This is real text shaping via the platform's own layout engine — it auto-shrinks a long
+    name, wraps at word boundaries, and handles RTL/CJK/combining-mark scripts identically to
+    every other <code>TextBlock</code> in the app, for free. No script-specific code is ever
+    written; "English only for v1" only means we don't yet <em>localize UI chrome</em> around
+    it, not that artist names are constrained. Long-tail edge case (one absurdly long single
+    unbroken token with no wrap point) is accepted as "shrinks to something small and still
+    correct," not specially handled.
+  </p>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">03</span><h2>Jump bar mechanics</h2></div>
+  <p>
+    Lives entirely inside the existing 48 epx right safe-area margin (x: 912–960) — it never
+    touches the 864 epx content box, so Albums' already-pixel-verified grid math needs zero
+    changes. Rendered only when the current sorted collection has enough entries to matter
+    (proposed threshold: &gt;12 items — roughly two grid rows or 12 list rows — otherwise it
+    just adds chrome that does nothing, which PHILOSOPHY.md §9's "every instinct toward
+    density is wrong" already argues against).
+  </p>
+  <table><tr><th>LB / RB, anywhere on the page</th><td>Step to the previous/next non-empty letter and jump straight there — the primary mechanism, no need to visit the rail at all. Same physical buttons the source-filter chip row used to claim on this page; free now that it's gone (section 01).</td></tr>
+  <tr><th>Letters without any entries</th><td>Dim, unfocusable on the rail; skipped by LB/RB stepping too — same skip-empty-container idea the grid virtualizer already relies on.</td></tr>
+  <tr><th>Letters with ≥1 entry</th><td>Brighter, focusable.</td></tr>
+  <tr><th>D-pad/stick right (rightmost column), then A on a letter</th><td>Slower, deliberate alternative to LB/RB: land directly on a specific letter via the rail, then jump — for scanning the alphabet rather than stepping through it one letter at a time.</td></tr>
+  <tr><th>B, or D-pad/stick left</th><td>Returns focus to the grid/list without jumping (cancel, only relevant once focus is actually on the rail).</td></tr>
+  </table>
+  <div class="callout">
+    <span class="lbl">Revised 2026-08-07 — LB/RB, not a new binding</span>
+    <p>
+      Original draft treated this as an open question between plain XY-focus and inventing an
+      LT/RT accelerator, specifically because LB/RB were already spoken for on this page
+      (source-filter chip cycling). Now that the chip row is gone (section 01), <b>LB/RB are
+      free on Albums/Artists/My Music</b> and become the jump bar's
+      previous-letter/next-letter accelerator — usable from anywhere in the grid/list, no
+      need to first move focus onto the rail at all. This fits the app's existing "LB/RB =
+      cycle/reorder" convention (CLAUDE.md's gamepad map) exactly, needs no new keyboard-map
+      entry (<code>Q</code>/<code>E</code> already alias LB/RB globally), and no new hint-bar
+      glyph. Plain XY-focus onto the rail (D-pad/stick right from the rightmost column) still
+      works too, as a slower, deliberate alternative for someone who wants to land on a
+      specific letter rather than step through them.
+    </p>
+  </div>
+  <div class="callout q">
+    <span class="lbl">Open question — collation</span>
+    <p>
+      HANDOFF/COMBINED-PLAN both flag that <code>MusicLibrary.SortForDisplay</code>
+      (<code>CurrentCultureIgnoreCase</code>) and <code>LibraryViewModel.Rebuild</code>
+      (<code>OrdinalIgnoreCase</code>) currently disagree, and a jump bar turns that from
+      wasted work into a correctness bug (the rail's promise about ordering has to match
+      what's actually displayed). <b>Proposing <code>OrdinalIgnoreCase</code> everywhere</b> —
+      it's what the final, actually-displayed sort already uses, it's faster, and fixing
+      <code>SortForDisplay</code> to match removes the double-sort entirely rather than adding
+      a third opinion. The tradeoff: ordinal comparison doesn't collate accented characters
+      the way a locale-aware human alphabetization would (e.g. "É" sorts by raw code point,
+      not next to "E") — acceptable for a jump bar whose job is "get you close, fast," not
+      library-grade collation.
+    </p>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">04</span><h2>My Music — All Songs / Liked Songs / Playlists</h2></div>
+  <p>
+    A slim sub-tab strip appears only in this mode (y 62–80, pushed below the shared header,
+    above the content band). Row-oriented, virtualized list — not a grid — per Decision 4's
+    explicit steer. Same jump-bar rail as Artists/Albums applies to <b>All Songs</b> and
+    <b>Liked Songs</b> (both flat, alphabetically-sortable-by-title collections); hidden on
+    <b>Playlists</b>, which is itself a tile grid of user-ordered playlists, not an alphabetic
+    list — a jump bar would be a promise this view can't keep.
+  </p>
+
+  <div class="screen-block">
+    <div class="screen-cap"><span class="tag">screen</span><span class="nm">My Music → Liked Songs</span>
+      <span class="desc">One entry shown unavailable (its preferred source is offline) but still visible and playable via fallback, per Decision 2.</span></div>
+    <div class="viewport"><div class="stage"><div class="tv" data-screen>
+      <div class="layer">
+        <div class="hdr">
+          <div class="modeswitch">
+            <div class="mode-pill">Albums</div><div class="mode-pill">Artists</div>
+            <div class="mode-pill on foc">My Music</div>
+          </div>
+          <div class="chips"></div>
+          <div class="sortcombo">Recently Liked ▾</div>
+          <div class="hdr-right"><div class="gear">⚙</div><div class="profile">TD</div></div>
+        </div>
+        <div class="subtabs">
+          <div class="subtab">All Songs</div>
+          <div class="subtab on">Liked Songs</div>
+          <div class="subtab">Playlists</div>
+        </div>
+        <div class="songlist">
+          <div class="songrow foc"><div class="n">♥</div><div class="ti">Crosseyed and Painless</div><div class="ar">Talking Heads</div><div class="al">Remain in Light</div><div class="du">4:44</div></div>
+          <div class="songrow"><div class="n">♥</div><div class="ti">Houses in Motion</div><div class="ar">Talking Heads</div><div class="al">Remain in Light</div><div class="du">5:52</div></div>
+          <div class="songrow dim"><div class="n">♥</div><div class="ti">Weird Fishes / Arpeggi<span class="unavail-tag">unavailable</span></div><div class="ar">Radiohead</div><div class="al">In Rainbows</div><div class="du">5:18</div></div>
+          <div class="songrow"><div class="n">♥</div><div class="ti">Two Dancers (i)</div><div class="ar">Wild Beasts</div><div class="al">Two Dancers</div><div class="du">4:15</div></div>
+          <div class="songrow"><div class="n">♥</div><div class="ti">Midnight</div><div class="ar">Boards of Canada</div><div class="al">Geogaddi</div><div class="du">2:30</div></div>
+        </div>
+        <div class="jumpbar">
+          <div class="jl">A</div><div class="jl">B</div><div class="jl">C</div><div class="jl has foc">C</div>
+          <div class="jl has">M</div><div class="jl has">T</div><div class="jl has">W</div>
+        </div>
+        <div class="hints">
+          <div class="z l"><span><b class="btn-g g-a">A</b>Play</span><span><b class="btn-g g-y">Y</b>Search</span></div>
+          <div class="z c"><span><b class="btn-g g-n">▤</b>Options</span></div>
+          <div class="z r"><span><b class="btn-g g-rb">LB/RB</b>Jump letter</span></div>
+        </div>
+      </div>
+    </div></div></div>
+  </div>
+
+  <div class="anno">
+    <div><b>Unavailable entries stay visible</b>Decision 2's requirement, made concrete: dimmed row, an inline tag, still focusable/selectable — attempting to play it runs <code>TrackFailoverResolver</code> against its full candidate list and either finds a live copy or reports "couldn't play," it's never silently hidden.</div>
+    <div><b>Like glyph doubles as the row's leading icon</b>On Liked Songs specifically; on All Songs the same column shows a track number instead. Toggling it (Menu → Unlike, or a future dedicated glyph) removes the row with a live Remove animation, same reconcile-in-place discipline as everywhere else.</div>
+    <div><b>No numeric position column</b>Same call the queue-panel mockup already made and Noah confirmed — these rows don't need one either.</div>
+  </div>
+
+  <div class="screen-block">
+    <div class="screen-cap"><span class="tag">screen</span><span class="nm">My Music → Playlists (tile grid, no jump bar)</span></div>
+    <div class="viewport"><div class="stage"><div class="tv" data-screen>
+      <div class="layer">
+        <div class="hdr">
+          <div class="modeswitch"><div class="mode-pill">Albums</div><div class="mode-pill">Artists</div><div class="mode-pill on">My Music</div></div>
+          <div class="chips"></div>
+          <div class="addsrc">+ New playlist</div>
+          <div class="hdr-right"><div class="gear">⚙</div><div class="profile">TD</div></div>
+        </div>
+        <div class="subtabs">
+          <div class="subtab">All Songs</div><div class="subtab">Liked Songs</div><div class="subtab on">Playlists</div>
+        </div>
+        <div class="grid">
+          <div class="row">
+            <div class="tile foc"><div class="art photo">🎵</div><div class="t1">Road Trip</div><div class="t2">42 tracks</div></div>
+            <div class="tile"><div class="art photo">🎵</div><div class="t1">Focus Mix</div><div class="t2">18 tracks</div></div>
+            <div class="tile"><div class="art photo">🎵</div><div class="t1">Late Night Repairs</div><div class="t2">61 tracks</div></div>
+          </div>
+        </div>
+        <div class="hints">
+          <div class="z l"><span><b class="btn-g g-a">A</b>Open</span><span><b class="btn-g g-x">X</b>Play</span></div>
+          <div class="z c"><span><b class="btn-g g-n">▤</b>Options</span></div>
+          <div class="z r"><span></span></div>
+        </div>
+      </div>
+    </div></div></div>
+  </div>
+
+  <div class="anno">
+    <div><b>"+ New playlist" replaces "+ Add source"</b>Same header slot, contextual per sub-tab — reuses the existing button chrome, not a new control.</div>
+    <div><b>Same tile grid as Albums/Artists</b>131/144/6-column math again — a playlist tile is just a fourth thing that happens to be tile-shaped, not a new layout language.</div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">05</span><h2>Playlist detail</h2></div>
+  <p>
+    Opened from a playlist tile (A). Row list, same <code>.songrow</code> template as My
+    Music's flat lists, reordered via <b>LB/RB</b> — already the app-wide "cycle/reorder"
+    convention (CLAUDE.md's gamepad map, and precedent in the queue panel's own LB/RB
+    reorder), so no new binding is introduced here either.
+  </p>
+  <div class="screen-block">
+    <div class="screen-cap"><span class="tag">screen</span><span class="nm">"Road Trip" playlist detail</span>
+      <span class="desc">Duplicate entry shown deliberately (same track twice) — Decision 2's "duplicates are valid" made visible.</span></div>
+    <div class="viewport"><div class="stage"><div class="tv" data-screen>
+      <div class="layer">
+        <div class="pl-hdr">
+          <div><div class="pl-title">Road Trip</div><div class="pl-sub">42 tracks · 2h 51m</div></div>
+          <div class="pl-btn foc">▶ Play</div>
+          <div class="pl-btn">⤨ Shuffle</div>
+        </div>
+        <div class="songlist" style="top:92px;height:340px">
+          <div class="songrow foc"><div class="n">1</div><div class="ti">Life in Technicolor</div><div class="ar">Coldplay</div><div class="al">Viva la Vida</div><div class="du">2:29</div></div>
+          <div class="songrow"><div class="n">2</div><div class="ti">Two Weeks</div><div class="ar">Grizzly Bear</div><div class="al">Veckatimest</div><div class="du">4:59</div></div>
+          <div class="songrow"><div class="n">3</div><div class="ti">Two Weeks</div><div class="ar">Grizzly Bear</div><div class="al">Veckatimest</div><div class="du">4:59</div></div>
+          <div class="songrow"><div class="n">4</div><div class="ti">Home</div><div class="ar">Edward Sharpe &amp; the Magnetic Zeros</div><div class="al">Up from Below</div><div class="du">3:19</div></div>
+        </div>
+        <div class="hints">
+          <div class="z l"><span><b class="btn-g g-a">A</b>Play from here</span><span><b class="btn-g g-rb">LB/RB</b>Reorder</span></div>
+          <div class="z c"><span><b class="btn-g g-n">▤</b>Options</span></div>
+          <div class="z r"><span><b class="btn-g g-b">B</b>Back</span></div>
+        </div>
+      </div>
+    </div></div></div>
+  </div>
+  <div class="anno">
+    <div><b>Play / Shuffle are real focusable buttons</b>Unlike Now Playing's transport (gamepad-only per PHILOSOPHY.md §7), this is a list-header action, same category as MainPage's <code>+ Add source</code> button, not a media transport control.</div>
+    <div><b>Options (Menu) gains playlist-scoped items here</b>Remove from playlist / Move to top / Rename / Delete playlist — same shared <code>ContextMenuControl</code>, a new item set, not a new control.</div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">06</span><h2>Controller map — everything new, in one table</h2></div>
+  <div class="tbl-scroll"><table>
+    <tr><th>Context</th><th>Input</th><th>Action</th></tr>
+    <tr><td>Header, any mode</td><td class="key">D-pad L/R</td><td>Move between Albums / Artists / My Music, then into source chips / + Add / Sort / gear (existing chain, one stop longer)</td></tr>
+    <tr><td>Albums / Artists / My Music, anywhere</td><td class="key">LB/RB</td><td>Jump to the previous/next non-empty letter directly — primary jump-bar mechanism, retired from source-filter cycling now that the chip row is gone</td></tr>
+    <tr><td>Grid/list rightmost column</td><td class="key">D-pad/stick →</td><td>Enter the jump bar (only when it's rendered) — deliberate alternative to LB/RB for landing on a specific letter</td></tr>
+    <tr><td>On the jump bar</td><td class="key">D-pad/stick ↑/↓</td><td>Move between letters (empty letters skipped)</td></tr>
+    <tr><td>On the jump bar</td><td class="key">A</td><td>Jump the grid/list to that letter, focus lands on the first matching item</td></tr>
+    <tr><td>On the jump bar</td><td class="key">B / ←</td><td>Cancel, focus returns to the grid/list unchanged</td></tr>
+    <tr><td>My Music sub-tabs</td><td class="key">D-pad ↑ (from list top) / ↓ (from header)</td><td>Reach All Songs / Liked Songs / Playlists tab row</td></tr>
+    <tr><td>My Music sub-tabs</td><td class="key">D-pad L/R</td><td>Switch sub-tab</td></tr>
+    <tr><td>Any song/track row</td><td class="key">A</td><td>Play from here (existing convention, unchanged)</td></tr>
+    <tr><td>Playlist detail row</td><td class="key">LB/RB</td><td>Reorder (existing app-wide convention, not new)</td></tr>
+    <tr><td>Playlist/My Music row or tile</td><td class="key">Menu</td><td>Context menu — gains Like/Unlike and Add-to-playlist items (Phase D)</td></tr>
+  </table></div>
+  <p>
+    Everything not listed above (A/B/X/Y/View/Menu's existing meanings, keyboard mirroring via
+    <code>GamepadKeyboardMap</code>) is unchanged from today. <b>One real retirement:</b> LB/RB
+    no longer cycle a source filter on this page (that feature is gone, see section 01/07) —
+    they mean jump-bar letter-stepping here instead. LB/RB keep their existing meanings
+    everywhere else (queue panel reorder, playlist detail reorder).
+  </p>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">07</span><h2>Decisions being made now, not deferred</h2></div>
+  <div class="callout">
+    <span class="lbl">Confirmed — no live source-filter chip row on Library/Artists/My Music</span>
+    <p>
+      Full reasoning in section 01. Reverses CLAUDE.md's locked "source is a filter chip, not
+      a mode" decision and PHILOSOPHY.md §3's "source is a filter chip row" — both get a
+      pointer back to this doc once approved, not silently left saying the old thing.
+      Per-source enable/disable (new capability, doesn't exist today — Settings currently only
+      supports full removal) and priority order become Settings-only.
+    </p>
+  </div>
+  <div class="callout">
+    <span class="lbl">Confirmed — "+ Add source" becomes onboarding-only</span>
+    <p>
+      Shown during first-run setup (no sources configured yet) and nowhere else as persistent
+      chrome. After the first source is added, a one-time plain-text prompt — "Want to set up
+      more sources now?" as a link into Settings — replaces it, then never appears again once
+      dismissed/navigated past. Exact wording/placement of that one-time prompt (a toast? a
+      line under the album grid on next launch? inside Settings itself?) is <b>not designed
+      yet</b> — this document only commits to "not a persistent header button," the onboarding
+      flow itself is a small separate design pass, not blocking Phase C's Artists build.
+    </p>
+  </div>
+  <div class="callout">
+    <span class="lbl">Confirmed — Artist identity for v1</span>
+    <p>
+      Group by <code>AlbumKey.ForArtist(album.Artist)</code> — the same normalized-string
+      exact-match policy <code>AlbumMerger</code> already uses for albums, extended to
+      artists. No fuzzy/edit-distance matching, no new <code>ArtistMerger</code> ranking
+      machinery (there's no "quality" to rank between two artist name strings the way there is
+      between two audio files) — just union every album whose normalized artist key matches
+      under one Artist row. Two differently-spelled variants of the same real artist across
+      sources will show as two tiles until/unless that's revisited — same honest limitation
+      <code>AlbumMerger</code> already accepts for albums.
+    </p>
+  </div>
+  <div class="callout">
+    <span class="lbl">Confirmed — PHILOSOPHY.md §9.6 is stale, needs a one-line update</span>
+    <p>
+      §9.6 currently reads "Artists view: deliberately absent... revisit only if that stops
+      being true of the target audience." That was Phase 1-era scoping; Noah's 2026-08-07 ask
+      supersedes it. Once this design is approved, that line gets updated to point here rather
+      than silently left contradicting the codebase — flagging now so it isn't lost.
+    </p>
+  </div>
+  <div class="callout q">
+    <span class="lbl">Open question — All Songs' backing data</span>
+    <p>
+      This design covers All Songs' <em>screen</em> (same row template, same jump bar) but not
+      its backing index — per Decision 4/COMBINED-PLAN Phase E, <code>TrackListCache</code> is
+      deliberately lazy/capped (~300 album entries) and cannot serve a flat 200,000-row query
+      today. <b>Proposing All Songs ships last, disabled/hidden until Phase E's song-index
+      contract exists</b> — Artists, Liked Songs, and Playlists (all backed by data that
+      already exists or is cheap: the album index, and Phase B's new personal-library store)
+      ship first with no placeholder for All Songs at all, per Decision 4's explicit "no
+      disabled or misleading All Songs placeholder" rule. Confirms the sequencing already
+      agreed in HANDOFF; flagging here so the screen mock above doesn't imply it's next.
+    </p>
+  </div>
+</section>
+
+<div class="foot">
+  Reuses the visual language of <code>design/ui-plan.html</code> and
+  <code>design/ui-plan-nowplaying-queue.html</code> — same 960×540 canvas, same brushes, same
+  hint-bar/focus-outline conventions. Grid tile math (131/144/6-col/864-box) is byte-for-byte
+  the numbers already shipped and pixel-verified on <code>MainPage.xaml</code>; nothing here
+  asks for that to change.
+</div>
+
+</div>

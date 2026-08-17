@@ -1,0 +1,19 @@
+<Application
+    x:Class="Lanternfish.PlayerConcept.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    RequestedTheme="Dark">
+    <Application.Resources>
+        <ResourceDictionary>
+            <Color x:Key="TvBackgroundColor">#FF07100C</Color>
+            <SolidColorBrush x:Key="TvBackgroundBrush" Color="{StaticResource TvBackgroundColor}"/>
+            <SolidColorBrush x:Key="TvInkBrush" Color="#FFEAF2ED"/>
+            <SolidColorBrush x:Key="TvInkMutedBrush" Color="#A6EAF2ED"/>
+            <SolidColorBrush x:Key="TvInkDimBrush" Color="#73EAF2ED"/>
+            <SolidColorBrush x:Key="TvRibbonBrush" Color="#FF21372E"/>
+            <SolidColorBrush x:Key="TvRibbonHoverBrush" Color="#FF304A3F"/>
+            <SolidColorBrush x:Key="TvAccentBrush" Color="#FF5FB981"/>
+            <SolidColorBrush x:Key="TvAccentSoftBrush" Color="#4D5FB981"/>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

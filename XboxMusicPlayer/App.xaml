@@ -1,0 +1,35 @@
+<Application
+    x:Class="Lanternfish.App"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Lanternfish"
+    RequestedTheme="Dark">
+
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Styles/Palette.xaml"/>
+                <ResourceDictionary Source="Styles/GamepadGlyphs.xaml"/>
+                <ResourceDictionary Source="Styles/SharedTemplates.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- ToggleSwitch sizing override (second quality-audit pass, 2026-08-05).
+                 Every ToggleSwitch in this app is a bare switch - OnContent/OffContent are
+                 both "" - but the SDK's default template reserves room for that content
+                 anyway: its inner Grid carries a hardcoded
+                 MinWidth="{StaticResource ToggleSwitchThemeMinWidth}" (=154) and is
+                 HorizontalAlignment="Left", while the knob track itself is only 44 wide. So
+                 the visible switch sits ~110 epx left of wherever the control's right edge
+                 is, which is why right-aligning the control looked like it did nothing -
+                 Noah's "the sliders are still not aligned to the right", twice.
+                 MinWidth="0" on the control does NOT fix this: the 154 is on an element
+                 INSIDE the template, not on the control.
+                 Redefining the key here re-points that lookup at our value. 44 = the knob
+                 track's own width (SDK generic.xaml's OuterBorder/SwitchKnobBounds), so the
+                 control measures to exactly the switch and nothing else.
+                 The template also has a fixed 12 epx spacer column after the knob, which is
+                 why each ToggleSwitch below still carries Margin="0,0,-12,0" to sit flush. -->
+            <x:Double x:Key="ToggleSwitchThemeMinWidth">44</x:Double>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

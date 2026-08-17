@@ -1,0 +1,84 @@
+<Page
+    x:Class="Lanternfish.AddSourcePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Lanternfish"
+    xmlns:controls="using:Lanternfish.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Background="{StaticResource TvBackgroundBrush}">
+
+    <!--
+        Phase 7c (design/ui-plan-7c-settings.html "Add a source" screen, approved 2026-08-05) -
+        step 1 of the add-source wizard: pick what kind of thing to connect. Its own Page
+        (not a panel inside SettingsPage) on purpose - the proposal's own §04 call: each
+        wizard step gets a real Frame back-stack entry so B steps back through Kind -> Connect
+        -> (Quick Connect if chosen) the idiomatic way.
+    -->
+    <Viewbox Stretch="Uniform">
+    <Grid Width="960" Height="540" Background="{StaticResource TvBackgroundBrush}" XYFocusKeyboardNavigation="Enabled">
+
+        <!-- Quality-audit pass (2026-08-05): the whole content block is now a single
+             horizontally- AND vertically-centered column (Noah's call - "centering stuff on
+             this page might be the most visually striking"), rather than top/left-anchored at
+             the page's own 48 epx margins. That also happens to fix a real overlap bug: the
+             subtitle's "y" (in "you") was overlapping the first card because the old fixed
+             78 epx gap between the header block and KindListView didn't leave enough room -
+             a StackPanel here means the gap is real layout (its own Margin below), not a
+             guessed absolute Y position that has to be re-guessed if the header text ever
+             wraps differently. Cards themselves are taller (58->76) with more breathing room
+             per item (9->16 epx gap) for the same reason - the default focus rectangle around
+             a focused card was bleeding into its neighbor at the old tight spacing. -->
+        <StackPanel Width="700" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,40">
+            <StackPanel HorizontalAlignment="Center" Margin="0,0,0,28">
+                <TextBlock Text="Add a source" FontSize="26" FontWeight="SemiBold" Foreground="{StaticResource TvInkBrush}" HorizontalAlignment="Center"/>
+                <TextBlock Text="What do you want to connect?" FontSize="13" Foreground="{StaticResource TvInkDimBrush}" Margin="0,5,0,0" HorizontalAlignment="Center"/>
+            </StackPanel>
+
+            <ListView x:Name="KindListView" Width="700" HorizontalAlignment="Center"
+                      SelectionMode="None" IsItemClickEnabled="True" ItemClick="KindListView_ItemClick">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="Padding" Value="0"/>
+                        <Setter Property="Margin" Value="0,0,0,16"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Height="76" Padding="22,0" ColumnSpacing="18" Background="#0DEAF2ED">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="40"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Width="40" Height="40" CornerRadius="7" Background="#1AEAF2ED" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Badge}" FontSize="14" FontWeight="Bold" Foreground="{StaticResource TvInkMutedBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TvInkBrush}"/>
+                                <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{StaticResource TvInkDimBrush}" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+
+            <!-- C1: adding a local source does real work (picker, source-registry write, library
+                 registration) and had nowhere to report a failure, so a failure had to be either
+                 silent or fatal. Collapsed until there is something to say, so it costs no layout
+                 in the normal case. Matches ConnectSourcePage's ErrorText treatment. -->
+            <TextBlock x:Name="ErrorText" FontSize="12" TextWrapping="Wrap" Margin="0,16,0,0"
+                       HorizontalAlignment="Center" TextAlignment="Center"
+                       Foreground="#FFE0705A" Visibility="Collapsed"/>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="18" Margin="48,0,48,24" VerticalAlignment="Bottom" IsHitTestVisible="False">
+            <controls:InputHint Button="A" Label="Select"/>
+            <controls:InputHint Button="B" Label="Cancel"/>
+        </StackPanel>
+
+    </Grid>
+    </Viewbox>
+</Page>

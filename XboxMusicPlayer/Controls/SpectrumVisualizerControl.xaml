@@ -1,0 +1,19 @@
+<UserControl
+    x:Class="Lanternfish.Controls.SpectrumVisualizerControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Lanternfish.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    IsHitTestVisible="False" IsTabStop="False">
+
+    <!--
+        Phase 7b (see CHANGELOG.md / PHILOSOPHY.md §6 - the three visualizer states).
+        The same bars-driven approach Phase 2 already proved (SpectrumSource/SampleBus), just
+        repackaged as a reusable control so Ambient/Now-Playing/full-screen can each host one
+        with different Amplitude/IsHighFrameRate parameters instead of three copies of the
+        render loop. See this control's own .xaml.cs header for the render-loop lifecycle.
+    -->
+    <Grid x:Name="BarsHost"/>
+</UserControl>

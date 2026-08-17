@@ -1,0 +1,113 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  CLASSIC managed Windows Runtime Component (OutputType=winmdobj).
+
+  Hand-authored deliberately. VS 2026 removed the "Windows Runtime Component (Universal
+  Windows)" template — its only WinRT component template is the modern CsWinRT/.NET 10
+  one, which CANNOT work here:
+
+    * CsWinRT emits TWO files sharing one simple name — a metadata-only .winmd plus a
+      net10.0 managed .dll. The classic .NET Native compiler (ilc.exe) pulls both into
+      its input closure and fails with "conflicting simple names".
+    * Even with that resolved, ilc could never compile the net10.0 implementation
+      assembly: it only understands uap10.0/netstandard2.0 IL. Different BCL entirely.
+
+  OutputType=winmdobj is the classic shape: csc emits a .winmdobj, then WinMDExp.exe
+  (still shipped in MSBuild\Microsoft\VisualStudio\v18.0\AppxPackage) rewrites it into a
+  SINGLE self-contained .winmd with the IL embedded. ilc compiles that into the app's
+  native image as part of the normal AOT closure — no second runtime, no ABI hop.
+
+  PlatformTarget is pinned to AnyCPU on purpose: the component stays architecture-neutral
+  IL and the app's .NET Native pass produces the arch-specific code. This also avoids the
+  MSB3271 "processor architecture mismatch" that a platform-specific build triggers.
+-->
+<Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
+  <PropertyGroup>
+    <Configuration Condition=" '$(Configuration)' == '' ">Debug</Configuration>
+    <Platform Condition=" '$(Platform)' == '' ">AnyCPU</Platform>
+    <ProjectGuid>{6F3A1C24-9E7B-4B58-B0D1-2A5E8C4F7D91}</ProjectGuid>
+    <OutputType>winmdobj</OutputType>
+    <AppDesignerFolder>Properties</AppDesignerFolder>
+    <RootNamespace>TrivialiVisualizerEffect</RootNamespace>
+    <AssemblyName>TrivialiVisualizerEffect</AssemblyName>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <TargetPlatformIdentifier>UAP</TargetPlatformIdentifier>
+    <TargetPlatformVersion Condition=" '$(TargetPlatformVersion)' == '' ">10.0.26100.0</TargetPlatformVersion>
+    <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
+    <MinimumVisualStudioVersion>14</MinimumVisualStudioVersion>
+    <FileAlignment>512</FileAlignment>
+    <ProjectTypeGuids>{A5A43C5B-DE2A-4C0C-9213-0A381AF9435A};{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}</ProjectTypeGuids>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <!-- Architecture-neutral IL; the app's .NET Native pass emits the native code. -->
+    <PlatformTarget>AnyCPU</PlatformTarget>
+    <!--
+      ⚠ Required by the ProjectReference to Lanternfish.Player.Logic, added for EQ.
+
+      Building the app as x64 propagates Platform=x64 down the graph, so the SDK-style
+      netstandard2.0 project stamps AMD64 into its PE header. This project is pinned to AnyCPU
+      (see the header above), so RAR raises MSB3270 - and under the WindowsXaml targets that
+      diagnostic is an ERROR, not a warning, which fails the whole app build.
+
+      The mismatch is spurious here. The reference is pure IL whichever machine value its header
+      carries, it is never loaded by a CLR in this shape, and ilc recompiles the entire closure to
+      the app's real architecture during the Release AOT pass. Suppressing the check is correct;
+      changing this project's PlatformTarget is NOT - that reintroduces the MSB8024/MSB3271
+      problem the header documents.
+    -->
+    <ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>None</ResolveAssemblyWarnOrErrorOnTargetArchitectureMismatch>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Debug' ">
+    <DebugSymbols>true</DebugSymbols>
+    <DebugType>full</DebugType>
+    <Optimize>false</Optimize>
+    <OutputPath>bin\$(Platform)\Debug\</OutputPath>
+    <IntermediateOutputPath>obj\$(Platform)\Debug\</IntermediateOutputPath>
+    <DefineConstants>DEBUG;TRACE;NETFX_CORE;WINDOWS_UWP</DefineConstants>
+    <NoWarn>;2008</NoWarn>
+    <ErrorReport>prompt</ErrorReport>
+  </PropertyGroup>
+  <PropertyGroup Condition=" '$(Configuration)' == 'Release' ">
+    <DebugType>pdbonly</DebugType>
+    <Optimize>true</Optimize>
+    <OutputPath>bin\$(Platform)\Release\</OutputPath>
+    <IntermediateOutputPath>obj\$(Platform)\Release\</IntermediateOutputPath>
+    <DefineConstants>TRACE;NETFX_CORE;WINDOWS_UWP</DefineConstants>
+    <NoWarn>;2008</NoWarn>
+    <ErrorReport>prompt</ErrorReport>
+  </PropertyGroup>
+  <PropertyGroup>
+    <RestoreProjectStyle>PackageReference</RestoreProjectStyle>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="AudioTapEffect.cs" />
+    <Compile Include="EqState.cs" />
+    <Compile Include="EqualizerAudioEffect.cs" />
+    <Compile Include="SampleBus.cs" />
+    <Compile Include="Properties\AssemblyInfo.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!--
+      EqualizerAudioEffect keeps only WinRT frame plumbing; the filters, compressor and numeric
+      guards live in the portable assembly so xunit can reach them (the UWP projects have no test
+      host). Nothing from this namespace appears in a PUBLIC signature of this component, which is
+      what keeps WinMDExp happy - a non-WinRT type on an exported member would fail the .winmd
+      rewrite, so if you widen EqState's or EqualizerAudioEffect's public surface, keep it to WinRT
+      primitives.
+    -->
+    <!-- No <Project> GUID: the target is SDK-style, and XboxMusicPlayer.csproj references it the
+         same bare way. -->
+    <ProjectReference Include="..\Lanternfish.Player.Logic\Lanternfish.Player.Logic.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETCore.UniversalWindowsPlatform">
+      <Version>6.2.14</Version>
+    </PackageReference>
+  </ItemGroup>
+  <PropertyGroup Condition=" '$(VisualStudioVersion)' == '' or '$(VisualStudioVersion)' &lt; '14.0' ">
+    <VisualStudioVersion>14.0</VisualStudioVersion>
+  </PropertyGroup>
+  <Import Project="$(MSBuildExtensionsPath)\Microsoft\WindowsXaml\v$(VisualStudioVersion)\Microsoft.Windows.UI.Xaml.CSharp.targets" />
+</Project>

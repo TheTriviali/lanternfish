@@ -1,0 +1,56 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Player vNext P0 pure logic boundary. Windows.*, XAML, storage, HTTP, playback,
+    and native renderer adapters remain in the UWP project. Keeping this assembly
+    at netstandard2.0 gives the state, gesture, selection, and lyric behavior a
+    normal headless test host without widening Lanternfish's .NET Native surface.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Lanternfish.Player.Logic</RootNamespace>
+    <AssemblyName>Lanternfish.Player.Logic</AssemblyName>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <!-- EqProcessor.Process takes a float* so the WinRT effect can filter a locked AudioFrame
+         buffer in place, with no managed copy on the audio thread. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="System.Text.Json" Version="6.0.11" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Compile Include="Audio\EqSettings.cs" />
+    <Compile Include="Audio\EqPresets.cs" />
+    <Compile Include="Audio\EqHeadroom.cs" />
+    <Compile Include="Audio\PeakingBiquad.cs" />
+    <Compile Include="Audio\EqProcessor.cs" />
+    <Compile Include="Player\FineSeekModel.cs" />
+    <Compile Include="Player\HoldGestureRecognizer.cs" />
+    <Compile Include="Player\PressSequenceRecognizer.cs" />
+    <Compile Include="Player\ShortcutActivation.cs" />
+    <Compile Include="Player\PlayerSurfaceReducer.cs" />
+    <Compile Include="Player\PlayerSurfaceState.cs" />
+    <Compile Include="Player\QueueActionAvailability.cs" />
+    <Compile Include="Player\QuickAdd.cs" />
+    <Compile Include="Visualizer\NoRepeatShuffleBag.cs" />
+    <Compile Include="Visualizer\SectionChangeDetector.cs" />
+    <Compile Include="Visualizer\VisualizerEligibility.cs" />
+    <Compile Include="Visualizer\VisualizerScene.cs" />
+    <Compile Include="Visualizer\VisualizerSelectionEditor.cs" />
+    <Compile Include="Visualizer\VisualizerSettings.cs" />
+    <Compile Include="Visualizer\VisualizerSelectionService.cs" />
+    <Compile Include="Lyrics\LrcParser.cs" />
+    <Compile Include="Lyrics\LyricCacheKeyInput.cs" />
+    <Compile Include="Lyrics\LyricMetadata.cs" />
+    <Compile Include="Lyrics\LyricModels.cs" />
+    <Compile Include="Lyrics\LyricProviderJsonParsers.cs" />
+    <Compile Include="Lyrics\LyricCacheRecordCodec.cs" />
+    <Compile Include="Lyrics\LyricRequestPolicy.cs" />
+    <Compile Include="Lyrics\LrcLibResponseParser.cs" />
+  </ItemGroup>
+
+</Project>

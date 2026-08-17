@@ -1,0 +1,46 @@
+<Page
+    x:Class="Lanternfish.QuickConnectPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Lanternfish"
+    xmlns:controls="using:Lanternfish.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Background="{StaticResource TvBackgroundBrush}">
+
+    <!--
+        Phase 7c - the Quick Connect screen, already pixel-spec'd in design/ui-plan.html's own
+        "QUICK CONNECT" mockup (92 epx code, escape hatch to password always visible) since
+        before 7c started; this is that exact spec turned into real XAML, not a new design.
+        Own Page (not a ConnectSourcePage panel) - a genuine wait/poll moment worth its own
+        Frame back-stack entry, per the 7c proposal's §04 call.
+    -->
+    <Viewbox Stretch="Uniform">
+    <Grid Width="960" Height="540" Background="{StaticResource TvBackgroundBrush}" XYFocusKeyboardNavigation="Enabled">
+
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+            <TextBlock x:Name="KickerText" FontFamily="Consolas" FontSize="11" Foreground="{StaticResource TvAccentBrush}"
+                       HorizontalAlignment="Center" Margin="0,0,0,14"/>
+            <TextBlock Text="Enter this code on any signed-in device" FontSize="18" Foreground="#D8EAF2ED" HorizontalAlignment="Center"/>
+            <TextBlock x:Name="CodeText" FontFamily="Consolas" FontSize="92" FontWeight="Bold" Foreground="{StaticResource TvInkBrush}"
+                       HorizontalAlignment="Center" Margin="0,10,0,6"/>
+            <TextBlock x:Name="SubText" FontSize="13" Foreground="{StaticResource TvInkMutedBrush}" HorizontalAlignment="Center"
+                       TextWrapping="Wrap" TextAlignment="Center" MaxWidth="460"
+                       Text="Open Jellyfin on your phone or computer, go to Settings → Quick Connect, and enter the code. No typing on the controller."/>
+            <StackPanel x:Name="WaitPanel" Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center" Margin="0,22,0,0">
+                <Ellipse x:Name="PulseDot" Width="7" Height="7" Fill="{StaticResource TvAccentBrush}"/>
+                <TextBlock Text="Waiting for approval…" FontSize="12" Foreground="{StaticResource TvInkMutedBrush}"/>
+            </StackPanel>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="18" Margin="48,0,48,24" VerticalAlignment="Bottom">
+            <controls:InputHint Button="B" Label="Cancel" IsHitTestVisible="False"/>
+            <HyperlinkButton Content="or sign in with a password instead" Click="PasswordInsteadLink_Click"
+                              Padding="0" HorizontalAlignment="Right" Margin="240,0,0,0"
+                              FontSize="11" Foreground="{StaticResource TvInkMutedBrush}"/>
+        </StackPanel>
+
+    </Grid>
+    </Viewbox>
+</Page>

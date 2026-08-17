@@ -1,0 +1,184 @@
+﻿<Page
+    x:Class="Lanternfish.HomePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Lanternfish"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:controls="using:Lanternfish.Controls"
+    mc:Ignorable="d"
+    Background="{StaticResource TvBackgroundBrush}">
+
+    <!--
+        Phase G (design/ui-plan-home.html) - the screen a cold launch lands on, replacing a
+        4,288-album grid.
+
+        Same 960x540 epx canvas inside a Viewbox as every other page (CLAUDE.md / PHILOSOPHY.md
+        §9.1), and the same bands: top-level tabs at y 24-54, the shared status row at 62-82,
+        content, then the scrim and the bottom chrome.
+
+        Home now starts immediately below the status row and spends its lower band on a Home-only
+        player dock. The compact BottomChromeControl still belongs to Browse and utility pages;
+        this screen has two deliberate Player routes and transport, so it needs a different shape.
+
+            card   84..232   148
+            gap             14
+            shelf 246..393  147
+            breathing room  27
+            dock  420..516   96
+
+        NavigationCacheMode is deliberately left at the default Disabled. Home is the hub and is
+        re-entered constantly, which is exactly why caching it is tempting and exactly why it is
+        wrong: a cached page never fires Unloaded, so it never disposes its view-model, and
+        HomeViewModel subscribes to two app-lifetime singletons. That is the leak class CLAUDE.md
+        documents from the 4 GB memory climb. The cost of rebuilding is one thing - focus - and
+        Core/HomeFocusMemory.cs pays it explicitly, by identity rather than by index.
+    -->
+    <Viewbox Stretch="Uniform">
+    <Grid Width="960" Height="540" Background="{StaticResource TvBackgroundBrush}" XYFocusKeyboardNavigation="Enabled">
+
+        <!-- ================= the ambient layer, PROMOTED (Phase I, decision 2) =================
+             §6 left "should Home's ambient layer be more prominent than Browse's 0.16" open as an
+             explicitly Phase I question. It is now answered: yes, and by name - this is the change
+             Noah asked for. Two parts, and the bed goes first so the spectrum draws over it.
+
+             1. The current album's art, blurred to a colour bed. See
+                Controls/AmbientArtBedControl.xaml for why the blur is a downscale-upscale rather
+                than a Win2D gaussian.
+             2. The spectrum at opacity 0.34 (was 0.16) and amplitude 1.10 (was 0.55, so ~2x),
+                anchored y 280..432: its baseline is the content band's floor and its tops die
+                around the shelf art, so no tile subtitle ever sits on a moving bar. That anchoring
+                is the load-bearing part of the decision - the opacity is just a number.
+
+             ⚠ Browse keeps 0.16/0.55. This is deliberately a Home-only promotion: Home is a
+             landing screen you look at, Browse is a grid you read. -->
+        <controls:AmbientArtBedControl x:Name="AmbientBed"/>
+        <controls:SpectrumVisualizerControl x:Name="AmbientVisualizer" Opacity="0.34" Amplitude="1.10" MinimumBarHeight="0"
+                                            Margin="16,276,16,124" VerticalAlignment="Stretch"/>
+
+        <controls:TopNavControl x:Name="TopNav" SelectedTab="Home"
+                                Margin="48,24,48,0" VerticalAlignment="Top"/>
+
+        <!-- Same control, same y, on every top-level tab - so crawl progress doesn't jump when
+             you switch (Noah's call, 2026-08-08). Home leaves the left zone empty. -->
+        <controls:StatusRowControl x:Name="StatusRow" Margin="48,62,48,0" VerticalAlignment="Top"
+                                   ProgressText="{Binding RefreshProgressText}"/>
+
+        <!-- ================= feature card (Phase I, decision 1) =================
+             y 84..232, 148 tall, above one full shelf. Its
+             primary button is this page's FIRST FOCUS: Home's job is that pressing A on a cold
+             launch starts music. See Controls/FeatureCardControl.xaml for the geometry and
+             ViewModels/FeatureCardViewModel.cs for what "resume" can honestly mean here.
+
+             Hidden along with everything else when Home has nothing at all - HasContent is false
+             only when the merged index is empty, which is the same condition the empty state
+             below tests through ShowEmptyState. -->
+        <controls:FeatureCardControl x:Name="FeatureCard" DataContext="{Binding FeatureCard}"
+                                     Margin="48,84,48,0" VerticalAlignment="Top"
+                                     PlayRequested="FeatureCard_PlayRequested"
+                                     ShuffleRequested="FeatureCard_ShuffleRequested"
+                                     DiscoverRequested="FeatureCard_DiscoverRequested"
+                                     ReturnToResumeRequested="FeatureCard_ReturnToResumeRequested"
+                                     Visibility="{Binding FeatureCard.HasContent, Converter={StaticResource BoolToVisibilityConverter}}"/>
+
+        <!--
+            One vertical ScrollViewer over the shelf stack; each shelf owns its own horizontal
+            strip and scrolls independently (§03). UWP's own focus navigation supplies
+            bring-into-view on Right, so nothing is hand-wired - and moving DOWN from a shelf
+            scrolled far right lands on whatever is geometrically below, which is correct at ten
+            feet and free from XYFocus.
+
+            The inner ItemsControl is non-virtualizing, which is right for a fixed six-item
+            layout list and is what lets the page resolve a shelf's container synchronously for
+            focus restoration. The TILES are virtualized, by each shelf's own ListView.
+        -->
+        <ScrollViewer x:Name="ShelfScroller" Margin="48,246,48,120"
+                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Hidden"
+                      HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled"
+                      IsTabStop="False">
+            <ItemsControl x:Name="ShelfList" ItemsSource="{Binding Shelves}" Padding="0,0,0,24">
+                <!-- Two shelves per row (Noah, 2026-08-09: one Recently played tile in an
+                     864-wide row "is a little sparse"). See Controls/ShelfWrapPanel.cs - a
+                     custom panel rather than a stock wrap grid specifically because an empty
+                     shelf here is COLLAPSED rather than removed, and every stock wrapping panel
+                     would leave a hole where it sits. -->
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <controls:ShelfWrapPanel/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <!-- The 16 epx inter-shelf gap lives inside ShelfControl, on the element
+                             that collapses when a shelf is empty - see that file. -->
+                        <controls:ShelfControl Shelf="{Binding}" TileActivated="Shelf_TileActivated"/>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <!-- Every shelf empty. Text, not a spinner, unless something is genuinely crawling -
+             PHILOSOPHY.md §5.5 plus the 2026-08-08 fix: a spinner is a promise that something is
+             coming, and making that promise with nothing to crawl is a lie the user can wait on
+             indefinitely. HomeViewModel.EmptyStateMessage decides which sentence this is.
+
+             The Add Source button under it is onboarding chrome, gated separately on
+             ShowAddSourceButton ("zero sources configured") rather than on ShowEmptyState - the
+             empty state also covers "sources exist, still crawling", where an add-a-source button
+             would be the wrong next action.
+
+             Phase H (design/ui-plan-onboarding-h.md §5) deleted the matching button from
+             BrowsePage's header and deliberately kept THIS one: it is the fallback for a user who
+             skipped the first-run flow, it sits inside an empty state rather than in contested
+             header width, and Noah's reason for the split is that the Add Source button must not
+             MOVE. After H this is the only place in the app it ever appears outside Settings. -->
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" MaxWidth="520" Spacing="14"
+                    Visibility="{Binding ShowEmptyState, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock Text="{Binding EmptyStateMessage}"
+                       HorizontalAlignment="Center"
+                       Foreground="{StaticResource TvInkMutedBrush}" FontSize="13"
+                       TextWrapping="Wrap" TextAlignment="Center"/>
+            <Button x:Name="AddSourceButton" Click="AddSourceButton_Click"
+                    HorizontalAlignment="Center" Height="34" Padding="18,0" CornerRadius="3"
+                    Background="Transparent" BorderThickness="1" BorderBrush="{StaticResource TvChromeStrokeBrush}"
+                    Visibility="{Binding ShowAddSourceButton, Converter={StaticResource BoolToVisibilityConverter}}">
+                <TextBlock FontSize="12" VerticalAlignment="Center" Foreground="{StaticResource TvInkBrush}">
+                    <Run Text="+" FontWeight="Bold" Foreground="{StaticResource TvAccentBrush}"/><Run Text="  Add Source"/>
+                </TextBlock>
+            </Button>
+        </StackPanel>
+
+        <Rectangle HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="152" IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#0007100C" Offset="0"/>
+                    <GradientStop Color="#FF07100C" Offset="0.36"/>
+                    <GradientStop Color="#FF07100C" Offset="1"/>
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <!-- One line for every failure this screen can produce - a failed play, and every
+             PersistResult a Home action returns (Phase D's "a save failure is observable",
+             now carrying an error code per §06). -->
+        <TextBlock Text="{Binding StatusText}"
+                   Visibility="{Binding StatusText, Converter={StaticResource StringToVisibilityConverter}}"
+                   Margin="48,0,48,118" VerticalAlignment="Bottom" HorizontalAlignment="Left"
+                   FontSize="11" Foreground="#FFE0705A" TextWrapping="Wrap" MaxWidth="700"
+                   IsHitTestVisible="False"/>
+
+        <controls:HomePlayerDockControl x:Name="HomePlayerDock" Margin="48,0,48,24" VerticalAlignment="Bottom"
+                                        LyricsRequested="HomePlayerDock_LyricsRequested"
+                                        VisualizerRequested="HomePlayerDock_VisualizerRequested"
+                                        LikeRequested="HomePlayerDock_LikeRequested"
+                                        AddRequested="HomePlayerDock_AddRequested"/>
+
+        <!-- Last child so it paints over everything, including the strip and hint bar. -->
+        <controls:ContextMenuControl x:Name="ShelfContextMenu" Closed="ShelfContextMenu_Closed"/>
+        <!-- After the menu, so "Add to playlist… > New playlist…" layers on top of it -
+             ModalOverlayState's counter already handles one overlay opening over another. -->
+        <controls:TextPromptControl x:Name="NamePrompt" Closed="NamePrompt_Closed"/>
+
+    </Grid>
+    </Viewbox>
+</Page>

@@ -1,0 +1,15 @@
+<UserControl
+    x:Class="Lanternfish.Controls.InputHint"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Lanternfish.Controls"
+    IsTabStop="False">
+    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+        <local:GamepadGlyph x:Name="PrimaryGlyph"/>
+        <TextBlock x:Name="SeparatorText" Text="/" FontSize="9" Foreground="{StaticResource TvInkDimBrush}"
+                   LineHeight="10" LineStackingStrategy="BlockLineHeight" VerticalAlignment="Center"/>
+        <local:GamepadGlyph x:Name="SecondaryGlyph"/>
+        <TextBlock x:Name="LabelText" FontSize="11" Foreground="{StaticResource TvInkDimBrush}"
+                   LineHeight="13" LineStackingStrategy="BlockLineHeight" VerticalAlignment="Center"/>
+    </StackPanel>
+</UserControl>

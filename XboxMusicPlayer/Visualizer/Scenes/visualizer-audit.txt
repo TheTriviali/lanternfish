@@ -1,0 +1,69 @@
+audio-prism.hlsl - golden shader, the best, simple and amazing - make variants with different shapes. problem is that there is virtually 0 reactivity right now
+aurora-compass.hlsl - really cool but i think maybe the central circle could appear on top... this one reminds me of the windows 7 ribbons wallpaper and i think you should lean into that
+biomimetic-facade.hlsl - basically golden, sometimes the color changes are too drastic so maybe it could be toned down a little to change a bit more drastically. this could inspire a cool stained glass variant with some glow and additional detail.
+calamari-crystal.hlsl - i would like the object to be closer to the "camera" - maybe even for the observer to be "inside" of it and see its' intricacies more closely, now its kinda just a big crazy triforce prism floating towards the middle of the screen and moving around. the reactivity is limited here as well, needs more color reactivity from the sound
+Calamari.hlsl - basically a golden shader except when some of the blobs get so big they block the whole screen
+celestial-sound-rings.hlsl - this one is really cool and simple, you could try to add a little more color and something that comes and goes infrequently to make it a little less basic, but its really nice overall
+chladni-cymatics.hlsl - wow, i just kinda want it to move more or maybe zoom in slowly during the slower parts
+chromatic-pulse.hlsl - really cool, just a common reoccurring issue that the color clips radially at 90 degrees left on the circle
+color-centrifuge.hlsl - this one is cool but a little twitchy and too fast, smooth it out, slow it down, and same 90 degree left issue again.
+crystalline-accretion.hlsl 90 degree left issue again where the bottom left of the orange-ish flowering element is darker than everything else for some reason.. from now on i will just say 90di
+cymatic-fold-nebula.hlsl - getting too bright and flashing which turns the screen white
+cymatic-fold-radiant.hlsl - golden except the glow overlapping clips insome places, where the radially symmetrical "cuts" occur is obvious
+data-center.hlsl - epic, but a weird mismatch with the squares containing the odd circular elements. not sure what this is exactly but maybe related to the 90di, i really do like it until i look close
+dna-helix.hlsl - cool but not reactive enough, maybe add some shooting stars or planets that might come in or out or move in the background along with the music maybe?
+echo-garden.hlsl - just too simple, just looks like a wobbly line flashing in a strange way. redo
+electric-bloom.hlsl - 90di, but this shape is super sick and trippy
+electric-dunes.hlsl - this one is really fkin sick, maybe the movement of the dunes could have some influence from the music's waveforms tho rather than just the color as it seems now
+facade-afterglow.hlsl - this one is super sick, maybe add some glitchy text or something matrix-inspired or retro tech inspired to add a little extra detail
+gameoflife.hlsl - this one is just epic
+gems-journey-1.hlsl - ilove it, i just want the gems' shapes to stay more consistent and the reactivity needs to be re-examined
+gems-journey-2.hlsl - this one is laggy, maybe you can reduce the complexity a little. its pretty cool tho.
+glass-radiance.hlsl - cool but 90di
+glitter-scales.hlsl - the reactivity is hard to see until you look very closely at the scales' glisten
+haiku-iris-entity.hlsl - this one's just simple and sick, maybe add some reactive elements in the black background around the "eye"
+haiku-ribbon-storm.hlsl - man i just love this one i just think maybe add more ribbons to the left and right even if they aren't all fully visible in the frame.
+haiku-the-object.hlsl - a slightly unsettling hyper-detailed object, i want more that are different but still strange like maybe a cube that has a bunch of smaller cubes grow off of it or something just an idea
+helix-cascade.hlsl - 90di,otherwise really cool idea
+holographic-koi.hlsl - slow it down.. im realizing now i need the visualizer harness to be limited, if i said slow it down before it might just be because the fps was 1500+
+hypercube-grid.hlsl - just epic
+icosahedron.hlsl - actually not reactive enough, i would like if it had some movement, i find it highly appealing as-is too
+kinetic-facade.hlsl - this ones just weird, redo it
+lightning-propagation.hlsl - sick, enhance reactivity a bit though, and maybe make the lightning more like strikes?
+liquid-neon.hlsl - cool, another fast one, the lines are a little thing
+lunar-torus.hlsl Fire, 90di
+mandala-blueprint.hlsl - fucking perfect except hard to see the reactivity here
+maxwells.hlsl - i think the dots are cool but the center sun is just getting brighter and brighter and overwhelming the scene
+metaloil.hlsl - this one looks amazing like a metallic oil spill, but it was a mistake in the first place, i still like it but it might be doing unnecessary, malformed calculations
+mobius-droste-singularity.hlsl - sick but lacks reactivity
+nautilus-echo.hlsl - 90di, would have to be fixed before I can give an honest opinion, but it does seem the shape is kinda small, I wanna take up most of the screen.
+nautilus-resonance.hlsl - wow, this one is really fucking cool. i think the glowing spiral should zoom in, duplicate at different magnitudes to add a bit of complexity
+nebula-storm.hlsl - cool, but i dont care for the circular viewport, just fill the screen with this cool galactic smoke. also needs more reactivity
+neon-maelstrom.hlsl - too fast, 90di, but i know im gonna love it when its fixed and running properly
+neon-ripple.hlsl - simple and nice just needs more reactivity
+opal-current.hlsl - cool but too simple and like a "spectrum analyzer" graph
+orbital-bloom.hlsl - really cool but too fast and the radial color cutoffs are very obvious
+plasma-vortex.hlsl - sick but needs more reactivity maybe by morphing the shapes
+prism-storm.hlsl - flower but this is one of the better flower ones
+prism-velocity.hlsl - this one kicks ass but runs at 2000 fps so i dont know if it has good reactivity
+prismatic-worm.hlsl - kinda boring
+psychedelic-magma.hlsl - i love this one, needs anti-aliasing or something similar tho
+pulse-mirror.hlsl - i like this one
+radiant-circuit.hlsl - just wiggly lines again kind abut at least they intersect, you could cause some cool interactions happen when they intersect maybe and justify its existence
+rainbow-archway.hlsl - more damn flowers
+rainbow-fan.hlsl - does not seem unique to me
+resonant-monolith.hlsl - just basic i guess, kinda looks like a fat guys body when he puts a tank top on with some lines moving 
+sacred-yantra.hlsl hell yeah but needs more reactivity
+schrodinger.hlsl - too bright and too simple
+serpent-lattice.hlsl - 2000fps and 90di but cool even if its kind of another  flower or fidget spinner actualy yeah ive seen this one already
+serpent-tunnel.hlsl - this one is A++++ 11/10 just needs more reactivity
+solar-flare.hlsl - jsut not unique enough
+sonic-mosaic.hlsl - i feel ive seen this one already basically ,remove
+spectral-cathedral.hlsl - this ones sick and simple but needs better reactivity 
+string-matrix-aurora.hlsl - re-evaluation pending
+string-matrix.hlsl - recovered from git 2026-08-09 (was deleted, not lost). Noah: "a little boring" beside string-matrix-aurora, but he could still describe it from memory - 64 vertical strings, one per FFT band, vibrating as standing waves. Concept is sound; re-evaluation pending.
+velvet-ribbon.hlsl - boring/dupe
+velvet-singularity.hlsl - this one actually has enough simple things going on that it has potential, but 90di
+void-core.hlsl - needs more in the starfield in the back
+wormhole-halo.hlsl - flower, dupe
+wormhole-portal.hlsl - meh, this ones ok, but i think they need to spin in 3d space to really show off the ring shape

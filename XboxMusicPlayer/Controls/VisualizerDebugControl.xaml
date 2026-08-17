@@ -1,0 +1,92 @@
+﻿<UserControl
+    x:Class="Lanternfish.Controls.VisualizerDebugControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <!--
+      A developer instrument, so it deliberately breaks two of the app's usual habits:
+      it is an OPAQUE plate (readability of numbers beats seeing the scene through them -
+      the scene is right next to it), and it is dense small text rather than ten-foot type.
+      It is not a user-facing surface and is not reachable without turning it on from the
+      Player's Menu.
+
+      It takes no focus and consumes no B of its own - NowPlayingPage owns dismissal, the
+      same contract the lyrics overlay follows (spec §8.5). IsHitTestVisible=False is safe
+      here precisely BECAUSE nothing in it is focusable; see CLAUDE.md's warning about that
+      flag on a surface that owns focusable controls.
+    -->
+    <Border Background="#F0000000" BorderBrush="#33EAF2ED" BorderThickness="1" CornerRadius="3"
+            Padding="10,8" IsHitTestVisible="False">
+        <StackPanel Width="250">
+
+            <TextBlock Text="VISUALIZER DEBUG" FontFamily="Consolas" FontSize="10"
+                       CharacterSpacing="140" Foreground="{StaticResource TvAccentBrush}"/>
+            <Rectangle Height="1" Fill="#33EAF2ED" Margin="0,5,0,0"/>
+
+            <!-- ================= frame ================= -->
+            <TextBlock Text="FRAME" FontFamily="Consolas" FontSize="9" Margin="0,8,0,3"
+                       Foreground="{StaticResource TvInkDimBrush}" CharacterSpacing="120"/>
+            <TextBlock x:Name="FpsText" FontFamily="Consolas" FontSize="12" FontWeight="SemiBold"
+                       Foreground="{StaticResource TvInkBrush}"/>
+            <TextBlock x:Name="SceneText" FontFamily="Consolas" FontSize="9.5" Margin="0,2,0,0"
+                       Foreground="{StaticResource TvInkMutedBrush}" TextTrimming="CharacterEllipsis"/>
+
+            <!-- ================= tap health ================= -->
+            <TextBlock Text="TAP" FontFamily="Consolas" FontSize="9" Margin="0,9,0,3"
+                       Foreground="{StaticResource TvInkDimBrush}" CharacterSpacing="120"/>
+            <TextBlock x:Name="TapText" FontFamily="Consolas" FontSize="10.5"
+                       Foreground="{StaticResource TvInkBrush}"/>
+            <TextBlock x:Name="TapDetailText" FontFamily="Consolas" FontSize="9.5" Margin="0,2,0,0"
+                       Foreground="{StaticResource TvInkMutedBrush}"/>
+            <TextBlock x:Name="TapErrorText" FontFamily="Consolas" FontSize="9.5" Margin="0,2,0,0"
+                       Foreground="#FFE0705A" TextWrapping="Wrap" MaxLines="3"
+                       Visibility="Collapsed"/>
+
+            <!-- ================= intensity ================= -->
+            <TextBlock Text="INTENSITY" FontFamily="Consolas" FontSize="9" Margin="0,9,0,4"
+                       Foreground="{StaticResource TvInkDimBrush}" CharacterSpacing="120"/>
+            <Grid x:Name="IntensityRows" ColumnSpacing="6" RowSpacing="3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="42"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="36"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+            </Grid>
+
+            <!-- ================= loudness ================= -->
+            <TextBlock Text="LOUDNESS" FontFamily="Consolas" FontSize="9" Margin="0,9,0,3"
+                       Foreground="{StaticResource TvInkDimBrush}" CharacterSpacing="120"/>
+            <TextBlock x:Name="LoudnessText" FontFamily="Consolas" FontSize="10.5"
+                       Foreground="{StaticResource TvInkBrush}"/>
+
+            <!-- ================= section detection ================= -->
+            <TextBlock Text="SECTION" FontFamily="Consolas" FontSize="9" Margin="0,9,0,4"
+                       Foreground="{StaticResource TvInkDimBrush}" CharacterSpacing="120"/>
+            <Grid x:Name="ShelfRows" ColumnSpacing="6" RowSpacing="3">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="42"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="36"/>
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                    <RowDefinition Height="Auto"/>
+                </Grid.RowDefinitions>
+            </Grid>
+            <TextBlock x:Name="ShelfDetailText" FontFamily="Consolas" FontSize="9.5" Margin="0,4,0,0"
+                       Foreground="{StaticResource TvInkMutedBrush}"/>
+
+        </StackPanel>
+    </Border>
+</UserControl>

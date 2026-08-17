@@ -1,0 +1,13 @@
+<Solution>
+  <!-- x64 only: Xbox Series S/X and Xbox One are both x64, and PC dev testing is x64.
+       ARM/ARM64/x86 were template defaults with no target here (HANDOFF v2 §3). -->
+  <Configurations>
+    <Platform Name="x64" />
+  </Configurations>
+  <Project Path="XboxMusicPlayer.csproj" Id="14386df9-1086-4269-a494-b611dad70143">
+    <Platform Project="x64" />
+    <Deploy />
+  </Project>
+  <!-- Architecture-neutral IL component; the app's .NET Native pass emits native code. -->
+  <Project Path="..\TrivialiVisualizerEffect\TrivialiVisualizerEffect.csproj" Id="6f3a1c24-9e7b-4b58-b0d1-2a5e8c4f7d91" />
+</Solution>

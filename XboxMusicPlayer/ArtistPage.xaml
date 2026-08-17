@@ -1,0 +1,328 @@
+<Page
+    x:Class="Lanternfish.ArtistPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Lanternfish"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:Lanternfish.ViewModels"
+    xmlns:controls="using:Lanternfish.Controls"
+    mc:Ignorable="d"
+    Background="{StaticResource TvBackgroundBrush}">
+
+    <!--
+        Phase C (design/ui-plan-artists-songs-jumpbar.html §02) - "Artist -> Album
+        navigation, with back-nav returning to the artist." A plain Frame.Navigate here
+        already gets correct back behaviour for free via App.xaml.cs's existing B/Escape ->
+        Frame.GoBack wiring - nothing special-cased for this page, same as every other
+        Frame.Navigate in the app. Same 960x540 epx / Viewbox approach as every other page -
+        see BrowsePage.xaml's own header for why.
+
+        Reuses AlbumTileTemplate/AlbumTileViewModel and the exact 144/181-slot, 864 epx safe-
+        box grid math BrowsePage.xaml's own Albums grid already established (PHILOSOPHY.md
+        §9.4) - this is the artist's own album list, not a new tile shape.
+
+        Extended 2026-08-16 - hero art/facts, Play+Shuffle (AlbumPage's own two-tier action
+        language, no third "Go to artist" since we ARE the artist), a sort combo (reusing
+        BrowsePage's AlbumSortMode, not a new sort concept), and a Tracks subcategory. Only
+        ArtistSubcategory (ArtistAlbumsViewModel) decides which body is visible - see that
+        enum's own header for why a second field is never allowed to also gate this.
+    -->
+    <Viewbox Stretch="Uniform">
+    <Grid Width="960" Height="540" Background="{StaticResource TvBackgroundBrush}" XYFocusKeyboardNavigation="Enabled">
+
+        <!-- R1 (2026-08-16, Noah: "black background is too simple, we should do blur") - the
+             blurred album-art bed Home already established, FIRST so it paints under everything
+             (same placement as HomePage's own AmbientBed). Fed from
+             ArtistAlbumsViewModel.HeroAlbum - the SAME album the hero thumbnail uses, never a
+             second derivation; the control does its own art fetch at its own 24 px cap by
+             design (see Controls/AmbientArtBedControl.xaml's header for why the blur is a
+             downscale-upscale and why the control clips itself). An artist with no albums or
+             no art gets no bed - SetAlbum(null) leaves it empty, and a failed fetch is simply
+             a bed that isn't there. -->
+        <controls:AmbientArtBedControl x:Name="AmbientBed"/>
+
+        <!-- ================= hero: art + artist name + facts ================= -->
+        <!-- Bio column widened 300 -> 420 (2026-08-16, Noah's render feedback: "start further
+             to the left") - since it's the LAST column, growing its width moves its left edge
+             left automatically (960 total, minus a wider column 3 leaves less for column 2,
+             which is what actually shifts the boundary). -->
+        <Grid Margin="48,27,48,0" Height="120" VerticalAlignment="Top">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="120"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="420"/>
+            </Grid.ColumnDefinitions>
+            <!-- R4: three layers, last-wins. Monogram is the floor, the hero album cover paints
+                 over it, and a real artist photo (R3, when a source has one) paints over that.
+                 Ordering rather than a converter chain because each layer's own null check is
+                 already exactly the condition for showing the one beneath it. -->
+            <Grid Grid.Column="0" Width="120" Height="120" Background="{StaticResource TvTileBgBrush}" CornerRadius="3">
+                <TextBlock Text="{Binding Monogram}" FontSize="30" FontWeight="Bold" Foreground="#4DEAF2ED"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Image Source="{Binding ArtBitmap}" Stretch="UniformToFill"
+                       Visibility="{Binding ArtBitmap, Converter={StaticResource NullToVisibilityConverter}}"/>
+                <Image Source="{Binding ArtistPhoto}" Stretch="UniformToFill"
+                       Visibility="{Binding ArtistPhoto, Converter={StaticResource NullToVisibilityConverter}}"/>
+            </Grid>
+            <StackPanel Grid.Column="1" Margin="20,10,18,0" VerticalAlignment="Top">
+                <TextBlock Text="{Binding ArtistName}" FontSize="24" FontWeight="SemiBold"
+                           Foreground="{StaticResource TvInkBrush}" TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding FactsText}" FontSize="11.5" FontFamily="Consolas" Foreground="{StaticResource TvInkDimBrush}" Margin="0,4,0,0"/>
+
+                <!-- Same three-tier action language AlbumPage's hero row established (2026-08-15
+                     rework) - accent-filled Play All as primary, chrome-stroke Shuffle/Artist
+                     Info as secondary. No "Go to artist" tertiary: that would target this exact
+                     page.
+
+                     2026-08-16, Noah's render feedback: "Play" alone didn't say what it actually
+                     does (queue every album in the current sort order, from track 1 of the
+                     first) - renamed Play All rather than adding a second "smart resume" button,
+                     which would be a new interaction concept with no precedent elsewhere in the
+                     app. Same feedback retired the X="Play artist" gamepad hint (redundant with
+                     this button) and asked for default focus to land here instead of the album
+                     grid - see OnNavigatedTo. Artist Info is new (§ArtistInfoPage) - the full-
+                     bio answer to the panel's own MaxLines truncation, to its right. -->
+                <StackPanel Orientation="Horizontal" Spacing="8" Height="30" Margin="0,14,0,0">
+                    <Grid Height="30">
+                        <Border Background="{StaticResource NeonAuraOuterBrush}" CornerRadius="8" Margin="-5,-3"/>
+                        <Border Background="{StaticResource NeonAuraInnerBrush}" CornerRadius="5" Margin="-2,-1"/>
+                        <Button x:Name="PlayAllButton" Click="PlayAllButton_Click" Height="30" MinWidth="0" Padding="15,0"
+                                CornerRadius="3" Background="{StaticResource TvAccentBrush}" BorderThickness="0"
+                                UseSystemFocusVisuals="True" FocusVisualPrimaryBrush="{StaticResource TvInkBrush}"
+                                FocusVisualSecondaryBrush="Transparent"
+                                XYFocusLeft="{x:Bind PlayAllButton}" XYFocusRight="{x:Bind ShuffleButton}" XYFocusDown="{x:Bind AlbumsTabButton}">
+                            <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                                <TextBlock Text="&#xE768;" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                           Foreground="{StaticResource TvBackgroundBrush}" VerticalAlignment="Center"/>
+                                <TextBlock Text="Play All" FontSize="11.5" FontWeight="SemiBold"
+                                           Foreground="{StaticResource TvBackgroundBrush}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                    <Button x:Name="ShuffleButton" Click="ShuffleButton_Click" Height="30" MinWidth="0" Padding="15,0"
+                            CornerRadius="3" Background="Transparent" BorderThickness="1" BorderBrush="{StaticResource TvChromeStrokeBrush}"
+                            UseSystemFocusVisuals="True" FocusVisualPrimaryBrush="{StaticResource TvAccentBrush}"
+                            FocusVisualSecondaryBrush="Transparent"
+                            XYFocusLeft="{x:Bind PlayAllButton}" XYFocusRight="{x:Bind ArtistInfoButton}" XYFocusDown="{x:Bind AlbumsTabButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE8B1;" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                       Foreground="{StaticResource TvInkBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Shuffle" FontSize="11.5" Foreground="{StaticResource TvInkBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                    <Button x:Name="ArtistInfoButton" Click="ArtistInfoButton_Click" Height="30" MinWidth="0" Padding="15,0"
+                            CornerRadius="3" Background="Transparent" BorderThickness="1" BorderBrush="{StaticResource TvChromeStrokeBrush}"
+                            UseSystemFocusVisuals="True" FocusVisualPrimaryBrush="{StaticResource TvAccentBrush}"
+                            FocusVisualSecondaryBrush="Transparent"
+                            XYFocusLeft="{x:Bind ShuffleButton}" XYFocusRight="{x:Bind ArtistInfoButton}" XYFocusDown="{x:Bind AlbumsTabButton}">
+                        <StackPanel Orientation="Horizontal" Spacing="7" VerticalAlignment="Center">
+                            <TextBlock Text="&#xE946;" FontFamily="Segoe MDL2 Assets" FontSize="11"
+                                       Foreground="{StaticResource TvInkBrush}" VerticalAlignment="Center"/>
+                            <TextBlock Text="Artist Info" FontSize="11.5" Foreground="{StaticResource TvInkBrush}" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </StackPanel>
+
+            <!-- R4 (2026-08-16, Noah: "can we also pull more artist info from sources to show in
+                 the top right maybe?"). Sourced by R3's IArtistInfoSource - Jellyfin/Emby
+                 Overview+Genres, Subsonic getArtistInfo2's biography. Collapsed entirely when
+                 nobody had anything (HasArtistInfo), because an empty labelled box reads as
+                 broken where no box reads as "this artist has no blurb".
+
+                 2026-08-16, second render feedback: given a distinct card treatment (its own
+                 background/border, matching the card wrapping the subcategory+grid area below)
+                 instead of sitting bare against the ambient background, and vertically CENTERED
+                 in the 120 epx hero row rather than pinned to the top - same treatment the hero
+                 art column already gets, so the row reads as three balanced blocks instead of
+                 two centered ones and one top-pinned outlier. Its column also widened (see this
+                 Grid's own comment) so it starts further left instead of being squeezed into a
+                 narrow strip against the right edge. The "view the whole bio" ask is the Artist
+                 Info button above, not a second inline control here - adding one would need a
+                 focus stop in exactly the spot this panel's own non-interactive note (below)
+                 says to avoid.
+
+                 ⚠ Non-focusable and non-interactive on purpose: a biography is not a
+                 destination, and adding a focus stop here would put something between the hero
+                 buttons and the subcategory tabs that every XYFocus attribute below would then
+                 have to route around.
+
+                 Explicit LineHeight + BlockLineHeight on both runs: this project has clipped
+                 glyph descenders twice by inheriting a text row shorter than its own font size,
+                 and a bio is the longest text on the page. -->
+            <Border Grid.Column="2" VerticalAlignment="Center" Margin="24,0,0,0" Padding="16,12"
+                    Background="{StaticResource TvCardBgBrush}" CornerRadius="6" IsHitTestVisible="False"
+                    Visibility="{Binding HasArtistInfo, Converter={StaticResource BoolToVisibilityConverter}}">
+                <StackPanel>
+                    <TextBlock Text="{Binding GenresText}" FontSize="10.5" FontFamily="Consolas"
+                               Foreground="{StaticResource TvAccentBrush}" TextTrimming="CharacterEllipsis"
+                               LineHeight="14" LineStackingStrategy="BlockLineHeight"
+                               Visibility="{Binding GenresText, Converter={StaticResource StringToVisibilityConverter}}"/>
+                    <TextBlock Text="{Binding BiographyText}" FontSize="11" Foreground="{StaticResource TvInkMutedBrush}"
+                               TextWrapping="Wrap" MaxLines="5" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"
+                               LineHeight="15" LineStackingStrategy="BlockLineHeight"/>
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <!-- Card wrapping the subcategory tabs, sort combo, and album/track body (2026-08-16,
+             Noah's render feedback: "adding a huge card that holds the albums, subtabs, and
+             sort elements" so that region reads as one contained surface rather than loose
+             controls floating over the ambient background. 8 epx padding on every side of the
+             848,197,48,108-margined content it wraps; sits BEFORE that content in z-order so it
+             paints underneath, same as every other background-panel-behind-content pattern in
+             this app. Bottom edge matches CLAUDE.md's 340 epx content-band floor (y 432) plus
+             the same 8 epx padding. -->
+        <Border Margin="40,155,40,100" Background="{StaticResource TvCardBgBrush}" CornerRadius="10" IsHitTestVisible="False"/>
+
+        <!-- ================= subcategory tabs + album sort ================= -->
+        <Grid Margin="48,163,48,0" Height="26" VerticalAlignment="Top">
+            <StackPanel Orientation="Horizontal" Spacing="20" HorizontalAlignment="Left">
+                <Button x:Name="AlbumsTabButton" Click="AlbumsTab_Click" Background="Transparent" BorderThickness="0" Padding="0"
+                        UseSystemFocusVisuals="True" FocusVisualPrimaryBrush="{StaticResource TvAccentBrush}"
+                        XYFocusUp="{x:Bind PlayAllButton}" XYFocusRight="{x:Bind TracksTabButton}" XYFocusDown="{x:Bind AlbumGridView}">
+                    <TextBlock Text="Albums" FontSize="13" FontWeight="SemiBold" Foreground="{StaticResource TvAccentBrush}"/>
+                </Button>
+                <Button x:Name="TracksTabButton" Click="TracksTab_Click" Background="Transparent" BorderThickness="0" Padding="0"
+                        UseSystemFocusVisuals="True" FocusVisualPrimaryBrush="{StaticResource TvAccentBrush}"
+                        XYFocusUp="{x:Bind ShuffleButton}" XYFocusLeft="{x:Bind AlbumsTabButton}" XYFocusDown="{x:Bind AlbumGridView}">
+                    <TextBlock Text="Tracks" FontSize="13" Foreground="{StaticResource TvInkMutedBrush}"/>
+                </Button>
+            </StackPanel>
+
+            <!-- Same combo BrowsePage's Albums grid uses, same two options, same meaning -
+                 not a second sort concept. -->
+            <ComboBox x:Name="SortModeCombo" HorizontalAlignment="Right" VerticalAlignment="Center"
+                      FontSize="11" MinWidth="132" Height="26" CornerRadius="3"
+                      Background="Transparent" BorderThickness="1" BorderBrush="{StaticResource TvChromeStrokeBrush}"
+                      Foreground="{StaticResource TvInkBrush}"
+                      SelectedIndex="0" SelectionChanged="SortModeCombo_SelectionChanged">
+                <ComboBoxItem Content="Alphabetical"/>
+                <ComboBoxItem Content="Recently Added"/>
+            </ComboBox>
+        </Grid>
+
+        <!-- ================= album grid - same geometry as BrowsePage's Albums grid ================= -->
+        <GridView x:Name="AlbumGridView"
+                  ItemsSource="{Binding Albums}"
+                  ItemTemplate="{StaticResource AlbumTileTemplate}"
+                  Margin="48,197,48,108" Padding="0,6,0,40"
+                  IsItemClickEnabled="True" ItemClick="AlbumGridView_ItemClick"
+                  ContainerContentChanging="AlbumGridView_ContainerContentChanging"
+                  SelectionMode="None"
+                  XYFocusUp="{x:Bind AlbumsTabButton}"
+                  ScrollViewer.VerticalScrollMode="Auto">
+            <GridView.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <ItemsWrapGrid Orientation="Horizontal" ItemWidth="144" ItemHeight="171"/>
+                </ItemsPanelTemplate>
+            </GridView.ItemsPanel>
+            <GridView.ItemContainerStyle>
+                <Style TargetType="GridViewItem">
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="Margin" Value="0"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Center"/>
+                    <Setter Property="VerticalContentAlignment" Value="Top"/>
+                </Style>
+            </GridView.ItemContainerStyle>
+        </GridView>
+
+        <!-- ================= tracks - flat list across every album, grouped by album ================= -->
+        <ListView x:Name="TrackListView" ItemsSource="{Binding Tracks}"
+                  Margin="48,197,48,108" Width="864" Padding="0,0,0,40"
+                  Visibility="Collapsed"
+                  SelectionMode="None" IsItemClickEnabled="True" ItemClick="TrackListView_ItemClick"
+                  XYFocusUp="{x:Bind AlbumsTabButton}"
+                  ScrollViewer.VerticalScrollMode="Auto">
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="Padding" Value="8,0"/>
+                    <Setter Property="MinHeight" Value="27"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <StackPanel>
+                        <TextBlock Text="{Binding AlbumHeaderText}" FontSize="11" FontWeight="SemiBold" Foreground="{StaticResource TvAccentBrush}"
+                                   Margin="0,10,0,3" TextTrimming="CharacterEllipsis"
+                                   Visibility="{Binding StartsAlbumGroup, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        <Grid ColumnSpacing="12">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="16"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="{Binding TrackNumberText}" FontFamily="Consolas" FontSize="11" Foreground="{StaticResource TvInkDimBrush}"/>
+                            <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12" Foreground="{StaticResource TvInkBrush}" TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Grid.Column="2" Text="{Binding QualityText}" FontFamily="Consolas" FontSize="10" Foreground="{StaticResource TvInkDimBrush}"/>
+                            <TextBlock Grid.Column="3" Text="{Binding DurationText}" FontFamily="Consolas" FontSize="10.5" Foreground="{StaticResource TvInkMutedBrush}"/>
+                        </Grid>
+                    </StackPanel>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <StackPanel x:Name="TracksLoadingPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10"
+                    Visibility="{Binding IsTracksLoading, Converter={StaticResource BoolToVisibilityConverter}}">
+            <ProgressRing IsActive="True" Width="36" Height="36" Foreground="{StaticResource TvAccentBrush}"/>
+        </StackPanel>
+        <TextBlock Text="{Binding TracksErrorText}" Foreground="#FFE0705A" FontSize="13"
+                   HorizontalAlignment="Center" VerticalAlignment="Center" TextWrapping="Wrap" MaxWidth="600"
+                   Visibility="{Binding TracksErrorText, Converter={StaticResource StringToVisibilityConverter}}"/>
+
+        <!-- Transient playback-failure message - same pattern as BrowsePage/AlbumPage's own. -->
+        <TextBlock x:Name="PlaybackErrorText" Foreground="#FFE0705A" FontSize="11" TextWrapping="Wrap" MaxWidth="600"
+                   Margin="48,0,48,102" VerticalAlignment="Bottom" HorizontalAlignment="Left" IsHitTestVisible="False"/>
+
+        <!-- Bottom scrim - same 128 epx / 0.30-offset tuning as BrowsePage's Albums grid
+             (identical viewport geometry, so the same math applies unchanged). -->
+        <Rectangle HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="168" IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#0007100C" Offset="0"/>
+                    <GradientStop Color="#FF07100C" Offset="0.36"/>
+                    <GradientStop Color="#FF07100C" Offset="1"/>
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <!-- ================= now playing strip - non-focusable (PHILOSOPHY.md §7) ================= -->
+        <!-- ================= hint bar - non-focusable ================= -->
+        <controls:BottomChromeControl Margin="48,0,48,24" VerticalAlignment="Bottom">
+            <controls:BottomChromeControl.Hints>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="18" HorizontalAlignment="Left">
+                        <controls:InputHint x:Name="PrimaryActionHint" Button="A" Label="Open album"/>
+                        <!-- X = play the FOCUSED album directly (only meaningful on Albums, with
+                             a tile focused - see PlayFocusedAlbumNow) - the plain "X Play artist"
+                             hint here was redundant with the header's Play All button (2026-08-16,
+                             Noah's render feedback) and has been retired in favor of this, the
+                             dedicated per-album play control he asked for. Visibility is code-
+                             driven by ApplySubcategoryVisuals, same as PrimaryActionHint/MenuHint. -->
+                        <controls:InputHint x:Name="PlayAlbumHint" Button="X" Label="Play album"/>
+                        <controls:InputHint x:Name="MenuHint" Button="Menu" Label="Options" Visibility="Collapsed"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="18" HorizontalAlignment="Center">
+                        <controls:InputHint Button="View" Label="Player"/>
+                    </StackPanel>
+                    <controls:InputHint Grid.Column="2" Button="B" Label="Back" HorizontalAlignment="Right"/>
+                </Grid>
+            </controls:BottomChromeControl.Hints>
+        </controls:BottomChromeControl>
+
+        <!-- Track context menu (design/ui-plan-context-menu.html), last so it paints over
+             everything - Tracks subcategory only. -->
+        <controls:ContextMenuControl x:Name="TrackContextMenu" Closed="TrackContextMenu_Closed"/>
+        <controls:TextPromptControl x:Name="NamePrompt" Closed="NamePrompt_Closed"/>
+
+    </Grid>
+    </Viewbox>
+</Page>

@@ -1,0 +1,72 @@
+<Page x:Class="Lanternfish.TrackInfoPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:controls="using:Lanternfish.Controls"
+      Background="{StaticResource TvBackgroundBrush}">
+    <Viewbox Stretch="Uniform">
+        <Grid Width="960" Height="540" Background="{StaticResource TvBackgroundBrush}">
+            <!-- Noah, 2026-08-16 real render (Deftones/Gore Track Info): both columns were pinned
+                 to the top of the 392 epx content band (540 - 40 - 108) and read as floating too
+                 high. Centered instead - each column independently, per his own Paint mockup,
+                 not matched center-to-center. The text column's content (~338 epx: title +
+                 artist/album + 20 margin + the 250 epx facts scroller) is still shorter than the
+                 band, so centering it leaves headroom on both sides without colliding with the
+                 art or the bottom chrome. -->
+            <Grid Margin="48,40,48,108">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="188"/><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+                <Border Width="188" Height="188" Background="{StaticResource TvTileBgBrush}" CornerRadius="5" VerticalAlignment="Center">
+                    <Grid>
+                        <TextBlock x:Name="MonogramText" FontSize="42" FontWeight="SemiBold" Foreground="#4DEAF2ED"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <!-- Populated only from ArtCache.TryGetCachedAsync - disk/memory tier only,
+                             never a network fetch (this page's own header: "deliberately performs
+                             no lookup"). Collapsed, and the monogram stays the correct fallback,
+                             whenever neither the track's nor its album's art happens to be cached
+                             already from Now Playing / the Home dock / ordinary browsing. -->
+                        <Image x:Name="ArtImage" Stretch="UniformToFill" Visibility="Collapsed"/>
+                    </Grid>
+                </Border>
+                <!-- Noah, 2026-08-16 second render pass: he expected the block itself shifted
+                     right and EACH line centered on a shared vertical axis, not just the block
+                     top/bottom-centered with left-aligned lines. HorizontalAlignment="Center" on
+                     the StackPanel makes it shrink to its widest child instead of stretching the
+                     full 648 epx column - which is what reads as "moved right," since it no
+                     longer hugs the 28 epx gutter. TitleText/ArtistAlbumText get an explicit
+                     MaxWidth because centering removes the implicit trim width Stretch used to
+                     provide; without it a long title/artist string would run off the safe area
+                     instead of ellipsizing. The facts list keeps its own label/value columns
+                     (not per-fact centered text - a data table centered word-by-word reads as
+                     broken, not deliberate) but is now a fixed-width block centered as a unit. -->
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock Text="Track Information" FontSize="12" FontFamily="Consolas" CharacterSpacing="110" Foreground="{StaticResource TvAccentBrush}"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="TitleText" FontSize="28" FontWeight="SemiBold" Foreground="{StaticResource TvInkBrush}" TextTrimming="CharacterEllipsis"
+                               HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="480" Margin="0,8,0,0"/>
+                    <TextBlock x:Name="ArtistAlbumText" FontSize="15" Foreground="{StaticResource TvInkMutedBrush}" TextTrimming="CharacterEllipsis"
+                               HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="480" Margin="0,4,0,0"/>
+                    <!-- IsTabStop is load-bearing, not decoration. A fully-specified local track
+                         supplies up to thirteen facts plus an Available copies section, which
+                         overflows this 250 epx viewport - and this page has no other focusable
+                         element, so without a tab stop here the overflow would be unreachable on a
+                         controller. Focused on navigation; D-pad up/down then scrolls it. -->
+                    <ScrollViewer x:Name="FactsScroller" Margin="0,20,0,0" Width="360" VerticalScrollBarVisibility="Auto" Height="250"
+                                  IsTabStop="True" UseSystemFocusVisuals="True"
+                                  AutomationProperties.Name="Track facts">
+                        <StackPanel x:Name="FactsPanel" Spacing="7"/>
+                    </ScrollViewer>
+                </StackPanel>
+            </Grid>
+            <controls:BottomChromeControl Margin="48,0,48,24" VerticalAlignment="Bottom">
+                <controls:BottomChromeControl.Hints>
+                    <StackPanel Orientation="Horizontal" Spacing="18">
+                        <controls:InputHint Button="DPadDown" Label="Scroll"/>
+                        <controls:InputHint Button="View" Label="Player"/>
+                        <controls:InputHint Button="Menu" Label="Options"/>
+                        <controls:InputHint Button="B" Label="Back"/>
+                    </StackPanel>
+                </controls:BottomChromeControl.Hints>
+            </controls:BottomChromeControl>
+            <controls:ContextMenuControl x:Name="TrackContextMenu" Closed="TrackContextMenu_Closed"/>
+        </Grid>
+    </Viewbox>
+</Page>

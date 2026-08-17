@@ -1,0 +1,258 @@
+<UserControl
+    x:Class="Lanternfish.Controls.EqualizerControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Lanternfish.Controls"
+    IsTabStop="False">
+
+    <!--
+        A8 / P6 - the EQ workshop. ONE control, meant for two hosts (Noah, 2026-08-15: "one screen,
+        one compact default... expandable if accessed just by going thru settings but would be
+        expanded by default if jumped to from the player eq"). Settings is host 1 and is wired;
+        the Player-ribbon host is not built yet - see StartExpanded and HANDOFF.
+
+        Compact state deliberately shows the ACTIVE PRESET and a live curve preview, not just a
+        switch: "a collapsed section showing nothing is a door with no label" (ROADMAP A8).
+
+        Gamepad model for fifteen bands: each band is a VERTICAL Slider, so Up/Down adjusts the
+        focused band and Left/Right walks the strip through ordinary spatial navigation. That is
+        one focus stop per band with no custom key handling at all, which beats the
+        strip-focus-plus-custom-keys shape docs/eq-scaffolding.md §4.8 proposed - fewer moving
+        parts, and D-pad autorepeat comes free. ⚠ A focused vertical Slider CONSUMES Up/Down, so the
+        strip can only be left sideways; the explicit XYFocus wiring at both ends of the strip is
+        what makes that survivable and is not decoration.
+
+        ⚠ No IsEnabled=false anywhere in here. Every control stays focusable and refuses instead
+        (dim + say so), because a disabled control that is another control's XYFocus target is a
+        dead end UWP will not route around - CLAUDE.md, twice-bitten.
+    -->
+
+    <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">
+        <StackPanel>
+
+            <!-- ===== Compact header: title, live status, on/off ===== -->
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel Grid.Column="0">
+                    <TextBlock Text="Equalizer" FontSize="13.5" Foreground="{StaticResource TvInkBrush}"/>
+                    <TextBlock x:Name="StatusText" FontSize="11" Foreground="{StaticResource TvInkDimBrush}"
+                               TextWrapping="Wrap" Margin="0,4,20,0"
+                               Text="Off. Fifteen bands, presets, preamp, night mode and mono/balance."/>
+                </StackPanel>
+                <ToggleSwitch x:Name="EnabledSwitch" Grid.Column="1" Toggled="EnabledSwitch_Toggled"
+                              OnContent="" OffContent="" VerticalAlignment="Center"
+                              HorizontalAlignment="Right" Margin="0,0,-12,0"/>
+            </Grid>
+
+            <!-- ===== Compact body: preset + curve preview + Advanced door ===== -->
+            <Grid Margin="0,12,0,0" ColumnSpacing="14">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" VerticalAlignment="Center">
+                    <TextBlock Text="PRESET" FontFamily="Consolas" FontSize="9"
+                               Foreground="{StaticResource TvInkDimBrush}" Margin="0,0,0,4"/>
+                    <ComboBox x:Name="PresetCombo" Width="150" FontSize="11.5"
+                              SelectionChanged="PresetCombo_SelectionChanged"/>
+                </StackPanel>
+
+                <!-- Read-only shape of the active curve. Populated in code-behind (fifteen bars in
+                     a uniform Grid) rather than declared, so the band count stays a single
+                     constant instead of fifteen copy-pasted column definitions. -->
+                <Border Grid.Column="1" x:Name="PreviewHost" Height="46" VerticalAlignment="Center"
+                        Background="#12EAF2ED" CornerRadius="3" Padding="8,6"/>
+
+                <!-- ⚠ Width is sized for "Hide advanced", the LONGER of the two labels this button
+                     swaps between - at 104 it fitted "Advanced" and clipped the expanded state to
+                     "Hide advance" (caught on a real render, 2026-08-16; the exact worst-case-string
+                     trap CLAUDE.md records). Fixed rather than Auto/MinWidth on purpose: an
+                     auto-sized button would resize the curve preview beside it every time Advanced
+                     toggles. If either label is reworded, re-measure against the longer one. -->
+                <Button Grid.Column="2" x:Name="AdvancedButton" Content="Advanced"
+                        Width="132" Height="30" VerticalAlignment="Bottom"
+                        Click="AdvancedButton_Click"/>
+            </Grid>
+
+            <!-- ===== Master volume =====
+                 Q-EQVOL, answered 2026-08-16 (Noah: "a master gain on the eq also being available
+                 would be fine"). It sits OUTSIDE AdvancedPanel on purpose: this is now the only
+                 master volume in the app, so it must be reachable without opening Advanced.
+
+                 ⚠ It drives MediaPlayer.Volume, NOT a gain stage in EqProcessor, and that is not an
+                 implementation shortcut - a DSP master gain breaks two things at once. (1) Spec
+                 §15.6's bypass bit-transparency depends on a bypassed EQ being a raw buffer copy
+                 with NO gain stage; a master gain in the DSP either ends that or makes volume dead
+                 whenever the EQ is switched off. (2) SMTC and the system mixer move
+                 MediaPlayer.Volume from outside the app, and a DSP gain can neither observe nor
+                 reflect that, so the slider and the real output would drift apart. Hosting the
+                 control here is a UI decision; the signal path is unchanged. -->
+            <Grid Margin="0,14,0,0" ColumnSpacing="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="46"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="VOLUME" FontFamily="Consolas" FontSize="9"
+                           Foreground="{StaticResource TvInkDimBrush}" VerticalAlignment="Center"/>
+                <Slider Grid.Column="1" x:Name="VolumeSlider" Minimum="0" Maximum="100"
+                        StepFrequency="2" SmallChange="2" LargeChange="10"
+                        VerticalAlignment="Center" Margin="0,-4,0,0"
+                        ValueChanged="VolumeSlider_ValueChanged"
+                        AutomationProperties.Name="Master volume"/>
+                <TextBlock Grid.Column="2" x:Name="VolumeValueText" Text="100%" FontSize="11.5"
+                           FontFamily="Consolas" Foreground="{StaticResource TvInkBrush}"
+                           HorizontalAlignment="Right" VerticalAlignment="Center"/>
+            </Grid>
+
+            <!-- ===== Advanced: expands IN PLACE, not a navigation ===== -->
+            <StackPanel x:Name="AdvancedPanel" Visibility="Collapsed" Margin="0,16,0,0">
+
+                <Rectangle Height="1" Fill="#22EAF2ED" Margin="0,0,0,12"/>
+
+                <!-- ===== Two columns: the EQ proper on the LEFT, everything that trims or shapes
+                     it on the RIGHT (Noah, 2026-08-16: "toggles are on the right and eq controls on
+                     the left so scrollability isn't required").
+
+                     This is a HEIGHT strategy, not a taste one. Stacked in one column the same
+                     controls came to ~577 epx, which does not fit the Player's 540 epx canvas at
+                     all - the first attempt at pairing only the four setting rows still overflowed,
+                     because the tall part is the band strip and it was still sitting above them.
+                     Side by side, the card's height is max(left, right) instead of their sum.
+
+                     ⚠ The left column is sized by `BandColumn`'s MinWidth: fifteen star-width band
+                     slots have a 34 epx floor each, so anything under 510 + padding starts clipping
+                     labels. If a host narrower than that ever appears, it needs the one-column
+                     layout back, not a smaller floor. -->
+                <Grid x:Name="AdvancedLayoutGrid" ColumnSpacing="24">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition x:Name="BandColumn" Width="*" MinWidth="510"/>
+                        <ColumnDefinition x:Name="OutputColumn" Width="300"/>
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+
+                    <!-- Left: bands -->
+                    <StackPanel x:Name="BandsPanel" Grid.Column="0">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Grid.Column="0" Text="BANDS (Hz)" FontFamily="Consolas" FontSize="9"
+                                       Foreground="{StaticResource TvInkDimBrush}" VerticalAlignment="Center"/>
+                            <local:InputHint Grid.Column="1" Button="DPadLeft" SecondaryButton="DPadRight"
+                                             ShowSecondary="True" Label="Pick a band, then Up/Down"
+                                             HorizontalAlignment="Right"/>
+                        </Grid>
+
+                        <!-- Fifteen vertical sliders, built in code-behind. Columns are STAR-width
+                             with a 34 epx floor, so the strip fills the left column in either host
+                             rather than hugging its left edge. -->
+                        <!-- ⚠ Height = BandSliderHeight (110, code-behind) + the label row and its
+                             margin. Change one and change the other; too short clips the labels,
+                             which is the bug this repo has already shipped twice. -->
+                        <Grid x:Name="BandStrip" Margin="0,8,0,0" Height="132"/>
+
+                        <TextBlock x:Name="HeadroomText" FontSize="10.5" Foreground="{StaticResource TvInkDimBrush}"
+                                   TextWrapping="Wrap" Margin="0,10,0,0"/>
+                    </StackPanel>
+
+                    <!-- Right: everything that trims the result. ⚠ Moves BELOW the bands in the
+                         narrow host - see ApplyAdvancedLayout(). -->
+                    <StackPanel x:Name="OutputPanel" Grid.Column="1" Spacing="12">
+                        <TextBlock Text="OUTPUT" FontFamily="Consolas" FontSize="9"
+                                   Foreground="{StaticResource TvInkDimBrush}" Margin="0,0,0,-4"/>
+
+                        <!-- Preamp -->
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="Preamp" FontSize="12.5" Foreground="{StaticResource TvInkBrush}"/>
+                                <TextBlock x:Name="PreampValueText" FontSize="11" Foreground="{StaticResource TvInkMutedBrush}"
+                                           HorizontalAlignment="Right" Text="0.0 dB"/>
+                            </Grid>
+                            <TextBlock Text="Extra attenuation. It only turns things down."
+                                       FontSize="10.5" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap"
+                                       Margin="0,2,0,0"/>
+                            <Slider x:Name="PreampSlider" Minimum="-12" Maximum="0" StepFrequency="0.5"
+                                    SmallChange="0.5" LargeChange="2" TickFrequency="3" Margin="0,2,0,0"
+                                    ValueChanged="PreampSlider_ValueChanged"/>
+                        </StackPanel>
+
+                        <!-- Balance -->
+                        <StackPanel>
+                            <Grid>
+                                <TextBlock Text="Balance" FontSize="12.5" Foreground="{StaticResource TvInkBrush}"/>
+                                <TextBlock x:Name="BalanceValueText" FontSize="11" Foreground="{StaticResource TvInkMutedBrush}"
+                                           HorizontalAlignment="Right" Text="Centre"/>
+                            </Grid>
+                            <TextBlock Text="Trims one side. Centre and LFE are never touched."
+                                       FontSize="10.5" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap"
+                                       Margin="0,2,0,0"/>
+                            <Slider x:Name="BalanceSlider" Minimum="-1" Maximum="1" StepFrequency="0.05"
+                                    SmallChange="0.05" LargeChange="0.25" TickFrequency="0.5" Margin="0,2,0,0"
+                                    ValueChanged="BalanceSlider_ValueChanged"/>
+                        </StackPanel>
+
+                        <!-- Night mode -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Night mode" FontSize="12.5" Foreground="{StaticResource TvInkBrush}"/>
+                                <TextBlock Text="Squashes loud passages so music sits under a game."
+                                           FontSize="10.5" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap"
+                                           Margin="0,2,12,0"/>
+                            </StackPanel>
+                            <ToggleSwitch x:Name="NightModeSwitch" Grid.Column="1" Toggled="NightModeSwitch_Toggled"
+                                          OnContent="" OffContent="" VerticalAlignment="Center"
+                                          HorizontalAlignment="Right" Margin="0,0,-12,0"/>
+                        </Grid>
+
+                        <!-- Mono -->
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <StackPanel Grid.Column="0">
+                                <TextBlock Text="Mono" FontSize="12.5" Foreground="{StaticResource TvInkBrush}"/>
+                                <TextBlock Text="Same signal to every channel."
+                                           FontSize="10.5" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap"
+                                           Margin="0,2,12,0"/>
+                            </StackPanel>
+                            <ToggleSwitch x:Name="MonoSwitch" Grid.Column="1" Toggled="MonoSwitch_Toggled"
+                                          OnContent="" OffContent="" VerticalAlignment="Center"
+                                          HorizontalAlignment="Right" Margin="0,0,-12,0"/>
+                        </Grid>
+                    </StackPanel>
+                </Grid>
+
+                <!-- ⚠ Declared here, AFTER the two columns, because that is the correct order for
+                     the NARROW host, where the columns are stacked and these buttons must come
+                     last. In the wide host ApplyAdvancedLayout() re-parents this whole panel into
+                     the left column, which is otherwise ~150 epx of dead space under the band
+                     strip - and reclaiming it is what finally brought the card under the Player's
+                     height cap. One declaration, two positions; do not fork it into two copies. -->
+                <StackPanel x:Name="ActionsPanel" Margin="0,12,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <Button x:Name="ResetButton" Content="Reset to flat" Height="30" Click="ResetButton_Click"/>
+                        <Button x:Name="CollapseButton" Content="Done" Width="88" Height="30" Click="AdvancedButton_Click"/>
+                    </StackPanel>
+                    <TextBlock x:Name="EffectStatusText" FontSize="10.5"
+                               Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap"
+                               Margin="0,8,0,0"/>
+                </StackPanel>
+            </StackPanel>
+        </StackPanel>
+    </Border>
+</UserControl>

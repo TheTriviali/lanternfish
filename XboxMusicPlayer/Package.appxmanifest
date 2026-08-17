@@ -1,0 +1,101 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:uap3="http://schemas.microsoft.com/appx/manifest/uap/windows10/3"
+  IgnorableNamespaces="uap uap3 mp">
+
+  <Identity
+    Name="Triviali.Lanternfish"
+    Publisher="CN=41F9992B-D619-4259-ABDD-EEA1ECB5A132"
+    Version="0.7.0.0" />
+
+  <mp:PhoneIdentity PhoneProductId="8d6b5e82-e291-4695-8e63-d0e499372eec" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
+
+  <Properties>
+    <DisplayName>Lanternfish</DisplayName>
+    <PublisherDisplayName>Triviali</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Universal" MinVersion="10.0.0.0" MaxVersionTested="10.0.0.0" />
+    <!-- XmpVisualizer.dll is intentionally built with UWP's dynamic CRT: Xbox blocks the
+         static CRT (MSB8024). Without this framework dependency Windows cannot resolve its
+         vccorlib140_app/VCRUNTIME140_APP imports, so activation fails before App.OnLaunched
+         or Visual Studio's debugger can run. The x64 retail 14.0.33519.0 package is present
+         on the verified Xbox dev kit; use the retail package, never the Debug variant. -->
+    <PackageDependency Name="Microsoft.VCLibs.140.00" MinVersion="14.0.33519.0"
+                       Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="x-generate"/>
+  </Resources>
+
+  <Applications>
+    <Application Id="App"
+      Executable="$targetnametoken$.exe"
+      EntryPoint="Lanternfish.App">
+      <uap:VisualElements
+        DisplayName="Lanternfish"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png"
+        Description="Background music player for Xbox - local files and Jellyfin/Emby/Subsonic streaming"
+        BackgroundColor="transparent">
+        <uap:DefaultTile Wide310x150Logo="Assets\Wide310x150Logo.png"/>
+        <uap:SplashScreen Image="Assets\SplashScreen.png" />
+      </uap:VisualElements>
+
+      <Extensions>
+        <!-- NOT here to make the app a file handler - it is here because the removableStorage
+             capability below does NOTHING without it. KnownFolders.RemovableDevices throws
+             access-denied unless at least one file-type association is declared, and the access
+             it grants is scoped to exactly these extensions (which is what keeps this clear of
+             Store Policy 10.13.4 - broadFileSystemAccess stays rejected, see CLAUDE.md's locked
+             decisions). Without this block, LocalFileSource's auto-discovery of a plugged-in USB
+             drive silently finds nothing at all.
+
+             Keep this list in sync with LocalFileSource.SupportedExtensions - a format that can
+             be picked but not declared here is one the auto-scan can never see. (".alac" is
+             absent deliberately: it is not a real container extension - Apple Lossless ships
+             inside .m4a - so declaring it would register the app for a file type that doesn't
+             exist. It stays in SupportedExtensions only because the picker path has always
+             accepted it.) -->
+        <uap:Extension Category="windows.fileTypeAssociation">
+          <uap:FileTypeAssociation Name="audio">
+            <uap:DisplayName>Music</uap:DisplayName>
+            <uap:SupportedFileTypes>
+              <uap:FileType>.flac</uap:FileType>
+              <uap:FileType>.mp3</uap:FileType>
+              <uap:FileType>.m4a</uap:FileType>
+              <uap:FileType>.aac</uap:FileType>
+              <uap:FileType>.ogg</uap:FileType>
+              <uap:FileType>.opus</uap:FileType>
+              <uap:FileType>.wav</uap:FileType>
+            </uap:SupportedFileTypes>
+          </uap:FileTypeAssociation>
+        </uap:Extension>
+      </Extensions>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <!-- Self-hosted Jellyfin/Emby/Subsonic servers live on the LAN, and UWP network
+         isolation classifies those addresses as PRIVATE network, which internetClient does
+         NOT cover - on a home network profile the app would reach the internet fine and
+         silently fail to reach the one server it exists to talk to. (PC dev sessions can
+         mask this depending on the machine's network profile - Xbox on a home network
+         won't.) internetClient stays too: a reverse-proxied server with a public hostname
+         is a legitimate user setup. -->
+    <Capability Name="privateNetworkClientServer" />
+    <uap3:Capability Name="backgroundMediaPlayback" />
+    <!-- Programmatic USB access (KnownFolders.RemovableDevices), which is what lets a plugged-in
+         drive be found with no picker trip. Load-bearing ONLY in combination with the
+         fileTypeAssociation extension above - see that block's comment. -->
+    <uap:Capability Name="removableStorage" />
+  </Capabilities>
+</Package>

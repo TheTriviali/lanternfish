@@ -1,0 +1,125 @@
+﻿<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:conv="using:Lanternfish.Converters">
+
+    <!--
+        Phase 7 (see CHANGELOG.md / PHILOSOPHY.md §9) - the app's actual in-console dark surface
+        and the converters every page uses. NOT the same thing as the system light/dark app
+        theme: PHILOSOPHY.md's own mockup notes "Xbox is dark, always - this surface
+        deliberately does not follow page theme", so these are hardcoded colors, not
+        ThemeResource lookups, matching ui-plan.html's ".tv" surface exactly (#07100C /
+        #EAF2ED). Accent WAS the one exception - §9.2 used to lock it to the user's Xbox profile
+        color via ThemeResource SystemAccentColor - until 2026-08-15, when it was re-decided to a
+        fixed green matching the neon aura (see TvAccentBrush's own comment below for why).
+
+        Split into its own dictionary (rather than living directly in App.xaml) so
+        SharedTemplates.xaml can merge it too - a ResourceDictionary can only resolve
+        StaticResource lookups against its OWN merged dictionaries, never "up and back down"
+        through whatever merges it in, so the shared album tile template needs its own path
+        to these brushes/converters independent of App.xaml merging both.
+    -->
+    <Color x:Key="TvBackgroundColor">#FF07100C</Color>
+    <SolidColorBrush x:Key="TvBackgroundBrush" Color="{StaticResource TvBackgroundColor}"/>
+    <SolidColorBrush x:Key="TvInkBrush" Color="#FFEAF2ED"/>
+    <SolidColorBrush x:Key="TvInkMutedBrush" Color="#8CEAF2ED"/>
+    <!-- ~55% alpha, matches ui-plan.html's rgba(234,242,237,.55) -->
+    <SolidColorBrush x:Key="TvInkDimBrush" Color="#6BEAF2ED"/>
+    <!-- ~42% alpha -->
+    <SolidColorBrush x:Key="TvTileBgBrush" Color="#FF1E2C25"/>
+    <!-- Chrome stroke - the one border color every framed control in the top bar shares
+         (source chips, "+ Add source", the sort ComboBox, the gear button). Named rather
+         than repeated as a literal so "make the top bar consistent" stays true by
+         construction (second quality-audit pass, 2026-08-05). -->
+    <SolidColorBrush x:Key="TvChromeStrokeBrush" Color="#66EAF2ED"/>
+    <!-- Card fill behind a settings row / source row. Same value in both places on purpose -
+         Noah approved the source-card look and asked for "comparable cards" behind the
+         toggle rows. -->
+    <SolidColorBrush x:Key="TvCardBgBrush" Color="#26EAF2ED"/>
+    <!-- Home's feature card and player dock deliberately share one translucent surface so the
+         ambient artwork remains visible through both.  The nearby light stroke catches that
+         artwork without turning either card into an opaque framed panel. -->
+    <SolidColorBrush x:Key="HomeGlassSurfaceBrush" Color="#A617261F"/>
+    <!-- Three quiet layers imitate a soft glass edge without adding a Composition/Win2D blur
+         dependency to the .NET Native UWP surface. -->
+    <SolidColorBrush x:Key="HomeGlassGlowOuterBrush" Color="#10EAF2ED"/>
+    <SolidColorBrush x:Key="HomeGlassGlowInnerBrush" Color="#20EAF2ED"/>
+    <SolidColorBrush x:Key="HomeGlassStrokeBrush" Color="#2AEAF2ED"/>
+    <SolidColorBrush x:Key="TvScrimBrush" Color="#EB07100C"/>
+    <!-- ~92% alpha, for the bottom scrim under the grid -->
+    <SolidColorBrush x:Key="TvDimScrimBrush" Color="#B807100C"/>
+    <!-- ~72% alpha, flat (not a gradient) - suppresses a region that's become background
+         rather than fading one that's scrolling under persistent chrome. First use: Now
+         Playing's art/metadata behind the queue panel (design/ui-plan-nowplaying-queue.html). -->
+
+    <!-- ================= the neon aura =================
+         The glow the Figma dock put behind Home's primary actions. It came in as a cyan
+         (#32F3E6) and was RE-DECIDED 2026-08-15 (Noah): it reads as a different product's
+         accent next to the Xbox shell, so it is green now.
+
+         #4CF24C is Xbox's own brand green (#107C10) at neon brightness, not a green picked by
+         eye - both are R == B with the green channel carrying everything, so both land on hue
+         120 exactly. That is the whole reason for this specific value; if it ever needs
+         retuning, keep R == B or it stops being the same hue as the console's.
+
+         Named here rather than repeated as literals because the hue was previously spelled out
+         in ten places across two controls, with the two auras accidentally 6/255 apart. -->
+    <Color x:Key="NeonGreenColor">#FF4CF24C</Color>
+    <SolidColorBrush x:Key="NeonGreenBrush" Color="{StaticResource NeonGreenColor}"/>
+
+    <!-- §9.2 RE-DECIDED 2026-08-15 (Noah, live in chat against a real render, twice): the whole
+         point of TvAccentBrush was "per-user Xbox profile color, inherit, don't hardcode" - but
+         on this dev box that profile color renders blue/cyan, sitting right next to the new
+         green neon aura above and reading as two different products' accents on one screen.
+         Noah's call was to make both the same green rather than let the aura chase whatever the
+         signed-in profile happens to be. This DROPS the "inherit, don't hardcode" half of §9.2 -
+         the accent is now the same fixed NeonGreenColor as the aura, everywhere TvAccentBrush is
+         read (focus visuals, chip-selected state, format tags, "Play"/"Something else" chrome,
+         the top-nav active-tab highlight). PHILOSOPHY.md §9.2's table still said "inherit, don't
+         hardcode" and needs updating there too - see the CHANGELOG entry for this change.
+         ⚠ Unverified beyond this dev box: whether green-on-green (accent-filled Play buttons
+         sitting inside/next to the green aura) reads as intended once you can no longer see the
+         aura as a distinct halo around an otherwise different-colored control - re-check on a
+         real render before trusting this. -->
+    <SolidColorBrush x:Key="TvAccentBrush" Color="{StaticResource NeonGreenColor}"/>
+    <!-- The aura is two stacked rounded fills, wide-and-faint over narrow-and-stronger; that
+         pair is what fakes a blur without a composition brush. Alphas ~16% / ~33%. -->
+    <SolidColorBrush x:Key="NeonAuraOuterBrush" Color="#2A4CF24C"/>
+    <SolidColorBrush x:Key="NeonAuraInnerBrush" Color="#554CF24C"/>
+    <!-- Home's display-only seek fill. ~72%, so it stays under the ink of the row above it. -->
+    <SolidColorBrush x:Key="NeonSeekFillBrush" Color="#B84CF24C"/>
+    <!-- The dock's hover/focus wash behind a whole entry point. ~11% - it has to register as a
+         change at ten feet without competing with the focus rectangle drawn on top of it. -->
+    <SolidColorBrush x:Key="NeonHoverWashBrush" Color="#1C4CF24C"/>
+
+    <!-- Physical Xbox face-button colors, shared by the switchable input-glyph control. -->
+    <SolidColorBrush x:Key="XboxAButtonBrush" Color="#FF2EA043"/>
+    <SolidColorBrush x:Key="XboxBButtonBrush" Color="#FFE5534B"/>
+    <SolidColorBrush x:Key="XboxXButtonBrush" Color="#FF318CE7"/>
+    <SolidColorBrush x:Key="XboxYButtonBrush" Color="#FFF0C541"/>
+
+    <conv:BoolToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+    <conv:NullToVisibilityConverter x:Key="NullToVisibilityConverter"/>
+    <conv:StringToVisibilityConverter x:Key="StringToVisibilityConverter"/>
+    <conv:SourceCountBadgeVisibilityConverter x:Key="SourceCountBadgeVisibilityConverter"/>
+    <conv:RefreshStateToOfflineVisibilityConverter x:Key="RefreshStateToOfflineVisibilityConverter"/>
+    <conv:RefreshStateToRefreshButtonVisibilityConverter x:Key="RefreshStateToRefreshButtonVisibilityConverter"/>
+    <conv:RefreshStateToLabelConverter x:Key="RefreshStateToLabelConverter"/>
+    <conv:BoolToAccentOrMutedBrushConverter x:Key="BoolToAccentOrMutedBrushConverter"/>
+    <conv:BoolToAccentOrInkBrushConverter x:Key="BoolToAccentOrInkBrushConverter"/>
+    <conv:BoolToAccentOrChromeBrushConverter x:Key="BoolToAccentOrChromeBrushConverter"/>
+    <conv:RefreshStateToStatusBrushConverter x:Key="RefreshStateToStatusBrushConverter"/>
+    <conv:RefreshStateToEnabledConverter x:Key="RefreshStateToEnabledConverter"/>
+    <conv:RefreshStateToRowOpacityConverter x:Key="RefreshStateToRowOpacityConverter"/>
+    <conv:BoolToPastOpacityConverter x:Key="BoolToPastOpacityConverter"/>
+    <conv:BoolToMutedOrDimBrushConverter x:Key="BoolToMutedOrDimBrushConverter"/>
+    <conv:BoolToUnavailableOpacityConverter x:Key="BoolToUnavailableOpacityConverter"/>
+    <conv:QualityBadgeTextConverter x:Key="QualityBadgeTextConverter"/>
+    <conv:QualityBadgeVisibilityConverter x:Key="QualityBadgeVisibilityConverter"/>
+    <conv:QualityTagVisibilityConverter x:Key="QualityTagVisibilityConverter"/>
+    <conv:QualityBadgeBrushConverter x:Key="QualityBadgeBrushConverter"/>
+    <conv:AlbumMonogramConverter x:Key="AlbumMonogramConverter"/>
+    <conv:LyricBrushConverter x:Key="LyricBrushConverter"/>
+    <conv:LyricWeightConverter x:Key="LyricWeightConverter"/>
+
+</ResourceDictionary>

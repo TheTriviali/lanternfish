@@ -1,0 +1,10 @@
+crystalline-accretion is really cool like a snowflake generator but it has this thing where it starts small gets big then resets abruptly, it would be nice if it was smoother
+echo-garden cool but make it grow additional lines like a plant its a little simple
+rename debug-kinetic-drum to mad-scientists-graph
+ribbon-storm just add more ribbons horizontally so more of the visual field is taken up, some will be cut off that's fine
+kinetic-facade just dont like how the elements come close to the screen slowly to the point they block everything then reset but the shapes are cool when they are visible
+lunar-torus too much bias to the right probably because bass is weighted higher
+nebula-storm make the storm clouds take up the whole screen not just a circular viewport in the middle of a black screen
+rainbow-fan same right bias issue
+
+

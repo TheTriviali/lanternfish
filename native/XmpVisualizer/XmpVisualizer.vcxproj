@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  XmpVisualizer - native UWP DLL hosting D3D11 for the visualizer scenes.
+
+  Hand-authored rather than templated, for the same reason TrivialiVisualizerEffect is: the
+  installed VS workload has no template for the exact shape this project needs. Kept as small
+  as it can be - no C++/WinRT, no NuGet, no .idl, no midlrt. It is a flat DLL with C exports.
+
+  AppContainerApplication + ApplicationType=Windows Store are what make this linkable into an
+  appx and passable at Store certification; a desktop DLL dropped into the package fails WACK.
+-->
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Debug|x64">
+      <Configuration>Debug</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+
+  <PropertyGroup Label="Globals">
+    <ProjectGuid>{7B1D4C2E-9F53-4A18-8E77-2C6A0B5D9E41}</ProjectGuid>
+    <RootNamespace>XmpVisualizer</RootNamespace>
+    <DefaultLanguage>en-US</DefaultLanguage>
+    <MinimumVisualStudioVersion>14.0</MinimumVisualStudioVersion>
+    <AppContainerApplication>true</AppContainerApplication>
+    <ApplicationType>Windows Store</ApplicationType>
+    <ApplicationTypeRevision>10.0</ApplicationTypeRevision>
+    <WindowsTargetPlatformVersion>10.0.26100.0</WindowsTargetPlatformVersion>
+    <WindowsTargetPlatformMinVersion>10.0.17763.0</WindowsTargetPlatformMinVersion>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+
+  <PropertyGroup Label="Configuration">
+    <ConfigurationType>DynamicLibrary</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <!-- UWP forbids the static CRT, so both configurations use the retail UWP CRT declared
+         in Package.appxmanifest. Xbox Dev Mode does not normally carry the debug VCLibs
+         framework; linking the Debug DLL against it makes a Visual Studio F5 deployment exit
+         before the managed debugger or App.OnLaunched can run. Debug symbols are still emitted
+         by the Link settings below. -->
+    <UseDebugLibraries Condition="'$(Configuration)'=='Debug'">false</UseDebugLibraries>
+    <UseDebugLibraries Condition="'$(Configuration)'=='Release'">false</UseDebugLibraries>
+    <WholeProgramOptimization Condition="'$(Configuration)'=='Release'">true</WholeProgramOptimization>
+  </PropertyGroup>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+
+  <PropertyGroup>
+    <OutDir>$(MSBuildThisFileDirectory)bin\$(Platform)\$(Configuration)\</OutDir>
+    <IntDir>$(MSBuildThisFileDirectory)obj\$(Platform)\$(Configuration)\</IntDir>
+    <TargetName>XmpVisualizer</TargetName>
+    <GenerateManifest>false</GenerateManifest>
+    <IgnoreImportLibrary>false</IgnoreImportLibrary>
+  </PropertyGroup>
+
+  <ItemDefinitionGroup>
+    <ClCompile>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+      <WarningLevel>Level4</WarningLevel>
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <AdditionalIncludeDirectories>$(IntDir);%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <PreprocessorDefinitions>WIN32_LEAN_AND_MEAN;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <!-- UWP forbids the static CRT outright (MSB8024), so this takes the dynamic one and
+           the app package therefore carries a Microsoft.VCLibs.140.00 dependency. That is the
+           ordinary UWP arrangement, not a workaround - but it does mean Package.appxmanifest
+           needs the matching <PackageDependency>, or the app fails to activate on a console
+           that has no other C++ app installed. -->
+      <RuntimeLibrary Condition="'$(Configuration)'=='Debug'">MultiThreadedDLL</RuntimeLibrary>
+      <RuntimeLibrary Condition="'$(Configuration)'=='Release'">MultiThreadedDLL</RuntimeLibrary>
+      <!-- The C++ exception model is unused here (every failure path returns an HRESULT),
+           but new(std::nothrow) still needs the header's declarations to agree. -->
+      <ExceptionHandling>Sync</ExceptionHandling>
+      <SDLCheck>true</SDLCheck>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <GenerateDebugInformation>true</GenerateDebugInformation>
+      <AdditionalDependencies>d3d11.lib;dxgi.lib;%(AdditionalDependencies)</AdditionalDependencies>
+      <!-- A UWP DLL links against the store CRT subset. Without this the linker pulls
+           desktop-only entry points and the package fails certification. -->
+      <IgnoreAllDefaultLibraries>false</IgnoreAllDefaultLibraries>
+    </Link>
+  </ItemDefinitionGroup>
+
+  <ItemGroup>
+    <ClCompile Include="Renderer.cpp" />
+  </ItemGroup>
+
+  <!--
+    The shared fullscreen vertex shader is compiled to a C header (fxc /Fh) and #included,
+    rather than shipped as a loose .cso. It is the one shader that is never swapped at
+    runtime, so embedding it removes a file-not-found failure mode from startup entirely.
+  -->
+  <Target Name="CompileRendererShaders" BeforeTargets="ClCompile"
+          Inputs="FullscreenVS.hlsl;TransitionPS.hlsl"
+          Outputs="$(IntDir)FullscreenVS.h;$(IntDir)TransitionPS.h">
+    <MakeDir Directories="$(IntDir)" />
+    <PropertyGroup>
+      <FxcPath>$(WindowsSdkDir)bin\$(WindowsTargetPlatformVersion)\x64\fxc.exe</FxcPath>
+    </PropertyGroup>
+    <Exec Command="&quot;$(FxcPath)&quot; /nologo /T vs_5_0 /E main /Fh &quot;$(IntDir)FullscreenVS.h&quot; /Vn g_FullscreenVS &quot;$(MSBuildThisFileDirectory)FullscreenVS.hlsl&quot;" />
+    <Exec Command="&quot;$(FxcPath)&quot; /nologo /T ps_5_0 /E main /O3 /Fh &quot;$(IntDir)TransitionPS.h&quot; /Vn g_TransitionPS &quot;$(MSBuildThisFileDirectory)TransitionPS.hlsl&quot;" />
+  </Target>
+
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+</Project>

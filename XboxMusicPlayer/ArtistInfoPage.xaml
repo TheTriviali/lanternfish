@@ -1,0 +1,67 @@
+<Page x:Class="Lanternfish.ArtistInfoPage"
+      xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+      xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+      xmlns:controls="using:Lanternfish.Controls"
+      Background="{StaticResource TvBackgroundBrush}">
+    <!--
+        2026-08-16, Noah's render feedback on ArtistPage: the top-right bio panel there is
+        deliberately capped at MaxLines="6" and non-interactive (see that page's own XAML
+        comment on why it's non-focusable) - this page is where "the whole bio plus any other
+        applicable details" actually lives. Same read-only-Frame-destination shape TrackInfoPage
+        already established: art left, facts/text right, one focusable ScrollViewer as the
+        page's only tab stop so D-pad Up/Down scrolls a biography that can run well past 250 epx
+        for a real artist.
+    -->
+    <Viewbox Stretch="Uniform">
+        <Grid Width="960" Height="540" Background="{StaticResource TvBackgroundBrush}">
+            <Grid Margin="48,40,48,108">
+                <Grid.ColumnDefinitions><ColumnDefinition Width="188"/><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+
+                <!-- Same monogram -> cover -> photo layering ArtistPage's hero slot uses (R4) -
+                     both bitmaps arrive already decoded via ArtistInfoRequest, see its header. -->
+                <Border Width="188" Height="188" Background="{StaticResource TvTileBgBrush}" CornerRadius="5" VerticalAlignment="Center">
+                    <Grid>
+                        <TextBlock x:Name="MonogramText" FontSize="42" FontWeight="SemiBold" Foreground="#4DEAF2ED"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Image x:Name="ArtImage" Stretch="UniformToFill" Visibility="Collapsed"/>
+                        <Image x:Name="PhotoImage" Stretch="UniformToFill" Visibility="Collapsed"/>
+                    </Grid>
+                </Border>
+
+                <StackPanel Grid.Column="2" VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <TextBlock Text="Artist Information" FontSize="12" FontFamily="Consolas" CharacterSpacing="110" Foreground="{StaticResource TvAccentBrush}"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock x:Name="NameText" FontSize="28" FontWeight="SemiBold" Foreground="{StaticResource TvInkBrush}" TextTrimming="CharacterEllipsis"
+                               HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="480" Margin="0,8,0,0"/>
+                    <TextBlock x:Name="FactsTextBlock" FontSize="12" FontFamily="Consolas" Foreground="{StaticResource TvInkDimBrush}"
+                               HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="480" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="GenresTextBlock" FontSize="11.5" Foreground="{StaticResource TvAccentBrush}"
+                               HorizontalAlignment="Center" TextAlignment="Center" MaxWidth="480" Margin="0,6,0,0"
+                               Visibility="Collapsed"/>
+
+                    <!-- IsTabStop is load-bearing, same reason TrackInfoPage's own FactsScroller
+                         is one: this is the page's only focusable element, and a real biography
+                         can run well past this viewport. -->
+                    <ScrollViewer x:Name="BiographyScroller" Margin="0,18,0,0" Width="480" VerticalScrollBarVisibility="Auto" Height="220"
+                                  IsTabStop="True" UseSystemFocusVisuals="True"
+                                  AutomationProperties.Name="Artist biography">
+                        <TextBlock x:Name="BiographyTextBlock" FontSize="13" Foreground="{StaticResource TvInkMutedBrush}"
+                                   TextWrapping="Wrap" LineHeight="19" LineStackingStrategy="BlockLineHeight"/>
+                    </ScrollViewer>
+                    <TextBlock x:Name="NoBioText" Text="No additional information available for this artist."
+                               FontSize="13" Foreground="{StaticResource TvInkDimBrush}" Margin="0,18,0,0"
+                               Visibility="Collapsed"/>
+                </StackPanel>
+            </Grid>
+            <controls:BottomChromeControl Margin="48,0,48,24" VerticalAlignment="Bottom">
+                <controls:BottomChromeControl.Hints>
+                    <StackPanel Orientation="Horizontal" Spacing="18">
+                        <controls:InputHint Button="DPadDown" Label="Scroll"/>
+                        <controls:InputHint Button="View" Label="Player"/>
+                        <controls:InputHint Button="B" Label="Back"/>
+                    </StackPanel>
+                </controls:BottomChromeControl.Hints>
+            </controls:BottomChromeControl>
+        </Grid>
+    </Viewbox>
+</Page>

@@ -1,0 +1,342 @@
+<title>Xbox Music Player — Now Playing transport + queue panel</title>
+<style>
+  :root {
+    --paper:      #F2F4F3;
+    --paper-2:    #E8ECEA;
+    --ink:        #1A211D;
+    --ink-2:      #4A574F;
+    --ink-3:      #7C8A82;
+    --rule:       #C9D2CD;
+    --rule-soft:  #DEE4E1;
+    --accent:     #2E7D4F;
+    --dim:        #B5622A;
+    --flag:       #A3341F;
+
+    --mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+
+    --scale: 1.5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #141A17; --paper-2: #1C2420; --ink: #E4EAE6; --ink-2: #A8B5AD;
+      --ink-3: #74837B; --rule: #2E3934; --rule-soft: #232C28;
+      --accent: #5FB981; --dim: #D98A4E; --flag: #E0705A;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper: #141A17; --paper-2: #1C2420; --ink: #E4EAE6; --ink-2: #A8B5AD;
+    --ink-3: #74837B; --rule: #2E3934; --rule-soft: #232C28;
+    --accent: #5FB981; --dim: #D98A4E; --flag: #E0705A;
+  }
+  :root[data-theme="light"] {
+    --paper: #F2F4F3; --paper-2: #E8ECEA; --ink: #1A211D; --ink-2: #4A574F;
+    --ink-3: #7C8A82; --rule: #C9D2CD; --rule-soft: #DEE4E1;
+    --accent: #2E7D4F; --dim: #B5622A; --flag: #A3341F;
+  }
+
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans);
+         font-size: 16px; line-height: 1.6; -webkit-font-smoothing: antialiased; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px 100px; }
+
+  .mast { padding: 48px 0 26px; border-bottom: 2px solid var(--ink); margin-bottom: 8px; }
+  .eyebrow { font-family: var(--mono); font-size: 11px; letter-spacing: .16em; text-transform: uppercase;
+             color: var(--dim); margin-bottom: 16px; }
+  h1 { font-size: clamp(26px, 4.5vw, 42px); line-height: 1.08; margin: 0 0 14px; font-weight: 700;
+       letter-spacing: -.02em; max-width: 22ch; }
+  .standfirst { font-size: 16.5px; color: var(--ink-2); max-width: 66ch; margin: 0; }
+
+  section { padding-top: 46px; }
+  .sec-head { display: flex; align-items: baseline; gap: 16px; border-bottom: 1px solid var(--rule);
+              padding-bottom: 10px; margin-bottom: 22px; }
+  .sec-num { font-family: var(--mono); font-size: 12px; color: var(--dim); letter-spacing: .1em; flex: none; }
+  h2 { font-size: clamp(19px, 2.4vw, 24px); margin: 0; font-weight: 650; letter-spacing: -.015em; }
+  h3 { font-size: 15.5px; margin: 28px 0 10px; font-weight: 650; }
+  p { max-width: 68ch; margin: 0 0 14px; }
+  ul, ol { max-width: 66ch; padding-left: 20px; margin: 0 0 14px; }
+  li { margin-bottom: 6px; }
+  code { font-family: var(--mono); font-size: .875em; background: var(--paper-2); padding: 1.5px 5px;
+         border-radius: 2px; border: 1px solid var(--rule-soft); }
+
+  .callout { border-left: 3px solid var(--accent); background: var(--paper-2); padding: 14px 18px;
+             margin: 18px 0; max-width: 74ch; }
+  .callout.q { border-left-color: var(--dim); }
+  .callout p:last-child { margin-bottom: 0; }
+  .callout .lbl { font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase;
+                  color: var(--accent); display: block; margin-bottom: 6px; }
+  .callout.q .lbl { color: var(--dim); }
+
+  .tbl-scroll { overflow-x: auto; margin: 16px 0 22px; }
+  table { border-collapse: collapse; width: 100%; min-width: 460px; font-size: 13.5px; }
+  th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+  th { font-family: var(--mono); font-size: 10px; letter-spacing: .1em; text-transform: uppercase;
+       color: var(--ink-3); border-bottom: 1px solid var(--rule); font-weight: 500; white-space: nowrap; }
+  td.key { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+
+  .screen-block { margin: 26px 0 38px; }
+  .screen-cap { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 12px;
+                padding-bottom: 8px; border-bottom: 1px solid var(--rule-soft); }
+  .screen-cap .tag { font-family: var(--mono); font-size: 10px; letter-spacing: .12em; text-transform: uppercase;
+                     color: var(--paper); background: var(--ink); padding: 2px 7px; border-radius: 2px; }
+  .screen-cap .nm { font-weight: 650; font-size: 14.5px; }
+  .screen-cap .desc { color: var(--ink-3); font-size: 13px; }
+
+  .viewport { overflow-x: auto; padding-bottom: 6px; }
+  .stage { width: calc(960px * var(--scale)); height: calc(540px * var(--scale)); flex: none; position: relative; }
+  .tv { width: 960px; height: 540px; transform: scale(var(--scale)); transform-origin: top left;
+        position: relative; overflow: hidden; background: #07100C; color: #EAF2ED;
+        font-family: var(--sans); font-size: 13px; line-height: 1.3; }
+
+  .viz { position: absolute; left: 0; right: 0; bottom: 0; height: 245px; display: flex;
+         align-items: flex-end; gap: 3px; padding: 0 8px; opacity: .5; z-index: 0; }
+  .viz i { flex: 1; background: linear-gradient(to top, #5FB981, rgba(95,185,129,0)); display: block;
+           border-radius: 1px 1px 0 0; }
+
+  .layer { position: absolute; inset: 0; z-index: 10; }
+
+  /* now playing full (reused verbatim from ui-plan.html) */
+  .npf-art { position: absolute; left: 48px; top: 120px; width: 210px; height: 210px; border-radius: 3px;
+             background: #1E2C25; display: flex; align-items: center; justify-content: center;
+             font-size: 42px; font-weight: 700; color: rgba(234,242,237,.3);
+             box-shadow: 0 18px 50px rgba(0,0,0,.6); transition: opacity .15s; }
+  .npf-meta { position: absolute; left: 286px; top: 138px; width: 620px; transition: opacity .15s; }
+  .npf-meta .k { font-family: var(--mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+                 color: #5FB981; margin-bottom: 9px; }
+  .npf-meta h4 { font-size: 34px; margin: 0 0 6px; font-weight: 650; letter-spacing: -.02em; }
+  .npf-meta .by { font-size: 16px; color: rgba(234,242,237,.75); margin-bottom: 2px; }
+  .npf-meta .al { font-size: 13px; color: rgba(234,242,237,.5); }
+  .npf-meta .tech { font-family: var(--mono); font-size: 11px; color: rgba(234,242,237,.55);
+                     margin-top: 14px; display: flex; gap: 14px; }
+  .npf-meta .tech em { font-style: normal; color: #5FB981; }
+  .npf-bar { position: absolute; left: 48px; right: 48px; bottom: 74px; }
+  .npf-bar .rail { height: 3px; background: rgba(234,242,237,.18); border-radius: 2px; }
+  .npf-bar .rail i { display: block; height: 3px; width: 41%; background: #5FB981; border-radius: 2px; position: relative; }
+  .npf-bar .tms { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px;
+                  color: rgba(234,242,237,.55); margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+  .hints { position: absolute; left: 48px; right: 48px; bottom: 14px; height: 20px;
+           display: flex; align-items: center; gap: 16px; font-size: 11px; color: rgba(234,242,237,.55); }
+  .btn-g { display: inline-block; width: 14px; height: 14px; border-radius: 50%; font-size: 9.5px;
+           font-weight: 700; line-height: 14px; text-align: center; margin-right: 5px; vertical-align: -2px;
+           color: #07100C; }
+  .g-a { background: #6FBF5C; } .g-b { background: #E0705A; }
+  .g-x { background: #5E9BE0; } .g-n { background: rgba(234,242,237,.75); font-size: 8px; }
+  .g-rb { background: rgba(234,242,237,.75); font-size: 7.5px; width: 22px; border-radius: 7px; }
+  .g-dp { background: rgba(234,242,237,.75); font-size: 8px; width: 22px; border-radius: 7px; }
+
+  /* dimming scrim over art/metadata when the queue panel is open - not the bottom
+     gradient scrim, a full flat dim, since here it's suppressing content, not fading
+     it under other chrome */
+  /* height 430, matching .queue-panel's own bottom edge, not the rail's ~446 top edge -
+     466 (this canvas's full content height) would have visibly dimmed the progress rail's
+     top sliver at this scrim's ~72% opacity instead of leaving it genuinely uncovered */
+  .dim-scrim { position: absolute; left: 0; top: 0; width: 700px; height: 430px;
+               background: rgba(7,16,12,.72); z-index: 15; opacity: 0; pointer-events: none;
+               transition: opacity .15s; }
+  .queue-open .dim-scrim { opacity: 1; }
+  .queue-open .npf-art, .queue-open .npf-meta { opacity: .35; }
+
+  /* queue panel */
+  .queue-panel { position: absolute; right: 48px; top: 27px; width: 300px; height: 403px;
+                 background: #0D1713; border-left: 1px solid rgba(234,242,237,.16);
+                 z-index: 20; transform: translateX(340px); transition: transform .18s ease;
+                 display: flex; flex-direction: column; box-shadow: -30px 0 60px rgba(0,0,0,.5); }
+  .queue-open .queue-panel { transform: translateX(0); }
+  .queue-hdr { display: flex; justify-content: space-between; align-items: baseline;
+               padding: 14px 16px 10px; }
+  .queue-hdr .t { font-family: var(--mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase;
+                  color: rgba(234,242,237,.5); }
+  .queue-hdr .n { font-size: 10.5px; color: rgba(234,242,237,.4); }
+  .queue-div { height: 1px; background: rgba(234,242,237,.14); margin: 0 16px 6px; }
+  .queue-list { flex: 1; overflow: hidden; padding: 0 8px; }
+  .qrow { display: flex; align-items: center; gap: 10px; height: 32px; padding: 0 10px; border-radius: 2px; }
+  .qrow .meta { min-width: 0; flex: 1; }
+  .qrow .ti { font-size: 11.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qrow .ar { font-size: 10px; color: rgba(234,242,237,.45); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .qrow .du { font-family: var(--mono); font-size: 10px; color: rgba(234,242,237,.4); flex: none; }
+  .qrow.past { opacity: .38; }
+  .qrow.now .ti { color: #5FB981; font-weight: 600; }
+  .qrow.foc { background: rgba(95,185,129,.15); outline: 2px solid #5FB981; outline-offset: -2px; }
+
+  .anno { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px 22px; margin-top: 14px; }
+  .anno div { font-size: 12.5px; color: var(--ink-2); padding-left: 12px; border-left: 2px solid var(--rule); }
+  .anno b { color: var(--ink); font-weight: 600; display: block; font-size: 12px; }
+
+  .foot { margin-top: 60px; padding-top: 20px; border-top: 2px solid var(--ink); font-size: 12.5px; color: var(--ink-3); }
+  a { color: var(--accent); }
+</style>
+
+<div class="wrap">
+
+<div class="callout q">
+  <span class="lbl">Historical / superseded for Player vNext</span>
+  <p>
+    This file records the queue design that shipped on the legacy Now Playing page. It is not the
+    implementation target for the next Player. Use <a href="player-vnext-spec.md">player-vnext-spec.md</a>
+    for the approved focusable ribbon, compact and expanded Queue, one-layer back behavior, and
+    single-renderer layout. Keep this proposal only as history for the current production page.
+  </p>
+</div>
+
+<div class="mast">
+  <div class="eyebrow">Triviali's Xbox Music Player · Now Playing · Design proposal, not yet approved</div>
+  <h1>Transport controls + queue side panel</h1>
+  <p class="standfirst">
+    HANDOFF.md already settled the shape (gamepad-bound transport, queue as an overlay panel on
+    Now Playing, not its own screen) and you've since confirmed ±10s coarse seek and overlay-with-
+    scrim over reflow. What's still unpixeled is exactly what's below — the actual panel
+    layout, row template, and what happens to focus when it opens. Nothing here is built yet.
+  </p>
+</div>
+
+<section>
+  <div class="sec-head"><span class="sec-num">01</span><h2>Now Playing — updated hint bar</h2></div>
+  <p>
+    Same screen as today, base transport wired: <code>LB/RB</code> previous/next track,
+    D-pad left/right ±10s seek. Still zero focusable elements — these stay gamepad-bound, not
+    on-screen buttons, per PHILOSOPHY.md §7's no-focus-trap reasoning.
+  </p>
+  <div class="viewport">
+  <div class="stage"><div class="tv" data-screen>
+    <div class="viz"></div>
+    <div class="layer">
+      <div class="npf-art">RM</div>
+      <div class="npf-meta">
+        <div class="k">Now Playing · Miniserver</div>
+        <h4>Crosseyed and Painless</h4>
+        <div class="by">Talking Heads</div>
+        <div class="al">Remain in Light · 1980</div>
+        <div class="tech">
+          <span>FLAC <em>24-bit / 96 kHz</em></span>
+          <span>Direct stream</span>
+          <span>Track 2 of 8</span>
+        </div>
+      </div>
+      <div class="npf-bar">
+        <div class="rail"><i></i></div>
+        <div class="tms"><span>1:57</span><span>−2:48</span></div>
+      </div>
+      <div class="hints">
+        <span><b class="btn-g g-a">A</b>Pause</span>
+        <span><b class="btn-g g-rb">LB/RB</b>Prev/Next</span>
+        <span><b class="btn-g g-dp">◄/►</b>Seek 10s</span>
+        <span><b class="btn-g g-x">X</b>Full screen</span>
+        <span><b class="btn-g g-n">▤</b>Queue</span>
+        <span><b class="btn-g g-b">B</b>Back</span>
+      </div>
+    </div>
+  </div></div>
+  </div>
+  <div class="anno">
+    <div><b>Six hint groups now, not three</b>Fits comfortably — measured at ~440 epx of the 864 epx safe band, no MainPage-style collision risk (nothing right-anchored on this bar).</div>
+    <div><b>View opens the queue</b>Confirmed dead on this page today (every other screen uses it to navigate <em>to</em> Now Playing), so repurposing it here doesn't conflict.</div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">02</span><h2>Queue panel open — overlay + scrim</h2></div>
+  <p>
+    <strong>View</strong> opens this. Art/metadata dim under a flat scrim (not the bottom
+    gradient scrim used elsewhere — this one suppresses the whole region, since it's now
+    background, not foreground). The progress rail + hint bar at the very bottom stay
+    <strong>uncovered</strong> — glanceable current-track progress doesn't go away just because
+    you're browsing the queue.
+  </p>
+  <div class="viewport">
+  <div class="stage"><div class="tv queue-open" data-screen>
+    <div class="viz"></div>
+    <div class="layer">
+      <div class="dim-scrim"></div>
+      <div class="npf-art">RM</div>
+      <div class="npf-meta">
+        <div class="k">Now Playing · Miniserver</div>
+        <h4>Crosseyed and Painless</h4>
+        <div class="by">Talking Heads</div>
+        <div class="al">Remain in Light · 1980</div>
+      </div>
+
+      <div class="queue-panel">
+        <div class="queue-hdr"><span class="t">Queue</span><span class="n">8 tracks</span></div>
+        <div class="queue-div"></div>
+        <div class="queue-list">
+          <div class="qrow past"><div class="meta"><div class="ti">Born Under Punches</div><div class="ar">Talking Heads</div></div><span class="du">5:46</span></div>
+          <div class="qrow now foc"><div class="meta"><div class="ti">Crosseyed and Painless</div><div class="ar">Talking Heads</div></div><span class="du">4:45</span></div>
+          <div class="qrow"><div class="meta"><div class="ti">The Great Curve</div><div class="ar">Talking Heads</div></div><span class="du">6:26</span></div>
+          <div class="qrow"><div class="meta"><div class="ti">Once in a Lifetime</div><div class="ar">Talking Heads</div></div><span class="du">4:19</span></div>
+          <div class="qrow"><div class="meta"><div class="ti">Houses in Motion</div><div class="ar">Talking Heads</div></div><span class="du">4:30</span></div>
+          <div class="qrow"><div class="meta"><div class="ti">Seen and Not Seen</div><div class="ar">Talking Heads</div></div><span class="du">3:23</span></div>
+          <div class="qrow"><div class="meta"><div class="ti">Listening Wind</div><div class="ar">Talking Heads</div></div><span class="du">4:42</span></div>
+          <div class="qrow"><div class="meta"><div class="ti">The Overload</div><div class="ar">Talking Heads</div></div><span class="du">6:16</span></div>
+        </div>
+      </div>
+
+      <div class="npf-bar">
+        <div class="rail"><i></i></div>
+        <div class="tms"><span>1:57</span><span>−2:48</span></div>
+      </div>
+      <div class="hints">
+        <span><b class="btn-g g-a">A</b>Play track</span>
+        <span><b class="btn-g g-x">X</b>Remove</span>
+        <span><b class="btn-g g-rb">LB/RB</b>Reorder</span>
+        <span><b class="btn-g g-n">▤</b>Close queue</span>
+        <span><b class="btn-g g-b">B</b>Back</span>
+      </div>
+    </div>
+  </div></div>
+  </div>
+  <div class="anno">
+    <div><b>Panel geometry</b>300×403 epx, right-safe-anchored (x: 612–912), top 27 to y≈430 — stops above the progress rail/hint band rather than covering it.</div>
+    <div><b>Rows are track rows, not source rows</b>Visually modeled on Album's existing track list (title/artist/duration) — HANDOFF's "reuses Settings verbatim" is about the <em>key bindings</em> (A/X/LB-RB), not the row template.</div>
+    <div><b>Two independent visual states per row</b>"Now playing" (accent-colored title, persists regardless of focus) vs. "gamepad-focused" (outline, moves with navigation) — easy to conflate, need both since they diverge the moment you scroll away from the current track. No number/glyph column — row order plus these two color states carry it (Noah's call, 2026-08-05: the number strip wasn't earning its keep).</div>
+    <div><b>Buttons change meaning by mode</b>A/X/LB-RB mean Pause / Full screen / Prev-Next when the panel's closed, and Play track / Remove / Reorder when it's open and the list has focus — same physical buttons, context-dependent, same pattern full-screen's B already uses.</div>
+  </div>
+
+  <div class="callout">
+    <span class="lbl">Confirmed 2026-08-05 — the queue shows past tracks</span>
+    <p>
+      Full ordered queue, already-played tracks dimmed above the current one (row 1, "Born
+      Under Punches," at 38% opacity) — jump-back is a real, wanted feature, not just
+      upcoming-only. Still open: whether "go back" should be bounded (e.g. only the last N
+      played tracks kept in the list, trimming older history) rather than the entire session's
+      history growing unbounded — flagging this since <code>PlaybackEngine</code> doesn't
+      currently drop played items from <code>_playbackList</code> at all, so an unbounded queue
+      is the default behavior unless something explicitly trims it.
+    </p>
+  </div>
+
+  <div class="callout q">
+    <span class="lbl">Open question — focus handoff</span>
+    <p>
+      Opening the panel needs to move gamepad focus onto the queue list itself (defaulting to
+      the current-track row, ♪), and closing it (View again, or B) needs to hand focus back to
+      the page's own focus sink so base transport (A/LB-RB/D-pad) works again — this page had
+      zero focusable elements before today's Pause fix, so the queue panel is the first time
+      anything on Now Playing actually holds focus. Small thing, but worth flagging since it's a
+      new category of bug if missed (panel closes, gamepad input goes nowhere).
+    </p>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">03</span><h2>Key map — closed vs. open</h2></div>
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>Input</th><th>Panel closed</th><th>Panel open (list focused)</th></tr>
+    <tr><td class="key">A</td><td>Pause / Play</td><td>Jump to / play this track</td></tr>
+    <tr><td class="key">X</td><td>Full screen</td><td>Remove from queue</td></tr>
+    <tr><td class="key">LB / RB</td><td>Previous / next track</td><td>Reorder (move up/down)</td></tr>
+    <tr><td class="key">D-pad ◄ / ►</td><td>Seek −10s / +10s</td><td>(unused — list uses ▲/▼ to move focus)</td></tr>
+    <tr><td class="key">View</td><td>Open queue</td><td>Close queue</td></tr>
+    <tr><td class="key">B</td><td>Back (exits full screen first if in it)</td><td>Close queue, does not also navigate back</td></tr>
+  </table>
+  </div>
+</section>
+
+<div class="foot">
+  Reuses the visual language of <code>design/ui-plan.html</code> — same canvas, same brushes,
+  same scale controls removed here for brevity. Companion to PHILOSOPHY.md §6/§7 and
+  HANDOFF.md's Now Playing/queue section.
+</div>
+
+</div>

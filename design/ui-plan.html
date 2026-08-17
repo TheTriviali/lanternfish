@@ -1,0 +1,888 @@
+<title>Xbox Music Player — UI Plan</title>
+<style>
+  :root {
+    --paper:      #F2F4F3;
+    --paper-2:    #E8ECEA;
+    --ink:        #1A211D;
+    --ink-2:      #4A574F;
+    --ink-3:      #7C8A82;
+    --rule:       #C9D2CD;
+    --rule-soft:  #DEE4E1;
+    --accent:     #2E7D4F;
+    --dim:        #B5622A;
+    --flag:       #A3341F;
+
+    --mono: ui-monospace, "Cascadia Mono", "Cascadia Code", Consolas, "SF Mono", monospace;
+    --sans: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
+
+    --scale: 1.5;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper:     #141A17;
+      --paper-2:   #1C2420;
+      --ink:       #E4EAE6;
+      --ink-2:     #A8B5AD;
+      --ink-3:     #74837B;
+      --rule:      #2E3934;
+      --rule-soft: #232C28;
+      --accent:    #5FB981;
+      --dim:       #D98A4E;
+      --flag:      #E0705A;
+    }
+  }
+  :root[data-theme="dark"] {
+    --paper:     #141A17;
+    --paper-2:   #1C2420;
+    --ink:       #E4EAE6;
+    --ink-2:     #A8B5AD;
+    --ink-3:     #74837B;
+    --rule:      #2E3934;
+    --rule-soft: #232C28;
+    --accent:    #5FB981;
+    --dim:       #D98A4E;
+    --flag:      #E0705A;
+  }
+  :root[data-theme="light"] {
+    --paper:     #F2F4F3;
+    --paper-2:   #E8ECEA;
+    --ink:       #1A211D;
+    --ink-2:     #4A574F;
+    --ink-3:     #7C8A82;
+    --rule:      #C9D2CD;
+    --rule-soft: #DEE4E1;
+    --accent:    #2E7D4F;
+    --dim:       #B5622A;
+    --flag:      #A3341F;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-size: 16px;
+    line-height: 1.6;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 0 28px 120px; }
+
+  /* ---------- masthead ---------- */
+  .mast { padding: 64px 0 28px; border-bottom: 2px solid var(--ink); margin-bottom: 8px; }
+  .eyebrow {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .16em;
+    text-transform: uppercase; color: var(--dim); margin-bottom: 18px;
+  }
+  h1 {
+    font-size: clamp(30px, 5vw, 52px); line-height: 1.04; margin: 0 0 16px;
+    font-weight: 700; letter-spacing: -.025em; text-wrap: balance; max-width: 20ch;
+  }
+  .standfirst { font-size: 18px; color: var(--ink-2); max-width: 62ch; margin: 0; }
+  .mast-meta {
+    display: flex; flex-wrap: wrap; gap: 6px 22px; margin-top: 26px;
+    font-family: var(--mono); font-size: 11.5px; color: var(--ink-3);
+  }
+  .mast-meta b { color: var(--ink-2); font-weight: 600; }
+
+  /* ---------- sections ---------- */
+  section { padding-top: 56px; }
+  .sec-head { display: flex; align-items: baseline; gap: 16px; border-bottom: 1px solid var(--rule); padding-bottom: 10px; margin-bottom: 26px; }
+  .sec-num { font-family: var(--mono); font-size: 12px; color: var(--dim); letter-spacing: .1em; flex: none; }
+  h2 { font-size: clamp(21px, 2.6vw, 27px); margin: 0; font-weight: 650; letter-spacing: -.015em; text-wrap: balance; }
+  h3 { font-size: 17px; margin: 34px 0 10px; font-weight: 650; letter-spacing: -.005em; }
+  p { max-width: 68ch; margin: 0 0 15px; }
+  ul, ol { max-width: 66ch; padding-left: 20px; margin: 0 0 15px; }
+  li { margin-bottom: 7px; }
+  strong { font-weight: 650; }
+  code {
+    font-family: var(--mono); font-size: .875em;
+    background: var(--paper-2); padding: 1.5px 5px; border-radius: 2px;
+    border: 1px solid var(--rule-soft);
+  }
+
+  .callout {
+    border-left: 3px solid var(--accent); background: var(--paper-2);
+    padding: 16px 20px; margin: 22px 0; max-width: 74ch;
+  }
+  .callout.warn { border-left-color: var(--flag); }
+  .callout p:last-child { margin-bottom: 0; }
+  .callout .lbl {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .14em;
+    text-transform: uppercase; color: var(--accent); display: block; margin-bottom: 7px;
+  }
+  .callout.warn .lbl { color: var(--flag); }
+
+  /* ---------- tables ---------- */
+  .tbl-scroll { overflow-x: auto; margin: 20px 0 26px; }
+  table { border-collapse: collapse; width: 100%; min-width: 520px; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 14px 9px 0; border-bottom: 1px solid var(--rule-soft); vertical-align: top; }
+  th {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--ink-3); border-bottom: 1px solid var(--rule); font-weight: 500; white-space: nowrap;
+  }
+  td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
+  td.key { font-family: var(--mono); font-size: 12.5px; white-space: nowrap; }
+
+  /* ---------- mockup frame ---------- */
+  .screen-block { margin: 30px 0 42px; }
+  .screen-cap {
+    display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 12px;
+    padding-bottom: 8px; border-bottom: 1px solid var(--rule-soft);
+  }
+  .screen-cap .tag {
+    font-family: var(--mono); font-size: 10.5px; letter-spacing: .12em; text-transform: uppercase;
+    color: var(--paper); background: var(--ink); padding: 2px 7px; border-radius: 2px;
+  }
+  .screen-cap .nm { font-weight: 650; font-size: 15px; }
+  .screen-cap .desc { color: var(--ink-3); font-size: 13.5px; }
+
+  .viewport { overflow-x: auto; padding-bottom: 6px; }
+  .stage {
+    width: calc(960px * var(--scale)); height: calc(540px * var(--scale));
+    flex: none; position: relative;
+  }
+  .tv {
+    width: 960px; height: 540px; transform: scale(var(--scale)); transform-origin: top left;
+    position: relative; overflow: hidden;
+    background: #07100C; color: #EAF2ED;
+    font-family: var(--sans); font-size: 13px; line-height: 1.3;
+    /* Xbox is dark, always. This surface deliberately does not follow page theme. */
+  }
+
+  /* controls */
+  .ctrls { display: flex; flex-wrap: wrap; gap: 8px; margin: 18px 0 14px; align-items: center; }
+  .ctrls .grp { display: flex; border: 1px solid var(--rule); border-radius: 3px; overflow: hidden; }
+  .ctrls button {
+    font-family: var(--mono); font-size: 11px; letter-spacing: .06em;
+    background: var(--paper); color: var(--ink-2); border: 0; padding: 7px 12px; cursor: pointer;
+    border-right: 1px solid var(--rule);
+  }
+  .ctrls .grp button:last-child { border-right: 0; }
+  .ctrls button:hover { background: var(--paper-2); color: var(--ink); }
+  .ctrls button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+  .ctrls button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+  .ctrls .hint { font-family: var(--mono); font-size: 11px; color: var(--ink-3); }
+
+  /* ---------- inside the TV: shared ---------- */
+  .safe-ov { position: absolute; inset: 0; pointer-events: none; z-index: 90; display: none; }
+  .show-safe .safe-ov { display: block; }
+  .safe-ov .box {
+    position: absolute; left: 48px; right: 48px; top: 27px; bottom: 27px;
+    outline: 1px dashed rgba(217,138,78,.85);
+  }
+  .safe-ov .lab {
+    position: absolute; font-family: var(--mono); font-size: 9px; color: #D98A4E;
+    background: rgba(7,16,12,.85); padding: 1px 4px;
+  }
+
+  .viz { position: absolute; left: 0; right: 0; bottom: 0; height: 245px; display: flex;
+         align-items: flex-end; gap: 3px; padding: 0 8px; opacity: .16; z-index: 0; }
+  .viz i { flex: 1; background: linear-gradient(to top, #5FB981, rgba(95,185,129,0)); display: block; border-radius: 1px 1px 0 0; }
+  .viz.hot { opacity: .5; }
+  .viz.full { height: 330px; opacity: .95; }
+
+  .layer { position: absolute; inset: 0; z-index: 10; }
+
+  .hdr { position: absolute; left: 48px; right: 48px; top: 30px; display: flex; align-items: center; gap: 14px; }
+  .hdr h4 { font-size: 22px; font-weight: 600; margin: 0; letter-spacing: -.01em; }
+  .chips { display: flex; gap: 6px; margin-left: 6px; }
+  .chip {
+    font-size: 11px; padding: 2px 10px; border-radius: 11px; height: 22px; line-height: 18px;
+    border: 1px solid rgba(234,242,237,.22); color: rgba(234,242,237,.72);
+  }
+  .chip.on { background: rgba(234,242,237,.92); color: #07100C; border-color: transparent; font-weight: 600; }
+  .chip.off-src { opacity: .45; }
+  .chip .dot { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: #E0705A; margin-right: 4px; vertical-align: middle; }
+
+  .grid { position: absolute; left: 48px; top: 64px; width: 864px; display: flex; flex-wrap: wrap; gap: 16px; }
+  .tile { width: 131px; }
+  .tile .art {
+    width: 131px; height: 131px; border-radius: 2px; position: relative;
+    background: #1E2C25; display: flex; align-items: center; justify-content: center;
+    font-size: 26px; font-weight: 700; color: rgba(234,242,237,.30); overflow: hidden;
+  }
+  /* explicit line-heights: tile is exactly 131 + 6 + 15 + 12 = 164 epx, as specified */
+  .tile .t { font-size: 12px; line-height: 15px; margin-top: 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .a { font-size: 11px; line-height: 12px; color: rgba(234,242,237,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile .badge {
+    position: absolute; right: 4px; top: 4px; font-size: 9px; font-weight: 700;
+    background: rgba(7,16,12,.78); color: #EAF2ED; padding: 1px 5px; border-radius: 8px;
+    border: 1px solid rgba(234,242,237,.25);
+  }
+  .tile .fmt {
+    position: absolute; left: 4px; bottom: 4px; font-size: 8.5px; font-weight: 700; letter-spacing: .04em;
+    background: rgba(95,185,129,.9); color: #07100C; padding: 1px 4px; border-radius: 2px;
+  }
+  /* focus visual — deliberately loud */
+  .show-focus .tile.foc .art {
+    outline: 3px solid #5FB981;
+    outline-offset: 3px;
+    box-shadow: 0 0 0 6px rgba(95,185,129,.18), 0 10px 26px rgba(0,0,0,.66);
+    transform: scale(1.045);
+  }
+  .show-focus .tile.foc .t { color: #5FB981; font-weight: 650; }
+  .tile.foc .art { transition: transform .12s ease; }
+
+  /* Grid scrolls under a fade rather than colliding with the bottom chrome.
+     Paints over .grid (earlier sibling), under .np / .hints (later siblings). */
+  .scrim {
+    position: absolute; left: 0; right: 0; bottom: 0; height: 128px; pointer-events: none;
+    background: linear-gradient(to top, #07100C 34%, rgba(7,16,12,.92) 58%, rgba(7,16,12,0) 100%);
+  }
+
+  /* now playing strip */
+  .np {
+    position: absolute; left: 48px; right: 48px; bottom: 44px; height: 46px;
+    display: flex; align-items: center; gap: 11px;
+    border-top: 1px solid rgba(234,242,237,.13); padding-top: 8px;
+  }
+  .np .cover { width: 34px; height: 34px; border-radius: 2px; background: #2A3D33; flex: none;
+               display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700; color: rgba(234,242,237,.4); }
+  .np .meta { min-width: 0; flex: 1; }
+  .np .n1 { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np .n2 { font-size: 11px; color: rgba(234,242,237,.55); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np .bar { height: 2px; background: rgba(234,242,237,.16); margin-top: 5px; border-radius: 1px; }
+  .np .bar i { display: block; height: 2px; width: 38%; background: #5FB981; border-radius: 1px; }
+  .np .spark { display: flex; align-items: flex-end; gap: 2px; height: 22px; width: 46px; flex: none; }
+  .np .spark i { flex: 1; background: rgba(95,185,129,.72); border-radius: .5px; }
+  .np .tm { font-family: var(--mono); font-size: 10.5px; color: rgba(234,242,237,.5); flex: none; }
+
+  /* hint bar */
+  .hints {
+    position: absolute; left: 48px; right: 48px; bottom: 14px; height: 20px;
+    display: flex; align-items: center; gap: 18px; font-size: 11px; color: rgba(234,242,237,.55);
+  }
+  .hints b { font-weight: 400; }
+  .btn-g {
+    display: inline-block; width: 14px; height: 14px; border-radius: 50%;
+    font-size: 9.5px; font-weight: 700; line-height: 14px; text-align: center;
+    margin-right: 5px; vertical-align: -2px; color: #07100C;
+  }
+  .g-a { background: #6FBF5C; } .g-b { background: #E0705A; }
+  .g-x { background: #5E9BE0; } .g-y { background: #E8C34E; }
+  .g-n { background: rgba(234,242,237,.75); font-size: 8px; }
+
+  /* album detail */
+  .ad-hero { position: absolute; left: 48px; top: 34px; display: flex; gap: 20px; width: 864px; }
+  .ad-art { width: 168px; height: 168px; border-radius: 3px; background: #1E2C25; flex: none;
+            display: flex; align-items: center; justify-content: center; font-size: 34px; font-weight: 700; color: rgba(234,242,237,.3); }
+  .ad-meta { padding-top: 6px; min-width: 0; }
+  .ad-meta h4 { font-size: 26px; margin: 0 0 3px; font-weight: 650; letter-spacing: -.015em; }
+  .ad-meta .by { font-size: 14px; color: rgba(234,242,237,.72); margin-bottom: 3px; }
+  .ad-meta .sub { font-size: 11.5px; color: rgba(234,242,237,.5); font-family: var(--mono); }
+  .srcpick { display: flex; gap: 6px; margin-top: 13px; }
+  .srcpill {
+    font-size: 10.5px; padding: 3px 9px; border-radius: 3px; border: 1px solid rgba(234,242,237,.22);
+    color: rgba(234,242,237,.68);
+  }
+  .srcpill.sel { border-color: #5FB981; color: #5FB981; background: rgba(95,185,129,.1); font-weight: 600; }
+  .srcpill.gone { opacity: .38; text-decoration: line-through; }
+
+  .trks { position: absolute; left: 48px; top: 224px; width: 864px; }
+  .trk { display: flex; align-items: center; gap: 12px; height: 27px; font-size: 12px; padding: 0 8px; border-radius: 2px; }
+  .trk .no { font-family: var(--mono); font-size: 11px; color: rgba(234,242,237,.42); width: 16px; flex: none; }
+  .trk .ti { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .trk .sq { font-family: var(--mono); font-size: 10px; color: rgba(234,242,237,.42); flex: none; }
+  .trk .du { font-family: var(--mono); font-size: 10.5px; color: rgba(234,242,237,.5); flex: none; font-variant-numeric: tabular-nums; }
+  .show-focus .trk.foc { background: rgba(95,185,129,.15); outline: 2px solid #5FB981; }
+  .show-focus .trk.foc .ti { color: #5FB981; font-weight: 600; }
+
+  /* now playing full */
+  .npf-art { position: absolute; left: 48px; top: 120px; width: 210px; height: 210px; border-radius: 3px;
+             background: #1E2C25; display: flex; align-items: center; justify-content: center;
+             font-size: 42px; font-weight: 700; color: rgba(234,242,237,.3);
+             box-shadow: 0 18px 50px rgba(0,0,0,.6); }
+  .npf-meta { position: absolute; left: 286px; top: 138px; width: 620px; }
+  .npf-meta .k { font-family: var(--mono); font-size: 10px; letter-spacing: .16em; text-transform: uppercase; color: #5FB981; margin-bottom: 9px; }
+  .npf-meta h4 { font-size: 34px; margin: 0 0 6px; font-weight: 650; letter-spacing: -.02em; }
+  .npf-meta .by { font-size: 16px; color: rgba(234,242,237,.75); margin-bottom: 2px; }
+  .npf-meta .al { font-size: 13px; color: rgba(234,242,237,.5); }
+  .npf-meta .tech { font-family: var(--mono); font-size: 11px; color: rgba(234,242,237,.55); margin-top: 14px; display: flex; gap: 14px; }
+  .npf-meta .tech em { font-style: normal; color: #5FB981; }
+  .npf-bar { position: absolute; left: 48px; right: 48px; bottom: 74px; }
+  .npf-bar .rail { height: 3px; background: rgba(234,242,237,.18); border-radius: 2px; }
+  .npf-bar .rail i { display: block; height: 3px; width: 41%; background: #5FB981; border-radius: 2px; position: relative; }
+  .npf-bar .tms { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 11px;
+                  color: rgba(234,242,237,.55); margin-top: 6px; font-variant-numeric: tabular-nums; }
+
+  /* quick connect */
+  .qc { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .qc .k { font-family: var(--mono); font-size: 11px; letter-spacing: .18em; text-transform: uppercase; color: #5FB981; margin-bottom: 14px; }
+  .qc h4 { font-size: 21px; font-weight: 500; margin: 0 0 4px; color: rgba(234,242,237,.85); }
+  .qc .code {
+    font-family: var(--mono); font-size: 92px; font-weight: 700; letter-spacing: .1em;
+    line-height: 1.1; margin: 14px 0 10px; color: #EAF2ED;
+    text-shadow: 0 0 40px rgba(95,185,129,.32);
+  }
+  .qc .sub { font-size: 13px; color: rgba(234,242,237,.6); max-width: 460px; text-align: center; }
+  .qc .wait { display: flex; align-items: center; gap: 7px; margin-top: 22px; font-size: 12px; color: rgba(234,242,237,.5); }
+  .qc .pulse { width: 7px; height: 7px; border-radius: 50%; background: #5FB981; }
+  @media (prefers-reduced-motion: no-preference) {
+    .qc .pulse { animation: bp 1.6s ease-in-out infinite; }
+    @keyframes bp { 0%,100% { opacity: .35; } 50% { opacity: 1; } }
+  }
+
+  /* state legend under mockups */
+  .anno { display: grid; grid-template-columns: repeat(auto-fit, minmax(215px, 1fr)); gap: 12px 24px; margin-top: 16px; }
+  .anno div { font-size: 13px; color: var(--ink-2); padding-left: 13px; border-left: 2px solid var(--rule); }
+  .anno b { color: var(--ink); font-weight: 600; display: block; font-size: 12.5px; }
+
+  .foot { margin-top: 72px; padding-top: 22px; border-top: 2px solid var(--ink); font-size: 13px; color: var(--ink-3); }
+  a { color: var(--accent); }
+</style>
+
+<div class="wrap">
+
+<div class="mast">
+  <div class="eyebrow">Triviali's Xbox Music Player · Phase 7 · UI Plan</div>
+  <h1>One canvas, 960&nbsp;×&nbsp;540</h1>
+  <p class="standfirst">
+    Every screen in this document is drawn at the exact size XAML will lay it out at. Not an
+    approximation of the app — the measurements themselves. Toggle the safe-area overlay to check
+    the margins, toggle focus to see what the gamepad actually lands on.
+  </p>
+  <div class="mast-meta">
+    <span><b>Canvas</b> 960 × 540 epx</span>
+    <span><b>Renders at</b> 1920 × 1080 @ 200%</span>
+    <span><b>Safe area</b> 48 / 27 epx</span>
+    <span><b>Theme</b> dark (Xbox default)</span>
+  </div>
+</div>
+
+<section>
+  <div class="sec-head"><span class="sec-num">00</span><h2>Your 720p–4K range turns out not to exist</h2></div>
+
+  <p>
+    You said you're targeting 1280×720 up to 1920×1080, with 4K working but untestable. That's the
+    right thing to worry about on almost any other platform. Here it collapses to nothing, and the
+    reason is worth internalizing because the entire approach below depends on it.
+  </p>
+
+  <div class="callout">
+    <span class="lbl">The load-bearing fact</span>
+    <p>
+      <strong>UWP on Xbox always renders at 1920×1080 at 200% scale — a 960×540 effective-pixel
+      canvas — regardless of the television.</strong> Microsoft's guidance says it outright: you only
+      need to worry about one resolution, and it does not matter if the user has a better TV, because
+      UWP apps always scale to 1080p.
+    </p>
+  </div>
+
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>TV</th><th>What the console does</th><th>Your XAML canvas</th></tr>
+    <tr><td>720p</td><td>renders 1080p, downscales the output</td><td class="num">960 × 540 epx</td></tr>
+    <tr><td>1080p</td><td>1:1</td><td class="num">960 × 540 epx</td></tr>
+    <tr><td>4K</td><td>renders 1080p with 200% assets, upscales</td><td class="num">960 × 540 epx</td></tr>
+  </table>
+  </div>
+
+  <p>
+    So resolution is the <em>system's</em> problem, never the layout's. Which produces the thing you
+    actually asked for: <strong>because there is exactly one canvas, a mockup can genuinely be
+    pixel-perfect to the XAML.</strong> That is rare — on web or mobile it's a lie you agree to
+    tolerate. Here it's achievable, and the recipe is mechanical:
+  </p>
+
+  <ol>
+    <li>Draw the mockup at <strong>960 × 540 CSS pixels</strong>, so <strong>1 CSS px = 1 epx = 1 XAML unit.</strong></li>
+    <li>Every number in the mockup's CSS is <em>literally</em> the number that goes in the XAML. No conversion, no interpretation.</li>
+    <li>Scale the whole thing visually for viewing (the buttons below), which changes nothing underneath.</li>
+  </ol>
+
+  <p>
+    That's why the screens below are worth trusting as a spec rather than a sketch. The one thing a
+    mockup still can't carry is <em>motion and focus travel</em> — how it feels to cross the grid —
+    and that's the part I'd want to check on hardware before 7a is called done.
+  </p>
+
+  <div class="callout warn">
+    <span class="lbl">The catch</span>
+    <p>
+      960×540 epx is <strong>small</strong>. Microsoft's own framing: the amount of information on a
+      TV should be comparable to a <em>phone</em>, not a desktop. Every instinct to add density is
+      wrong here. The layouts below look sparse on your monitor and will feel correct at ten feet.
+    </p>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">01</span><h2>Design constants</h2></div>
+  <p>These are platform-mandated, not preferences. Everything downstream is built on them.</p>
+
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>Constant</th><th>Value</th><th>Source / consequence</th></tr>
+    <tr><td class="key">Canvas</td><td class="num">960 × 540 epx</td><td>1920×1080 @ 200% scale</td></tr>
+    <tr><td class="key">Safe area — sides</td><td class="num">48 epx</td><td>5% of 960. Nothing essential outside it</td></tr>
+    <tr><td class="key">Safe area — top/bottom</td><td class="num">27 epx</td><td>5% of 540</td></tr>
+    <tr><td class="key">Min interactive height</td><td class="num">32 epx</td><td>UWP control default; visible at distance</td></tr>
+    <tr><td class="key">Body / reading text</td><td class="num">15 epx min</td><td>Hard floor</td></tr>
+    <tr><td class="key">Supplemental text</td><td class="num">12 epx min</td><td>Hard floor for non-critical</td></tr>
+    <tr><td class="key">Max clicks edge-to-edge</td><td class="num">6</td><td>Directly caps grid columns at 6</td></tr>
+    <tr><td class="key">Theme</td><td class="num">dark</td><td>Xbox system default; app should honor it</td></tr>
+    <tr><td class="key">Accent</td><td class="num">SystemAccentColor</td><td>Per-user Xbox profile color — inherit it, don't hardcode</td></tr>
+    <tr><td class="key">Art decode cap</td><td class="num">300 px</td><td>Existing <code>ArtCache.GridDecodeCap</code></td></tr>
+  </table>
+  </div>
+
+  <h3>Grid math, derived</h3>
+  <p>
+    The six-click rule caps columns at six. Working backwards from the safe content box:
+  </p>
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>Quantity</th><th>Value</th><th>Working</th></tr>
+    <tr><td class="key">Safe content box</td><td class="num">864 × 486 epx</td><td>960 − 48×2, 540 − 27×2</td></tr>
+    <tr><td class="key">Columns</td><td class="num">6</td><td>The six-click ceiling, used exactly</td></tr>
+    <tr><td class="key">Gutter</td><td class="num">16 epx</td><td>5 gutters = 80</td></tr>
+    <tr><td class="key">Tile width</td><td class="num">131 epx</td><td>(864 − 80) ÷ 6</td></tr>
+    <tr><td class="key">Tile total height</td><td class="num">164 epx</td><td>131 art + 6 + 12 title + 11 artist</td></tr>
+    <tr><td class="key">Rows visible</td><td class="num">≈ 2.3</td><td>Third row peeks — signals scrollability</td></tr>
+  </table>
+  </div>
+
+  <div class="callout">
+    <span class="lbl">A number that validates itself</span>
+    <p>
+      A 131 epx tile is <strong>262 physical pixels</strong> at 200%. Your existing
+      <code>ArtCache.GridDecodeCap</code> is <strong>300 px</strong> — chosen back in Phase 4 before
+      any layout existed, and it lands almost exactly right for this grid. Nothing to change.
+    </p>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">02</span><h2>Navigation topology: no nav rail</h2></div>
+
+  <p>
+    The conventional choice is a left nav rail. I want to argue against it for this app specifically.
+  </p>
+  <p>
+    Microsoft's own guidance concedes that nav panes are awkward on gamepad — the workaround they
+    recommend is binding the <strong>View</strong> button to open it <em>and</em> making
+    all-the-way-left open it, which is two affordances papering over one bad fit. But the stronger
+    argument is that <strong>this app has four destinations</strong>: library, search, now playing,
+    settings. A persistent rail spends permanent screen area on a problem four buttons already solve —
+    on a canvas the size of a phone, where album art is the entire point.
+  </p>
+
+  <div class="callout">
+    <span class="lbl">The call</span>
+    <p>
+      <strong>No rail. The library <em>is</em> the home screen.</strong> Content runs full-bleed to
+      the safe area with the ambient visualizer behind it. Every other destination is a button,
+      surfaced by a persistent hint bar — which is 10-foot convention that Xbox users read
+      instantly, and costs 20 epx instead of 96.
+    </p>
+  </div>
+
+  <h3>Controller map</h3>
+  <p>
+    One correction to what I told you earlier: I'd proposed <strong>Y for jump-to-Now-Playing</strong>,
+    reasoning A/B/X were taken. That's wrong — <strong>Y is the established Xbox accelerator for
+    search</strong>, and Microsoft explicitly recommends the Y glyph in the UI to signal it. Fighting
+    that costs more than it gains. Corrected map:
+  </p>
+
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>Input</th><th>Action</th><th>Why</th></tr>
+    <tr><td class="key">A</td><td>Open album / play track</td><td>Universal select</td></tr>
+    <tr><td class="key">B</td><td>Back</td><td>Universal; never rebind</td></tr>
+    <tr><td class="key">X</td><td>Play album now</td><td>Skips the detail page — the impatient path</td></tr>
+    <tr><td class="key">Y</td><td>Search</td><td>Platform convention. Full-screen, keyboard pre-opened</td></tr>
+    <tr><td class="key">LB / RB</td><td>Cycle source filter</td><td>Tab-switching convention on console</td></tr>
+    <tr><td class="key">View</td><td>Now Playing</td><td>Free, since there's no nav pane to open</td></tr>
+    <tr><td class="key">Menu</td><td>Context: queue, pick source, go to artist</td><td>Standard overflow</td></tr>
+    <tr><td class="key">D-pad / stick</td><td>XY focus</td><td>Explicitly constrained at edges — see §04</td></tr>
+  </table>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">03</span><h2>The screens</h2></div>
+
+  <div class="ctrls">
+    <span class="hint">scale</span>
+    <div class="grp" id="scaleGrp">
+      <button type="button" data-s="1">1× (epx)</button>
+      <button type="button" data-s="1.5" aria-pressed="true">1.5×</button>
+      <button type="button" data-s="2">2× (actual px)</button>
+    </div>
+    <div class="grp">
+      <button type="button" id="safeBtn" aria-pressed="false">safe area</button>
+      <button type="button" id="focusBtn" aria-pressed="true">focus visual</button>
+    </div>
+  </div>
+
+  <!-- ============ LIBRARY ============ -->
+  <div class="screen-block">
+    <div class="screen-cap">
+      <span class="tag">7a</span>
+      <span class="nm">Library</span>
+      <span class="desc">home screen · merged across sources · focus on row 2</span>
+    </div>
+    <div class="viewport">
+    <div class="stage"><div class="tv show-focus" data-screen>
+      <div class="viz" id="vizA"></div>
+      <div class="layer">
+        <div class="hdr">
+          <h4>All Music</h4>
+          <div class="chips">
+            <span class="chip on">All</span>
+            <span class="chip">Miniserver</span>
+            <span class="chip">Subsonic</span>
+            <span class="chip off-src"><span class="dot"></span>Emby</span>
+            <span class="chip">USB</span>
+          </div>
+        </div>
+
+        <div class="grid">
+          <div class="tile"><div class="art">AJ<span class="fmt">FLAC</span><span class="badge">3</span></div><div class="t">…And Justice For All</div><div class="a">Metallica</div></div>
+          <div class="tile"><div class="art">MO<span class="fmt">FLAC</span></div><div class="t">Moonmadness</div><div class="a">Camel</div></div>
+          <div class="tile"><div class="art">IW<span class="fmt">FLAC</span><span class="badge">2</span></div><div class="t">Images and Words</div><div class="a">Dream Theater</div></div>
+          <div class="tile"><div class="art">KB</div><div class="t">Kind of Blue</div><div class="a">Miles Davis</div></div>
+          <div class="tile"><div class="art">OK<span class="fmt">FLAC</span></div><div class="t">OK Computer</div><div class="a">Radiohead</div></div>
+          <div class="tile"><div class="art">SG</div><div class="t">Selling England…</div><div class="a">Genesis</div></div>
+
+          <div class="tile"><div class="art">DS<span class="fmt">FLAC</span></div><div class="t">Discovery</div><div class="a">Daft Punk</div></div>
+          <div class="tile foc"><div class="art">RM<span class="fmt">24/96</span><span class="badge">2</span></div><div class="t">Remain in Light</div><div class="a">Talking Heads</div></div>
+          <div class="tile"><div class="art">TB</div><div class="t">The Bends</div><div class="a">Radiohead</div></div>
+          <div class="tile"><div class="art">CL<span class="fmt">FLAC</span></div><div class="t">Close to the Edge</div><div class="a">Yes</div></div>
+          <div class="tile"><div class="art">AQ</div><div class="t">Aqualung</div><div class="a">Jethro Tull</div></div>
+          <div class="tile"><div class="art">RE<span class="fmt">FLAC</span></div><div class="t">Red</div><div class="a">King Crimson</div></div>
+
+          <div class="tile"><div class="art">BL</div><div class="t">Blue</div><div class="a">Joni Mitchell</div></div>
+          <div class="tile"><div class="art">HD<span class="fmt">FLAC</span></div><div class="t">Hounds of Love</div><div class="a">Kate Bush</div></div>
+          <div class="tile"><div class="art">PG</div><div class="t">Peter Gabriel III</div><div class="a">Peter Gabriel</div></div>
+          <div class="tile"><div class="art">WY<span class="fmt">FLAC</span></div><div class="t">Wish You Were Here</div><div class="a">Pink Floyd</div></div>
+          <div class="tile"><div class="art">SP</div><div class="t">Spirit of Eden</div><div class="a">Talk Talk</div></div>
+          <div class="tile"><div class="art">LP<span class="fmt">FLAC</span></div><div class="t">Loveless</div><div class="a">My Bloody Valentine</div></div>
+        </div>
+
+        <div class="scrim"></div>
+
+        <div class="np">
+          <div class="cover">AJ</div>
+          <div class="meta">
+            <div class="n1">Blackened</div>
+            <div class="n2">Metallica — …And Justice For All</div>
+            <div class="bar"><i></i></div>
+          </div>
+          <div class="spark" id="sparkA"></div>
+          <div class="tm">2:31 / 6:40</div>
+        </div>
+
+        <div class="hints">
+          <span><b class="btn-g g-a">A</b>Open</span>
+          <span><b class="btn-g g-x">X</b>Play</span>
+          <span><b class="btn-g g-y">Y</b>Search</span>
+          <span><b class="btn-g g-n">☰</b>More</span>
+          <span><b class="btn-g g-n">▤</b>Now Playing</span>
+          <span style="margin-left:auto;opacity:.6">LB / RB — switch source</span>
+        </div>
+      </div>
+      <div class="safe-ov"><div class="box"></div>
+        <div class="lab" style="left:52px;top:31px">safe 48 / 27</div>
+      </div>
+    </div></div>
+    </div>
+    <div class="anno">
+      <div><b>Merged by default</b>The chips filter; they don't navigate. Emby carries a dot — cached data shown, server unreachable.</div>
+      <div><b>Duplicate badge</b>“3” means three sources have this album. It plays the best copy and fails over silently.</div>
+      <div><b>Format tag</b>Only shown when it's worth knowing. 24/96 gets called out; plain lossy shows nothing.</div>
+      <div><b>Now Playing strip</b>Non-focusable. D-pad down from the last row does nothing — it never traps focus.</div>
+    </div>
+  </div>
+
+  <!-- ============ ALBUM ============ -->
+  <div class="screen-block">
+    <div class="screen-cap">
+      <span class="tag">7a</span>
+      <span class="nm">Album</span>
+      <span class="desc">the multi-source affordance, made concrete</span>
+    </div>
+    <div class="viewport">
+    <div class="stage"><div class="tv show-focus" data-screen>
+      <div class="viz" id="vizB"></div>
+      <div class="layer">
+        <div class="ad-hero">
+          <div class="ad-art">RM</div>
+          <div class="ad-meta">
+            <h4>Remain in Light</h4>
+            <div class="by">Talking Heads</div>
+            <div class="sub">1980 · 8 tracks · 40:07</div>
+            <div class="srcpick">
+              <span class="srcpill sel">Miniserver · FLAC 24/96</span>
+              <span class="srcpill">USB · FLAC 16/44</span>
+              <span class="srcpill gone">Subsonic · MP3 320</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="trks">
+          <div class="trk"><span class="no">1</span><span class="ti">Born Under Punches (The Heat Goes On)</span><span class="sq">24/96</span><span class="du">5:46</span></div>
+          <div class="trk foc"><span class="no">2</span><span class="ti">Crosseyed and Painless</span><span class="sq">24/96</span><span class="du">4:45</span></div>
+          <div class="trk"><span class="no">3</span><span class="ti">The Great Curve</span><span class="sq">24/96</span><span class="du">6:26</span></div>
+          <div class="trk"><span class="no">4</span><span class="ti">Once in a Lifetime</span><span class="sq">24/96</span><span class="du">4:19</span></div>
+          <div class="trk"><span class="no">5</span><span class="ti">Houses in Motion</span><span class="sq">24/96</span><span class="du">4:30</span></div>
+          <div class="trk"><span class="no">6</span><span class="ti">Seen and Not Seen</span><span class="sq">24/96</span><span class="du">3:23</span></div>
+          <div class="trk"><span class="no">7</span><span class="ti">Listening Wind</span><span class="sq">24/96</span><span class="du">4:42</span></div>
+          <div class="trk"><span class="no">8</span><span class="ti">The Overload</span><span class="sq">24/96</span><span class="du">6:16</span></div>
+        </div>
+
+        <div class="scrim"></div>
+
+        <div class="np">
+          <div class="cover">AJ</div>
+          <div class="meta">
+            <div class="n1">Blackened</div>
+            <div class="n2">Metallica — …And Justice For All</div>
+            <div class="bar"><i></i></div>
+          </div>
+          <div class="spark" id="sparkB"></div>
+          <div class="tm">2:31 / 6:40</div>
+        </div>
+
+        <div class="hints">
+          <span><b class="btn-g g-a">A</b>Play track</span>
+          <span><b class="btn-g g-x">X</b>Play album</span>
+          <span><b class="btn-g g-b">B</b>Back</span>
+          <span><b class="btn-g g-n">☰</b>Queue · Source</span>
+          <span style="margin-left:auto;opacity:.6">3 sources — playing the best copy</span>
+        </div>
+      </div>
+      <div class="safe-ov"><div class="box"></div></div>
+    </div></div>
+    </div>
+    <div class="anno">
+      <div><b>Provenance is visible</b>Three copies exist. The struck-through one is the 320 MP3 that lost the quality ranking.</div>
+      <div><b>Greyed ≠ gone</b>An unreachable or lower-ranked source stays listed. You can always override the pick.</div>
+      <div><b>Per-track quality</b>The <code>24/96</code> column is exactly the field legacy Subsonic can't report — it shows blank there, not zero.</div>
+      <div><b>Focus is a full-width row</b>27 epx tall, under the 32 epx guidance for a list row but with generous horizontal target.</div>
+    </div>
+  </div>
+
+  <!-- ============ NOW PLAYING ============ -->
+  <div class="screen-block">
+    <div class="screen-cap">
+      <span class="tag">7b</span>
+      <span class="nm">Now Playing</span>
+      <span class="desc">visualizer state 2 of 3 · 60 fps, full amplitude</span>
+    </div>
+    <div class="viewport">
+    <div class="stage"><div class="tv" data-screen>
+      <div class="viz hot" id="vizC"></div>
+      <div class="layer">
+        <div class="npf-art">RM</div>
+        <div class="npf-meta">
+          <div class="k">Now Playing · Miniserver</div>
+          <h4>Crosseyed and Painless</h4>
+          <div class="by">Talking Heads</div>
+          <div class="al">Remain in Light · 1980</div>
+          <div class="tech">
+            <span>FLAC <em>24-bit / 96 kHz</em></span>
+            <span>Direct stream</span>
+            <span>Track 2 of 8</span>
+          </div>
+        </div>
+        <div class="scrim"></div>
+        <div class="npf-bar">
+          <div class="rail"><i></i></div>
+          <div class="tms"><span>1:57</span><span>−2:48</span></div>
+        </div>
+        <div class="hints">
+          <span><b class="btn-g g-a">A</b>Pause</span>
+          <span><b class="btn-g g-x">X</b>Full screen</span>
+          <span><b class="btn-g g-b">B</b>Back</span>
+          <span style="margin-left:auto;opacity:.6">output 48 kHz — shared endpoint</span>
+        </div>
+      </div>
+      <div class="safe-ov"><div class="box"></div></div>
+    </div></div>
+    </div>
+    <div class="anno">
+      <div><b>Honest about the signal path</b>“output 48 kHz” is there because the console's audio stack resamples. Phase 2 proved it; the UI shouldn't imply bit-perfect hi-res.</div>
+      <div><b>X goes full-screen</b>State 3 drops every element on this page except the visualizer. OLED drift + auto-dim after ~10 min idle.</div>
+      <div><b>Bars are the real FFT</b>Driven by <code>SpectrumSource.Bands</code> — the tap that's already working.</div>
+    </div>
+  </div>
+
+  <!-- ============ QUICK CONNECT ============ -->
+  <div class="screen-block">
+    <div class="screen-cap">
+      <span class="tag">7c</span>
+      <span class="nm">Quick Connect</span>
+      <span class="desc">“displayed BIG”, taken literally — 92 epx</span>
+    </div>
+    <div class="viewport">
+    <div class="stage"><div class="tv" data-screen>
+      <div class="viz" id="vizD"></div>
+      <div class="layer">
+        <div class="qc">
+          <div class="k">Jellyfin · MINISERVER</div>
+          <h4>Enter this code on any signed-in device</h4>
+          <div class="code">4 7 2 9 1 6</div>
+          <div class="sub">Open Jellyfin on your phone or computer, go to Settings → Quick Connect, and enter the code. No typing on the controller.</div>
+          <div class="wait"><span class="pulse"></span>Waiting for approval…</div>
+        </div>
+        <div class="hints">
+          <span><b class="btn-g g-b">B</b>Cancel</span>
+          <span style="margin-left:auto;opacity:.6">or sign in with a password instead</span>
+        </div>
+      </div>
+      <div class="safe-ov"><div class="box"></div></div>
+    </div></div>
+    </div>
+    <div class="anno">
+      <div><b>This screen only exists if the server allows it</b><code>/QuickConnect/Enabled</code> is probed first — never offer a method that can't work.</div>
+      <div><b>The whole point is not typing</b>Controller text entry is miserable; this is the reason Quick Connect gets the loud treatment.</div>
+      <div><b>Escape hatch stays visible</b>Password sign-in is one button away, not buried.</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">04</span><h2>Focus behaviour — the part a mockup can't show</h2></div>
+  <p>
+    This is what actually determines whether the app feels good, and it's invisible in a static
+    image. Four rules, all of which need explicit code rather than XAML defaults:
+  </p>
+  <ol>
+    <li>
+      <strong>Constrain XY navigation at every boundary.</strong> Default XY focus does geometric
+      guessing and gets edges wrong. Set <code>XYFocusUp/Down/Left/Right</code> explicitly on the
+      grid, chips, and track rows.
+    </li>
+    <li>
+      <strong>Keep the focused item off the screen edge.</strong> Handle
+      <code>BringIntoViewRequested</code> on the <code>ItemsWrapGrid</code> and re-issue with
+      <code>VerticalAlignmentRatio = 0.5</code>, so focus rides in the middle band instead of
+      slamming against the top or bottom.
+    </li>
+    <li>
+      <strong>Pad the grid into the safe area.</strong> A positive
+      <code>Margin="0,27,0,27"</code> on the <code>ItemsPresenter</code> — otherwise items scroll
+      under the TV-unsafe edge while the focus rect is held inside it.
+    </li>
+    <li>
+      <strong>Make the focus visual loud.</strong> At ten feet a 2 px outline is invisible. The
+      mockups use a 3 epx accent outline plus a soft glow, a drop shadow, and a 4% scale-up. Toggle
+      it off above to see how illegible the alternative is.
+    </li>
+  </ol>
+
+  <div class="callout warn">
+    <span class="lbl">Full-bleed has a cost</span>
+    <p>
+      The ambient visualizer needs <code>SetDesiredBoundsMode(UseCoreWindow)</code> to reach the
+      screen edges. That call disables the platform's automatic safe-area protection <em>for the
+      whole app</em> — from then on every inset above is <strong>your</strong> responsibility. It is
+      the single easiest way to ship a UI that's cut off on someone's TV.
+    </p>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">05</span><h2>Mockup → XAML</h2></div>
+  <p>So the mapping is mechanical rather than interpretive:</p>
+  <div class="tbl-scroll">
+  <table>
+    <tr><th>In the mockup</th><th>XAML control</th><th>Notes</th></tr>
+    <tr><td>Album grid</td><td class="key">GridView + ItemsWrapGrid</td><td>Custom style; <code>ItemsPresenter</code> margin 0,27,0,27</td></tr>
+    <tr><td>Filter chips</td><td class="key">ListView, horizontal</td><td><code>SelectionMode=Single</code>; LB/RB move selection</td></tr>
+    <tr><td>Now Playing strip</td><td class="key">Grid</td><td><code>IsTabStop=False</code>, <code>IsHitTestVisible=False</code></td></tr>
+    <tr><td>Hint bar</td><td class="key">StackPanel</td><td>Non-focusable. Glyphs from Segoe Xbox MDL2 on console</td></tr>
+    <tr><td>Ambient visualizer</td><td class="key">Canvas or Win2D</td><td>Behind everything; render loop gated on foreground</td></tr>
+    <tr><td>Track list</td><td class="key">ListView</td><td>27 epx rows; virtualized</td></tr>
+    <tr><td>Source pills</td><td class="key">RadioButtons</td><td>Bound to <code>Album.Sources[]</code></td></tr>
+    <tr><td>Quick Connect code</td><td class="key">TextBlock</td><td>92 epx, <code>FontFamily=Consolas</code> for digit clarity</td></tr>
+    <tr><td>Xbox-only tweaks</td><td class="key">DeviceFamilyTrigger</td><td>Custom <code>StateTriggerBase</code>; keeps PC dev sane</td></tr>
+  </table>
+  </div>
+</section>
+
+<section>
+  <div class="sec-head"><span class="sec-num">06</span><h2>Open, and worth your call</h2></div>
+  <ol>
+    <li>
+      <strong>Six columns or five?</strong> Six uses the click budget exactly and shows ~2.3 rows.
+      Five gives bigger art and more visualizer showing through, but only ~1.8 rows. I went six for
+      library-scanning; five would feel more premium.
+    </li>
+    <li>
+      <strong>Does the format tag earn its place on the grid?</strong> Shown above only for lossless
+      and hi-res. It's information an audiophile wants, and it's also the kind of chrome that ages
+      badly. Easy to drop to the album page only.
+    </li>
+    <li>
+      <strong>Sort and grouping.</strong> Not designed yet, and it's the biggest gap. Alphabetical by
+      artist is the default, but “Recently Added” is what people actually use on a home server. That
+      needs the <code>DateCreated</code> field the incremental-refresh work already touches.
+    </li>
+    <li>
+      <strong>Artists view.</strong> Deliberately absent from v1 — every screen here is album-first.
+      For a FLAC library that's probably right, but say so now if it isn't.
+    </li>
+  </ol>
+</section>
+
+<div class="foot">
+  Measurements from Microsoft's <em>Designing for Xbox and TV</em> guidance. Screens drawn at
+  960 × 540 epx — 1 CSS pixel here is 1 XAML unit in the app.
+  Companion to <code>PHILOSOPHY.md</code> and <code>HANDOFF.md</code> §6, Phase 7.
+</div>
+
+</div>
+
+<script>
+  (function () {
+    var root = document.documentElement;
+
+    // scale
+    var grp = document.getElementById('scaleGrp');
+    grp.addEventListener('click', function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      Array.prototype.forEach.call(grp.querySelectorAll('button'), function (x) {
+        x.setAttribute('aria-pressed', String(x === b));
+      });
+      root.style.setProperty('--scale', b.dataset.s);
+    });
+
+    // toggles
+    function toggle(btn, cls) {
+      btn.addEventListener('click', function () {
+        var on = btn.getAttribute('aria-pressed') !== 'true';
+        btn.setAttribute('aria-pressed', String(on));
+        Array.prototype.forEach.call(document.querySelectorAll('[data-screen]'), function (tv) {
+          tv.classList.toggle(cls, on);
+        });
+      });
+    }
+    toggle(document.getElementById('safeBtn'), 'show-safe');
+    toggle(document.getElementById('focusBtn'), 'show-focus');
+
+    // deterministic pseudo-spectrum so the bars look like audio, not noise
+    function bars(el, n, seed, floor) {
+      if (!el) return;
+      var s = seed, html = '';
+      for (var i = 0; i < n; i++) {
+        s = (s * 1103515245 + 12345) & 0x7fffffff;
+        var r = (s / 0x7fffffff);
+        // log-ish falloff across the band range, like real spectrum content
+        var env = Math.pow(1 - (i / n), 0.62);
+        var h = Math.max(floor, (0.30 + r * 0.70) * env * 100);
+        html += '<i style="height:' + h.toFixed(1) + '%"></i>';
+      }
+      el.innerHTML = html;
+    }
+    bars(document.getElementById('vizA'), 56, 7, 3);
+    bars(document.getElementById('vizB'), 56, 23, 3);
+    bars(document.getElementById('vizC'), 56, 91, 4);
+    bars(document.getElementById('vizD'), 56, 41, 3);
+    bars(document.getElementById('sparkA'), 9, 5, 12);
+    bars(document.getElementById('sparkB'), 9, 5, 12);
+  })();
+</script>

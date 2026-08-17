@@ -1,0 +1,1305 @@
+<Page
+    x:Class="Lanternfish.NowPlayingPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:controls="using:Lanternfish.Controls"
+    mc:Ignorable="d"
+    Background="{StaticResource TvBackgroundBrush}">
+
+    <Page.Resources>
+        <SolidColorBrush x:Key="PlayerRibbonBrush" Color="#E621372E"/>
+        <SolidColorBrush x:Key="PlayerRibbonHoverBrush" Color="#FF315345"/>
+        <SolidColorBrush x:Key="PlayerPanelBrush" Color="#F20F1D17"/>
+        <SolidColorBrush x:Key="ConfigSelectedBrush" Color="#FF0E8588"/>
+        <SolidColorBrush x:Key="ConfigPlateBrush" Color="#AD0D1E16"/>
+
+        <Style x:Key="RibbonButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource TvInkBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontFamily" Value="Segoe MDL2 Assets"/>
+            <Setter Property="FontSize" Value="20"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="UseSystemFocusVisuals" Value="False"/>
+            <Setter Property="CornerRadius" Value="19"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="ButtonRoot" RenderTransformOrigin="0.5,0.5">
+                            <Grid.RenderTransform><ScaleTransform x:Name="ButtonScale"/></Grid.RenderTransform>
+                            <Border x:Name="HoverPlate" Background="{TemplateBinding Background}"
+                                    CornerRadius="{TemplateBinding CornerRadius}"/>
+                            <Border x:Name="FocusRing" BorderBrush="{StaticResource TvAccentBrush}"
+                                    BorderThickness="3" CornerRadius="{TemplateBinding CornerRadius}"
+                                    Opacity="0" Margin="-2"/>
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal"/>
+                                    <VisualState x:Name="PointerOver">
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="HoverPlate"
+                                                                           Storyboard.TargetProperty="Background">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource PlayerRibbonHoverBrush}"/>
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ButtonScale" Storyboard.TargetProperty="ScaleX"
+                                                             To="0.92" Duration="0:0:0.08" EnableDependentAnimation="True"/>
+                                            <DoubleAnimation Storyboard.TargetName="ButtonScale" Storyboard.TargetProperty="ScaleY"
+                                                             To="0.92" Duration="0:0:0.08" EnableDependentAnimation="True"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="ButtonRoot" Storyboard.TargetProperty="Opacity" To="0.38"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="FocusStates">
+                                    <VisualState x:Name="Focused">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="FocusRing" Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.08"/>
+                                            <DoubleAnimation Storyboard.TargetName="ButtonScale" Storyboard.TargetProperty="ScaleX"
+                                                             To="1.08" Duration="0:0:0.08" EnableDependentAnimation="True"/>
+                                            <DoubleAnimation Storyboard.TargetName="ButtonScale" Storyboard.TargetProperty="ScaleY"
+                                                             To="1.08" Duration="0:0:0.08" EnableDependentAnimation="True"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Unfocused"/>
+                                    <VisualState x:Name="PointerFocused">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="FocusRing" Storyboard.TargetProperty="Opacity" To="0.72"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- P3.6's two identity targets (album art, track-info block) are Buttons, but they are
+             CONTENT, not chrome, so they cannot use the default SDK Button template: its
+             PointerOver/Pressed visual states paint theme-resource brushes onto the template's own
+             root border, which a local Background="Transparent" cannot override (CLAUDE.md's
+             "a Setter can't override a value hardcoded inside a ControlTemplate" trap) - the album
+             art would get a system plate washed over it on hover. This template paints nothing but
+             a focus ring. It also deliberately omits RibbonButtonStyle's 1.08 focus scale: these
+             are 224-256 epx wide, and growing them would push into their neighbours and out
+             through the Viewbox. -->
+        <Style x:Key="IdentityButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="UseSystemFocusVisuals" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid>
+                            <Border Background="{TemplateBinding Background}"
+                                    CornerRadius="{TemplateBinding CornerRadius}"/>
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="{TemplateBinding VerticalContentAlignment}"/>
+                            <Border x:Name="FocusRing" BorderBrush="{StaticResource TvAccentBrush}"
+                                    BorderThickness="3" CornerRadius="{TemplateBinding CornerRadius}"
+                                    Opacity="0" Margin="-4"/>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal"/>
+                                    <VisualState x:Name="PointerOver"/>
+                                    <VisualState x:Name="Pressed"/>
+                                    <VisualState x:Name="Disabled"/>
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="FocusStates">
+                                    <VisualState x:Name="Focused">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="FocusRing" Storyboard.TargetProperty="Opacity"
+                                                             To="1" Duration="0:0:0.08"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Unfocused"/>
+                                    <VisualState x:Name="PointerFocused">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="FocusRing" Storyboard.TargetProperty="Opacity" To="0.72"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="HeroButtonStyle" TargetType="Button" BasedOn="{StaticResource RibbonButtonStyle}">
+            <Setter Property="Background" Value="{StaticResource TvInkBrush}"/>
+            <Setter Property="Foreground" Value="{StaticResource TvBackgroundBrush}"/>
+            <Setter Property="FontSize" Value="34"/>
+            <Setter Property="CornerRadius" Value="40"/>
+        </Style>
+
+        <Style x:Key="TopButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#761A2B24"/>
+            <Setter Property="Foreground" Value="{StaticResource TvInkBrush}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource TvChromeStrokeBrush}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="CornerRadius" Value="14"/>
+            <Setter Property="UseSystemFocusVisuals" Value="True"/>
+            <Setter Property="FocusVisualPrimaryBrush" Value="{StaticResource TvAccentBrush}"/>
+            <Setter Property="FocusVisualSecondaryBrush" Value="Transparent"/>
+        </Style>
+
+        <Style x:Key="BackButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource TvInkBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="UseSystemFocusVisuals" Value="True"/>
+            <Setter Property="FocusVisualPrimaryBrush" Value="{StaticResource TvAccentBrush}"/>
+            <Setter Property="FocusVisualSecondaryBrush" Value="Transparent"/>
+        </Style>
+
+        <Style x:Key="BumperButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource TvInkBrush}"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="FontFamily" Value="Segoe UI"/>
+            <Setter Property="FontSize" Value="8.5"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+            <Setter Property="UseSystemFocusVisuals" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Grid x:Name="BumperRoot" Width="{TemplateBinding Width}" Height="{TemplateBinding Height}" RenderTransformOrigin="0.5,0.5">
+                            <Grid.RenderTransform><ScaleTransform x:Name="BumperScale"/></Grid.RenderTransform>
+                            <Path x:Name="BumperPlate" Stretch="Fill" Margin="1,2,1,3"
+                                  Fill="#B01A2B24" Stroke="{StaticResource TvChromeStrokeBrush}" StrokeThickness="1"
+                                  Data="M5,1 L35,1 C37.8,1 39.5,3.7 38.6,6.3 L35.7,15 C34.9,17.4 32.7,19 30.1,19 L9.9,19 C7.3,19 5.1,17.4 4.3,15 L1.4,6.3 C0.5,3.7 2.2,1 5,1 Z"/>
+                            <Path x:Name="BumperFocus" Stretch="Fill" Margin="-1,0,-1,1" Opacity="0"
+                                  Fill="Transparent" Stroke="{StaticResource TvAccentBrush}" StrokeThickness="2.5"
+                                  Data="M5,1 L35,1 C37.8,1 39.5,3.7 38.6,6.3 L35.7,15 C34.9,17.4 32.7,19 30.1,19 L9.9,19 C7.3,19 5.1,17.4 4.3,15 L1.4,6.3 C0.5,3.7 2.2,1 5,1 Z"/>
+                            <ContentPresenter Content="{TemplateBinding Content}"
+                                              HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                              VerticalAlignment="Center" Margin="0,0,0,3"/>
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="CommonStates">
+                                    <VisualState x:Name="Normal"/>
+                                    <VisualState x:Name="PointerOver">
+                                        <Storyboard>
+                                            <ObjectAnimationUsingKeyFrames Storyboard.TargetName="BumperPlate" Storyboard.TargetProperty="Fill">
+                                                <DiscreteObjectKeyFrame KeyTime="0" Value="{StaticResource PlayerRibbonHoverBrush}"/>
+                                            </ObjectAnimationUsingKeyFrames>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Pressed">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="BumperScale" Storyboard.TargetProperty="ScaleX" To="0.92" Duration="0:0:0.08" EnableDependentAnimation="True"/>
+                                            <DoubleAnimation Storyboard.TargetName="BumperScale" Storyboard.TargetProperty="ScaleY" To="0.92" Duration="0:0:0.08" EnableDependentAnimation="True"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Disabled"/>
+                                </VisualStateGroup>
+                                <VisualStateGroup x:Name="FocusStates">
+                                    <VisualState x:Name="Focused">
+                                        <Storyboard>
+                                            <DoubleAnimation Storyboard.TargetName="BumperFocus" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.08"/>
+                                        </Storyboard>
+                                    </VisualState>
+                                    <VisualState x:Name="Unfocused"/>
+                                    <VisualState x:Name="PointerFocused"/>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="PanelButtonStyle" TargetType="Button">
+            <Setter Property="Background" Value="#FF263D33"/>
+            <Setter Property="Foreground" Value="{StaticResource TvInkBrush}"/>
+            <Setter Property="BorderBrush" Value="#555FB981"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="Padding" Value="10,6"/>
+            <Setter Property="CornerRadius" Value="5"/>
+            <Setter Property="HorizontalContentAlignment" Value="Left"/>
+            <Setter Property="UseSystemFocusVisuals" Value="True"/>
+            <Setter Property="FocusVisualPrimaryBrush" Value="{StaticResource TvAccentBrush}"/>
+            <Setter Property="FocusVisualSecondaryBrush" Value="Transparent"/>
+        </Style>
+
+        <Style x:Key="PanelIconButtonStyle" TargetType="Button" BasedOn="{StaticResource RibbonButtonStyle}">
+            <Setter Property="Background" Value="#FF263D33"/>
+            <Setter Property="BorderBrush" Value="#555FB981"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="17"/>
+            <Setter Property="FontSize" Value="16"/>
+        </Style>
+
+        <DataTemplate x:Key="QueueRowTemplate">
+            <Grid Height="34" Padding="8,0" ColumnSpacing="8"
+                  Opacity="{Binding IsPast, Converter={StaticResource BoolToPastOpacityConverter}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <StackPanel VerticalAlignment="Center">
+                    <TextBlock Text="{Binding TitleText}" FontSize="11.5" TextTrimming="CharacterEllipsis"
+                               Foreground="{Binding IsNowPlaying, Converter={StaticResource BoolToAccentOrInkBrushConverter}}"/>
+                    <TextBlock Text="{Binding ArtistText}" FontSize="9.5" Foreground="{StaticResource TvInkDimBrush}"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <TextBlock Grid.Column="1" Text="{Binding DurationText}" FontFamily="Consolas" FontSize="9.5"
+                           Foreground="{StaticResource TvInkDimBrush}" VerticalAlignment="Center"/>
+            </Grid>
+        </DataTemplate>
+
+        <Style x:Key="ConfigSegmentButtonStyle" TargetType="Button" BasedOn="{StaticResource PanelButtonStyle}">
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="FontSize" Value="10.5"/>
+        </Style>
+
+        <!-- Sits over a live visualizer inside the translucent config panel, so the plate is
+             the thing keeping the label readable: dark enough to hold white text, with a
+             brighter stroke so the control still reads as a control. -->
+        <Style x:Key="ConfigInspectorButtonStyle" TargetType="Button" BasedOn="{StaticResource PanelButtonStyle}">
+            <Setter Property="Height" Value="40"/>
+            <Setter Property="Background" Value="{StaticResource ConfigPlateBrush}"/>
+            <Setter Property="BorderBrush" Value="#7A5FB981"/>
+            <Setter Property="Padding" Value="13,0"/>
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        </Style>
+
+        <Style x:Key="ConfigModeButtonStyle" TargetType="Button" BasedOn="{StaticResource ConfigInspectorButtonStyle}">
+            <Setter Property="Height" Value="42"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        </Style>
+
+        <Style x:Key="VisualizerSceneItemStyle" TargetType="ListViewItem">
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Margin" Value="0,0,0,1"/>
+            <Setter Property="MinHeight" Value="37"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="UseSystemFocusVisuals" Value="True"/>
+            <Setter Property="FocusVisualPrimaryBrush" Value="{StaticResource TvInkBrush}"/>
+            <Setter Property="FocusVisualSecondaryBrush" Value="Transparent"/>
+        </Style>
+
+        <DataTemplate x:Key="VisualizerSceneRowTemplate">
+            <Grid Height="37" Opacity="{Binding DisabledOpacity}"
+                  AutomationProperties.Name="{Binding AccessibleName}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="3"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="116"/>
+                </Grid.ColumnDefinitions>
+                <Border Width="3" Background="{StaticResource TvAccentBrush}"
+                        Opacity="{Binding CurrentAccentOpacity}"/>
+                <controls:ShadowHost Grid.Column="1" BlurRadius="6" ShadowOpacity="1.0" OffsetY="1"
+                                     Margin="12,0,0,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding DisplayName}" FontSize="12.5"
+                               TextTrimming="CharacterEllipsis" Foreground="{StaticResource TvInkBrush}"/>
+                </controls:ShadowHost>
+                <controls:ShadowHost Grid.Column="2" BlurRadius="6" ShadowOpacity="1.0" OffsetY="1"
+                                     Margin="0,0,12,0" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding MarkerText}" FontFamily="Consolas" FontSize="9.5"
+                               CharacterSpacing="90" TextAlignment="Right" HorizontalAlignment="Right"
+                               Foreground="{StaticResource TvAccentBrush}"/>
+                </controls:ShadowHost>
+            </Grid>
+        </DataTemplate>
+    </Page.Resources>
+
+    <Grid x:Name="WindowRoot" SizeChanged="WindowRoot_SizeChanged">
+        <!-- The host is sized in code to the largest 16:9 rectangle in the window. The
+             SwapChainPanel is never placed in a Viewbox, and every overlay shares these
+             exact letterboxed bounds. -->
+        <Grid x:Name="PlayerSurfaceHost" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <SwapChainPanel x:Name="ScenePanel"/>
+            <Rectangle x:Name="SceneScrim" Visibility="Collapsed" IsHitTestVisible="False">
+                <Rectangle.Fill>
+                    <LinearGradientBrush StartPoint="0.1,0" EndPoint="0.7,1">
+                        <GradientStop Color="#A8000000" Offset="0"/>
+                        <GradientStop Color="#4F000000" Offset="0.42"/>
+                        <GradientStop Color="#B8000000" Offset="1"/>
+                    </LinearGradientBrush>
+                </Rectangle.Fill>
+            </Rectangle>
+            <!-- P3.5 OLED protection for the fully bare-scene toggle. It remains transparent
+                 until the same ten-minute idle policy used by the former fullscreen shell. -->
+            <Rectangle x:Name="BareSceneDimmer" Fill="#FF000000" Opacity="0" IsHitTestVisible="False"/>
+
+            <Viewbox Stretch="Uniform">
+                <Grid x:Name="DriftRoot" Width="960" Height="540" XYFocusKeyboardNavigation="Enabled">
+
+                    <!-- Instantiated only if native scene startup fails, so the fallback FFT
+                         never runs beside ScenePresenter's analysis path. -->
+                    <Grid x:Name="FallbackVisualizerHost" IsHitTestVisible="False"/>
+
+                    <Grid x:Name="MainLayer">
+                        <Button x:Name="BackButton" Style="{StaticResource BackButtonStyle}"
+                                HorizontalAlignment="Left" VerticalAlignment="Top" Margin="18,12,0,0"
+                                Height="29" Click="BackButton_Click" GotFocus="ActionButton_GotFocus"
+                                Tag="Go back" AutomationProperties.Name="Go back">
+                            <!-- 2026-08-16, Noah's render feedback: the system focus visual was
+                                 visibly wider than the glyph+text it surrounded, with the
+                                 content hugging the left edge. Root cause: this Grid had a
+                                 hand-tuned Width="102" that was never actually equal to the
+                                 content's real width - GamepadGlyph.Button="B" sizes ITSELF
+                                 per input mode (15 epx for the gamepad glyph, a dynamic keycap
+                                 width for the keyboard label - see GamepadGlyph.xaml.cs's
+                                 UpdateVisual), so a fixed outer Width can drift out of sync with
+                                 either one. UseSystemFocusVisuals draws its box around the
+                                 BUTTON's own rendered bounds, which is exactly this Grid's size
+                                 (Button has no explicit Width of its own) - so instead of
+                                 hand-tuning a second magic number, drop the fixed Width entirely
+                                 and let the Grid auto-size to its StackPanel content, in every
+                                 input mode, with nothing to keep in sync. -->
+                            <Grid Height="24">
+                                <StackPanel Orientation="Horizontal" Spacing="7" Margin="1,2,0,0" Opacity="0.38">
+                                    <controls:GamepadGlyph Button="B"/>
+                                    <TextBlock Text="Go Back" Foreground="#D9000000" VerticalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <controls:GamepadGlyph Button="B"/>
+                                    <TextBlock Text="Go Back" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Grid>
+                        </Button>
+
+                        <!-- N5: fixed width keeps this smaller cluster centered at x=810, the
+                             same line as TrackInfoRight and the extended ribbon below. -->
+                        <Grid Width="280" Height="29" HorizontalAlignment="Left" VerticalAlignment="Top"
+                              Margin="670,12,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="30"/>
+                                <ColumnDefinition Width="4"/>
+                                <ColumnDefinition Width="128"/>
+                                <ColumnDefinition Width="4"/>
+                                <ColumnDefinition Width="30"/>
+                                <ColumnDefinition Width="4"/>
+                                <ColumnDefinition Width="80"/>
+                            </Grid.ColumnDefinitions>
+                            <Button x:Name="PreviousSceneButton" Width="30" Height="22" Style="{StaticResource BumperButtonStyle}"
+                                    Tag="LB · Previous visualizer" AutomationProperties.Name="Previous visualizer"
+                                    AutomationProperties.HelpText="Left bumper shortcut"
+                                    GotFocus="ActionButton_GotFocus" Click="PreviousSceneButton_Click"
+                                    XYFocusLeft="{x:Bind PreviousSceneButton}" XYFocusRight="{x:Bind NextSceneButton}">
+                                <controls:GamepadGlyph Button="LeftShoulder"/>
+                            </Button>
+                            <TextBlock x:Name="VisualizerNameText" Grid.Column="2" FontSize="10.5" Foreground="{StaticResource TvInkMutedBrush}"
+                                       VerticalAlignment="Center" TextAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <Button x:Name="NextSceneButton" Grid.Column="4" Width="30" Height="22" Style="{StaticResource BumperButtonStyle}"
+                                    Tag="RB · Next visualizer" AutomationProperties.Name="Next visualizer"
+                                    AutomationProperties.HelpText="Right bumper shortcut"
+                                    GotFocus="ActionButton_GotFocus" Click="NextSceneButton_Click"
+                                    XYFocusLeft="{x:Bind PreviousSceneButton}" XYFocusRight="{x:Bind HideUiButton}">
+                                <controls:GamepadGlyph Button="RightShoulder"/>
+                            </Button>
+                            <Button x:Name="HideUiButton" Grid.Column="6" Width="80" Height="24"
+                                    Background="Transparent" BorderThickness="0" Padding="0"
+                                    Foreground="{StaticResource TvInkBrush}" UseSystemFocusVisuals="True"
+                                    FocusVisualPrimaryBrush="{StaticResource TvAccentBrush}"
+                                    FocusVisualSecondaryBrush="Transparent"
+                                    Tag="Hide UI" AutomationProperties.Name="Hide user interface"
+                                    GotFocus="ActionButton_GotFocus" Click="HideUiButton_Click"
+                                    XYFocusLeft="{x:Bind NextSceneButton}" XYFocusDown="{x:Bind GoToArtistButton}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <controls:GamepadGlyph Button="A"/>
+                                    <TextBlock Text="Hide UI" FontFamily="Segoe UI" FontSize="9.5"
+                                               Foreground="{StaticResource TvInkMutedBrush}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+
+                        <!-- N1 (2026-08-14): shrunk from 256 to 224 and dropped from top=76 to
+                             top=120 so the center (232) sits midway between the B-glyph bottom
+                             (~36) and the visualizer wand hero (center ~469), per Noah's note -
+                             at the LOW end of the accepted 232-252 band on purpose, because
+                             TrackInfoCompact below only has ~15 epx of free travel before it
+                             collides with FocusLabelText/the ribbon (see that element's comment
+                             for the arithmetic). Re-derive both numbers together if either changes.
+                             N1b (same day): left margin 38 -> 34 so the art's x-center (150 -> 146)
+                             lines up with the Visualizer ribbon group beneath it (x 8..284, center
+                             146) - was 4 epx off, per Noah's own "might already be centered" read. -->
+                        <Grid x:Name="AlbumArtHost" Width="224" Height="224" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="34,120,0,0">
+                            <Button x:Name="AlbumArtButton" Style="{StaticResource IdentityButtonStyle}"
+                                    Background="{StaticResource TvTileBgBrush}" CornerRadius="5" Tag="Album art · open album"
+                                    AutomationProperties.Name="Album artwork, open album" Click="AlbumArtButton_Click" GotFocus="IdentityTarget_GotFocus">
+                                <Grid>
+                                    <TextBlock Text="{Binding ArtMonogram}" FontSize="42" FontWeight="SemiBold" Foreground="#5CEAF2ED" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Image x:Name="ArtImage" Stretch="UniformToFill" Visibility="Collapsed"/>
+                                </Grid>
+                            </Button>
+                        </Grid>
+
+                        <!-- Keep the visualizer's common center focal point unobstructed. With no
+                             optional panel the full metadata composition uses the open right
+                             column; Queue/Lyrics replace it and reveal the compact copy below art.
+                             N1: centered on the art's new center (232) - was center 174, ~30 epx
+                             above the art and visibly misaligned. Content is ~100 epx tall, so
+                             top = 232 - 50 = 182.
+                             N1b (same day): right margin 38 -> 22 so this block's x-center (794 ->
+                             810) lines up with the extended ribbon group beneath it (x 672..948,
+                             center 810) and with LyricsButton, which was already exactly centered
+                             there - this was the real, visible 16 epx offset Noah caught by eye.
+                             Right edge lands at 938 (960 - 22), still 22 epx clear of the canvas
+                             edge; at width 256 the block sits 682..938, 10 epx inside the 276-wide
+                             group on both sides, so no narrowing is needed for this width. -->
+                        <Button x:Name="TrackInfoRight" Style="{StaticResource IdentityButtonStyle}"
+                                Width="256" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,182,22,0"
+                                CornerRadius="4" Tag="Track info · open details"
+                                AutomationProperties.Name="Track information, open details" Click="TrackInfoButton_Click" GotFocus="IdentityTarget_GotFocus">
+                        <StackPanel>
+                            <TextBlock Text="{Binding TitleText}" FontSize="23" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TvInkBrush}" TextAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" MaxLines="1"/>
+                            <TextBlock Text="{Binding ArtistText}" FontSize="17" Foreground="{StaticResource TvInkBrush}"
+                                       TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1" Margin="0,2,0,0"/>
+                            <TextBlock Text="{Binding AlbumText}" FontSize="11" Foreground="{StaticResource TvInkMutedBrush}"
+                                       TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1" Margin="0,7,0,0"/>
+                            <TextBlock Text="{Binding SourceText}" FontSize="8.5" FontFamily="Consolas"
+                                       Foreground="{StaticResource TvAccentBrush}" TextAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" MaxLines="1" Margin="0,10,0,0"/>
+                            <TextBlock Text="{Binding QualityText}" FontSize="9" FontFamily="Consolas"
+                                       Foreground="{StaticResource TvInkDimBrush}" TextAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" MaxLines="1" Margin="0,3,0,0"/>
+                        </StackPanel>
+                        </Button>
+
+                        <!-- N1: position is DERIVED from the art's new bottom edge (120+224=344),
+                             not a fixed number, so the two can't drift apart again - art bottom
+                             344 + a 4 epx gap = 348. Content is unchanged (~62 epx: title 15 +
+                             artist 12 + album 9.5/margin 1 + source-quality row 8.5/margin 3),
+                             so this block runs ~348..410. FocusLabelText's box bottom-edges at
+                             424 (Margin 0,0,0,116 on a 540-tall canvas) with its ~12.5px text
+                             sitting a little above that; the ribbon starts at 437. Both give
+                             >=14 epx of clearance below 410, inside the ~15 epx of total travel
+                             budget this constraint has (see the art Grid's comment). Reasoned,
+                             NOT render-verified - TrackInfoCompact only shows with a panel open,
+                             which the static render check can't drive (see HANDOFF).
+                             N1c: left margin 38 -> 18 centers this 256-wide block on the
+                             album art's x=146 center (18 + 128), matching Noah's overlay
+                             capture rather than leaving the song copy 20 epx to the right. -->
+                        <Button x:Name="TrackInfoCompact" Style="{StaticResource IdentityButtonStyle}"
+                                Width="256" HorizontalAlignment="Left" VerticalAlignment="Top" Margin="18,348,0,0" Visibility="Collapsed"
+                                CornerRadius="4" Tag="Track info · open details"
+                                AutomationProperties.Name="Track information, open details" Click="TrackInfoButton_Click" GotFocus="IdentityTarget_GotFocus">
+                        <StackPanel>
+                            <TextBlock Text="{Binding TitleText}" FontSize="15" FontWeight="SemiBold"
+                                       Foreground="{StaticResource TvInkBrush}" TextAlignment="Center"
+                                       TextTrimming="CharacterEllipsis" MaxLines="1"/>
+                            <TextBlock Text="{Binding ArtistText}" FontSize="12" Foreground="{StaticResource TvInkBrush}"
+                                       TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1"/>
+                            <TextBlock Text="{Binding AlbumText}" FontSize="9.5" Foreground="{StaticResource TvInkMutedBrush}"
+                                       TextAlignment="Center" TextTrimming="CharacterEllipsis" MaxLines="1" Margin="0,1,0,0"/>
+                            <StackPanel Orientation="Horizontal" Spacing="8" HorizontalAlignment="Center" Margin="0,3,0,0">
+                                <TextBlock Text="{Binding SourceText}" FontSize="8.5" FontFamily="Consolas"
+                                           Foreground="{StaticResource TvAccentBrush}" TextTrimming="CharacterEllipsis"
+                                           MaxWidth="126"/>
+                                <TextBlock Text="{Binding QualityText}" FontSize="8.5" FontFamily="Consolas"
+                                           Foreground="{StaticResource TvInkDimBrush}" TextTrimming="CharacterEllipsis"
+                                           MaxWidth="126"/>
+                            </StackPanel>
+                        </StackPanel>
+                        </Button>
+
+                        <TextBlock x:Name="PlaybackErrorText" FontSize="10.5" Foreground="#FFE0705A" TextWrapping="Wrap"
+                                   MaxWidth="760" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,338,0,0"
+                                   IsHitTestVisible="False"/>
+                        <!-- Empty, not a placeholder instruction: Opacity starts at 0 and
+                             OnLoaded now focuses PlayButton directly (2026-08-16, single-RT-
+                             press-to-pause), so RibbonButton_GotFocus's ShowFocusLabel("Play")
+                             always overwrites this before it's ever visible. -->
+                        <TextBlock x:Name="FocusLabelText" Text="" FontSize="12.5"
+                                    Foreground="{StaticResource TvInkMutedBrush}" HorizontalAlignment="Center"
+                                    VerticalAlignment="Bottom" Margin="0,0,0,116" Opacity="0"
+                                    IsHitTestVisible="False"/>
+
+                        <!-- Exact three-group P1 ribbon. Later-phase actions stay focusable so
+                             the spatial contract is complete, but report their deferred phase. -->
+                        <Canvas Height="103" VerticalAlignment="Bottom">
+                            <Border Canvas.Left="8" Canvas.Top="9" Width="276" Height="45"
+                                    Background="{StaticResource PlayerRibbonBrush}" CornerRadius="18"/>
+                            <Border Canvas.Left="294" Canvas.Top="9" Width="368" Height="45"
+                                    Background="{StaticResource PlayerRibbonBrush}" CornerRadius="18"/>
+                            <Border Canvas.Left="672" Canvas.Top="9" Width="276" Height="45"
+                                    Background="{StaticResource PlayerRibbonBrush}" CornerRadius="18"/>
+
+                            <Button x:Name="FavoritesOnlyButton" Canvas.Left="14" Canvas.Top="13" Width="38" Height="38"
+                                    Style="{StaticResource RibbonButtonStyle}"
+                                    Tag="Favorites only: off" AutomationProperties.Name="Favorites-only visualizers, off"
+                                    Click="FavoritesOnlyButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind FavoritesOnlyButton}" XYFocusRight="{x:Bind VisualizerModeButton}"
+                                    XYFocusUp="{x:Bind FavoritesOnlyButton}" XYFocusDown="{x:Bind SeekSlider}">
+                                <Grid Width="29" Height="29">
+                                    <Viewbox Width="23" Height="23" Stretch="Uniform">
+                                        <Canvas Width="24" Height="24">
+                                            <Path Stroke="{StaticResource TvInkBrush}" StrokeThickness="1.8" Fill="Transparent"
+                                                  Data="M7,10 L7,7 C7,3.8 9.1,2 12,2 C14.9,2 17,3.8 17,7 L17,10 M5,10 L19,10 L19,21 L5,21 Z"/>
+                                            <Path Fill="{StaticResource TvInkBrush}"
+                                                  Data="M12,11.8 L13.3,14.5 L16.3,14.9 L14.1,17 L14.6,20 L12,18.5 L9.4,20 L9.9,17 L7.7,14.9 L10.7,14.5 Z"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                    <Border Width="17" Height="13" CornerRadius="6.5" Background="{StaticResource TvAccentBrush}"
+                                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-4,-2">
+                                        <TextBlock x:Name="FavoritesOnlyStateBadgeText" Text="ALL" FontFamily="Consolas"
+                                                   FontSize="6.5" FontWeight="SemiBold" Foreground="{StaticResource TvBackgroundBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="VisualizerModeButton" Canvas.Left="57" Canvas.Top="13" Width="38" Height="38"
+                                    Style="{StaticResource RibbonButtonStyle}"
+                                    Tag="Visualizer change: Dynamic"
+                                    AutomationProperties.Name="Visualizer change mode, Dynamic"
+                                    Click="VisualizerModeButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind FavoritesOnlyButton}" XYFocusRight="{x:Bind VisualizerButton}"
+                                    XYFocusUp="{x:Bind VisualizerModeButton}" XYFocusDown="{x:Bind SeekSlider}">
+                                <Grid Width="30" Height="30">
+                                    <TextBlock Text="&#xE895;" FontFamily="Segoe MDL2 Assets" FontSize="20"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Border Width="15" Height="14" CornerRadius="7" Background="{StaticResource TvAccentBrush}"
+                                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-3,-2">
+                                        <TextBlock x:Name="VisualizerModeBadgeText" Text="⚡" FontFamily="Segoe UI Symbol"
+                                                   FontSize="8" FontWeight="SemiBold" Foreground="{StaticResource TvBackgroundBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="VisualizerButton" Canvas.Left="105" Canvas.Top="-8" Width="80" Height="80"
+                                    Style="{StaticResource HeroButtonStyle}" Tag="Visualizer"
+                                    AutomationProperties.Name="Visualizer"
+                                    Click="VisualizerButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind VisualizerModeButton}" XYFocusRight="{x:Bind RandomButton}"
+                                    XYFocusUp="{x:Bind VisualizerButton}" XYFocusDown="{x:Bind SeekSlider}">
+                                <Grid Width="80" Height="80">
+                                    <!-- N2 (2026-08-14): solid-fill wand + three-star composition,
+                                         adapted from the MIT-licensed "Magic Wand with Sparkles" icon
+                                         (Stash Icons by Pingback LLC, https://github.com/stash-ui/icons,
+                                         MIT license - see LICENSE-THIRD-PARTY.md). Same layout as the
+                                         source icon, redrawn as filled masses rather than outline
+                                         strokes: the outline original went soft and read as a different,
+                                         thinner icon set once measured at 48 epx next to the solid
+                                         Play/Aa heroes it sits between on this ribbon (concept sheet and
+                                         render tests: ROADMAP N2 / CHANGELOG 2026-08-14). Star sizes are
+                                         deliberately uneven - the tip star (R 6.2) is smaller than the
+                                         two flanking stars (R 7.6) - per Noah's read that the MIT
+                                         original's own proportions put the smallest star at the tip.
+                                         Replaces the previous code-native star-and-collar wand, which
+                                         read as a marker pen with a slot cut through the handle. -->
+                                    <Viewbox Width="48" Height="48" Stretch="Uniform"
+                                             HorizontalAlignment="Center" VerticalAlignment="Center">
+                                        <Canvas Width="48" Height="48">
+                                            <!-- Shaft: a rounded bar from grip to tip. -->
+                                            <Path Fill="{StaticResource TvBackgroundBrush}"
+                                                  Data="M5.88,40.88 L25.88,20.88 A3.7,3.7 0 0 1 31.12,26.12 L11.12,46.12 A3.7,3.7 0 0 1 5.88,40.88 Z"/>
+                                            <!-- Tip star - smaller of the three. -->
+                                            <Path Fill="{StaticResource TvBackgroundBrush}"
+                                                  Data="M26,4.8 Q26.93,10.07 32.2,11 Q26.93,11.93 26,17.2 Q25.07,11.93 19.8,11 Q25.07,10.07 26,4.8 Z"/>
+                                            <!-- Upper-left flanking star - larger. -->
+                                            <Path Fill="{StaticResource TvBackgroundBrush}"
+                                                  Data="M11.5,9.4 Q12.64,15.86 19.1,17 Q12.64,18.14 11.5,24.6 Q10.36,18.14 3.9,17 Q10.36,15.86 11.5,9.4 Z"/>
+                                            <!-- Lower-right flanking star - larger. -->
+                                            <Path Fill="{StaticResource TvBackgroundBrush}"
+                                                  Data="M38.5,20.9 Q39.64,27.36 46.1,28.5 Q39.64,29.64 38.5,36.1 Q37.36,29.64 30.9,28.5 Q37.36,27.36 38.5,20.9 Z"/>
+                                        </Canvas>
+                                    </Viewbox>
+                                    <controls:GamepadGlyph Button="X" HorizontalAlignment="Right"
+                                                           VerticalAlignment="Top" Margin="0,-2,-2,0"/>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="RandomButton" Canvas.Left="192" Canvas.Top="13" Width="38" Height="38"
+                                    Style="{StaticResource RibbonButtonStyle}"
+                                    Tag="Random visualizer" AutomationProperties.Name="Random visualizer, no repeats"
+                                    Click="RandomButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind VisualizerButton}" XYFocusRight="{x:Bind ArtInfoButton}"
+                                    XYFocusUp="{x:Bind RandomButton}" XYFocusDown="{x:Bind SeekSlider}">
+                                <Border Width="21" Height="21" CornerRadius="3" BorderBrush="{StaticResource TvInkBrush}"
+                                        BorderThickness="1.8">
+                                    <Grid Margin="3">
+                                        <Ellipse Width="3" Height="3" Fill="{StaticResource TvInkBrush}"
+                                                 HorizontalAlignment="Left" VerticalAlignment="Top"/>
+                                        <Ellipse Width="3" Height="3" Fill="{StaticResource TvInkBrush}"
+                                                 HorizontalAlignment="Right" VerticalAlignment="Top"/>
+                                        <Ellipse Width="3" Height="3" Fill="{StaticResource TvInkBrush}"
+                                                 HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                        <Ellipse Width="3" Height="3" Fill="{StaticResource TvInkBrush}"
+                                                 HorizontalAlignment="Left" VerticalAlignment="Bottom"/>
+                                        <Ellipse Width="3" Height="3" Fill="{StaticResource TvInkBrush}"
+                                                 HorizontalAlignment="Right" VerticalAlignment="Bottom"/>
+                                    </Grid>
+                                </Border>
+                            </Button>
+                            <Button x:Name="ArtInfoButton" Canvas.Left="238" Canvas.Top="13" Width="38" Height="38"
+                                    Style="{StaticResource RibbonButtonStyle}"
+                                    Tag="Hide artwork and track details" AutomationProperties.Name="Hide artwork and track details"
+                                    Click="ArtInfoButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind RandomButton}" XYFocusRight="{x:Bind RepeatButton}"
+                                    XYFocusUp="{x:Bind ArtInfoButton}" XYFocusDown="{x:Bind SeekSlider}">
+                                <Grid Width="26" Height="26">
+                                    <Rectangle Width="18" Height="18" RadiusX="2" RadiusY="2"
+                                               Stroke="{StaticResource TvInkBrush}" StrokeThickness="1.7"/>
+                                    <Ellipse Width="5" Height="5" Fill="{StaticResource TvInkBrush}"
+                                             HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,4,4,0"/>
+                                    <Path Stroke="{StaticResource TvInkBrush}" StrokeThickness="2.3"
+                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                          Data="M3,23 L23,3"/>
+                                </Grid>
+                            </Button>
+
+                            <Button x:Name="RepeatButton" Canvas.Left="300" Canvas.Top="13" Width="38" Height="38"
+                                    Style="{StaticResource RibbonButtonStyle}"
+                                    AutomationProperties.Name="Repeat" Click="RepeatButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind ArtInfoButton}" XYFocusRight="{x:Bind ShuffleButton}"
+                                    XYFocusUp="{x:Bind RepeatButton}" XYFocusDown="{x:Bind SeekSlider}">
+                                <Grid Width="30" Height="30">
+                                    <TextBlock Text="&#xE8EE;" FontFamily="Segoe MDL2 Assets" FontSize="19"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <Border x:Name="RepeatModeBadge" Width="14" Height="14" CornerRadius="7"
+                                            Background="{StaticResource TvAccentBrush}"
+                                            HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,-2,-2">
+                                        <TextBlock x:Name="RepeatModeBadgeText" Text="×" FontFamily="Segoe UI Symbol"
+                                                   FontSize="8" FontWeight="SemiBold" Foreground="{StaticResource TvBackgroundBrush}"
+                                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="ShuffleButton" Canvas.Left="345" Canvas.Top="13" Width="38" Height="38"
+                                    Style="{StaticResource RibbonButtonStyle}" Content="&#xE8B1;"
+                                    AutomationProperties.Name="Shuffle" Click="ShuffleButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind RepeatButton}" XYFocusRight="{x:Bind PreviousButton}"
+                                    XYFocusUp="{x:Bind ShuffleButton}" XYFocusDown="{x:Bind SeekSlider}"/>
+                            <Button x:Name="PreviousButton" Canvas.Left="390" Canvas.Top="13" Width="38" Height="38"
+                                    Style="{StaticResource RibbonButtonStyle}" Content="&#xE892;" Tag="Previous track"
+                                    AutomationProperties.Name="Previous track" Click="PreviousButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind ShuffleButton}" XYFocusRight="{x:Bind PlayButton}"
+                                    XYFocusUp="{x:Bind PreviousButton}" XYFocusDown="{x:Bind SeekSlider}"/>
+                            <Button x:Name="PlayButton" Canvas.Left="438" Canvas.Top="-8" Width="80" Height="80"
+                                    Style="{StaticResource HeroButtonStyle}" Tag="Play"
+                                    AutomationProperties.Name="Play" Click="PlayButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind PreviousButton}" XYFocusRight="{x:Bind NextButton}"
+                                    XYFocusUp="{x:Bind PlayButton}" XYFocusDown="{x:Bind SeekSlider}">
+                                <Grid Width="80" Height="80">
+                                    <TextBlock x:Name="PlayButtonGlyphText" Text="&#xE768;" FontFamily="Segoe MDL2 Assets"
+                                               FontSize="34" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <controls:GamepadGlyph Button="RightTrigger" HorizontalAlignment="Right"
+                                                           VerticalAlignment="Top" Margin="0,-3,-4,0"/>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="NextButton" Canvas.Left="525" Canvas.Top="13" Width="38" Height="38"
+                                    Style="{StaticResource RibbonButtonStyle}" Content="&#xE893;" Tag="Next track"
+                                    AutomationProperties.Name="Next track" Click="NextButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind PlayButton}" XYFocusRight="{x:Bind LikeButton}"
+                                    XYFocusUp="{x:Bind NextButton}" XYFocusDown="{x:Bind SeekSlider}"/>
+                            <Button x:Name="LikeButton" Canvas.Left="570" Canvas.Top="13" Width="38" Height="38"
+                                    Style="{StaticResource RibbonButtonStyle}"
+                                    Tag="Like" AutomationProperties.Name="Like track"
+                                    Click="LikeButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind NextButton}" XYFocusRight="{x:Bind AddButton}"
+                                    XYFocusUp="{x:Bind LikeButton}" XYFocusDown="{x:Bind SeekSlider}">
+                                <Viewbox Width="22" Height="22" Stretch="Uniform">
+                                    <!-- Fill carries the liked state; the stroke stays constant so
+                                         the shape does not appear to change size when it fills. -->
+                                    <Path x:Name="LikeGlyphPath" Width="24" Height="24" Stretch="Uniform" Fill="Transparent"
+                                          Stroke="{StaticResource TvInkBrush}" StrokeThickness="2"
+                                          StrokeLineJoin="Round"
+                                          Data="M12,21 C10,19 3,14 3,8.5 C3,5.5 5.3,3.5 8.2,3.5 C9.9,3.5 11.2,4.3 12,5.5 C12.8,4.3 14.1,3.5 15.8,3.5 C18.7,3.5 21,5.5 21,8.5 C21,14 14,19 12,21 Z"/>
+                                </Viewbox>
+                            </Button>
+                            <Button x:Name="AddButton" Canvas.Left="615" Canvas.Top="13" Width="38" Height="38"
+                                    Style="{StaticResource RibbonButtonStyle}"
+                                    Tag="Add to playlist" AutomationProperties.Name="Add to playlist"
+                                    Click="AddButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind LikeButton}" XYFocusRight="{x:Bind EqButton}"
+                                    XYFocusUp="{x:Bind AddButton}" XYFocusDown="{x:Bind SeekSlider}">
+                                <Grid Width="22" Height="22">
+                                    <Ellipse Width="20" Height="20" Stroke="{StaticResource TvInkBrush}" StrokeThickness="1.8"/>
+                                    <Rectangle Width="10" Height="2" RadiusX="1" RadiusY="1" Fill="{StaticResource TvInkBrush}"/>
+                                    <Rectangle Width="2" Height="10" RadiusX="1" RadiusY="1" Fill="{StaticResource TvInkBrush}"/>
+                                </Grid>
+                            </Button>
+
+                            <!-- Q-EQVOL, answered 2026-08-16: this slot was Volume. Master volume is
+                                 not gone - it moved INSIDE the workshop this button opens, which is
+                                 what made taking the slot safe (Noah: "a master gain on the eq also
+                                 being available would be fine"). Keeping the geometry identical is
+                                 deliberate: the ribbon's 17-control focus graph is unverified on
+                                 hardware already, and a same-size button at the same Canvas position
+                                 changes nothing in it but the label and the click target. -->
+                            <Button x:Name="EqButton" Canvas.Left="679" Canvas.Top="13" Width="38" Height="38"
+                                    Style="{StaticResource RibbonButtonStyle}" Content="&#xE9E9;"
+                                    Tag="Equalizer" AutomationProperties.Name="Equalizer and volume"
+                                    Click="EqButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind AddButton}" XYFocusRight="{x:Bind FineSeekButton}"
+                                    XYFocusUp="{x:Bind EqButton}" XYFocusDown="{x:Bind SeekSlider}"/>
+                            <Button x:Name="FineSeekButton" Canvas.Left="724" Canvas.Top="13" Width="38" Height="38"
+                                    Style="{StaticResource RibbonButtonStyle}" Tag="Fine seek"
+                                    AutomationProperties.Name="Fine seek"
+                                    Click="FineSeekButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind EqButton}" XYFocusRight="{x:Bind LyricsButton}"
+                                    XYFocusUp="{x:Bind FineSeekButton}" XYFocusDown="{x:Bind SeekSlider}">
+                                <Grid Width="24" Height="24">
+                                    <Rectangle Height="3" Width="22" RadiusX="2" RadiusY="2" Fill="{StaticResource TvInkBrush}"/>
+                                    <Ellipse Width="8" Height="8" Fill="{StaticResource TvInkBrush}" HorizontalAlignment="Right"/>
+                                </Grid>
+                            </Button>
+                            <!-- The right hero is Lyrics. Karaoke was retired 2026-08-14 (see
+                                 CLAUDE.md/spec §9): a microphone experience needs hardware, an
+                                 audio route, and timed lyric data all to line up, and none of
+                                 that is in scope. Y focuses this control; A toggles the purely
+                                 visual overlay, matching every other ribbon shortcut. -->
+                            <Button x:Name="LyricsButton" Canvas.Left="770" Canvas.Top="-8" Width="80" Height="80"
+                                    Style="{StaticResource HeroButtonStyle}" Tag="Lyrics"
+                                    AutomationProperties.Name="Lyrics"
+                                    Click="LyricsButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind FineSeekButton}" XYFocusRight="{x:Bind QueueButton}"
+                                    XYFocusUp="{x:Bind LyricsButton}" XYFocusDown="{x:Bind SeekSlider}">
+                                <Grid Width="80" Height="80">
+                                    <TextBlock Text="&#xE8D2;" FontFamily="Segoe MDL2 Assets" FontSize="39"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <controls:GamepadGlyph Button="Y" HorizontalAlignment="Right"
+                                                           VerticalAlignment="Top" Margin="0,-2,-2,0"/>
+                                </Grid>
+                            </Button>
+                            <Button x:Name="QueueButton" Canvas.Left="860" Canvas.Top="13" Width="38" Height="38"
+                                    Style="{StaticResource RibbonButtonStyle}" Content="&#xE8FD;" Tag="Queue"
+                                    AutomationProperties.Name="Queue" Click="QueueButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind LyricsButton}" XYFocusRight="{x:Bind GoToArtistButton}"
+                                    XYFocusUp="{x:Bind QueueDockList}" XYFocusDown="{x:Bind SeekSlider}"/>
+                            <Button x:Name="GoToArtistButton" Canvas.Left="905" Canvas.Top="13" Width="38" Height="38"
+                                    Style="{StaticResource RibbonButtonStyle}" Content="&#xE8D4;" Tag="Go to artist"
+                                    AutomationProperties.Name="Go to artist"
+                                    Click="GoToArtistButton_Click" GotFocus="RibbonButton_GotFocus"
+                                    XYFocusLeft="{x:Bind QueueButton}" XYFocusRight="{x:Bind GoToArtistButton}"
+                                    XYFocusUp="{x:Bind HideUiButton}" XYFocusDown="{x:Bind SeekSlider}"/>
+                        </Canvas>
+
+                        <!-- N1 follow-up (2026-08-14, Noah's live note on this render): flush against
+                             the canvas's bottom edge (0 bottom margin) read as cut off - and on a real
+                             TV, a control sitting exactly at the frame edge is a genuine overscan risk,
+                             not just an optical one. Lifted 8 epx via bottom margin only; the ribbon
+                             Canvas above (Height=103, VerticalAlignment=Bottom) is untouched, per
+                             Noah's "don't move the control bars, they're positioned just right." -->
+                        <Grid Height="18" VerticalAlignment="Bottom" Margin="20,0,20,8">
+                            <TextBlock Text="{Binding ElapsedText}" FontFamily="Consolas" FontSize="8.5"
+                                       Foreground="{StaticResource TvInkMutedBrush}" HorizontalAlignment="Left"
+                                       VerticalAlignment="Center" IsHitTestVisible="False"/>
+                            <!-- Keep the stock Slider behavior and gamepad semantics, but compress
+                                 its visual profile. The unscaled layout remains a generous hit target.
+                                 Deliberately NOT IsEnabled-bound to CanSeek: every ribbon control's
+                                 XYFocusDown points here, and UWP will not move focus to a disabled
+                                 target, so binding it dead-ends Down whenever duration is unknown.
+                                 Unavailability shows as dimming plus the focus label; the seek paths
+                                 themselves all refuse when CanSeek is false. -->
+                            <!-- The stock horizontal thumb is 8 epx wide. Inset the visual track
+                                 by its 4-epx half-width so min/max scrub positions use matching
+                                 endcaps; padding leaves the slider's full input target intact. -->
+                            <Slider x:Name="SeekSlider" Minimum="0" Maximum="1" Value="0" Width="840" Height="28"
+                                     HorizontalAlignment="Center" VerticalAlignment="Center" SmallChange="5" LargeChange="15"
+                                     ValueChanged="SeekSlider_ValueChanged"
+                                     GotFocus="SeekSlider_GotFocus" AutomationProperties.Name="Playback position"
+                                     XYFocusDown="{x:Bind SeekSlider}" Padding="4,0" RenderTransformOrigin="0.5,0.5">
+                                <Slider.RenderTransform><ScaleTransform ScaleY="0.55"/></Slider.RenderTransform>
+                            </Slider>
+                            <TextBlock Text="{Binding RemainingText}" FontFamily="Consolas" FontSize="8.5"
+                                       Foreground="{StaticResource TvInkMutedBrush}" HorizontalAlignment="Right"
+                                       VerticalAlignment="Center" IsHitTestVisible="False"/>
+                        </Grid>
+                    </Grid>
+
+                    <!-- P2 text-first configuration. Focus alone never runs a shader; A asks
+                         the one existing ScenePresenter to load the focused scene. -->
+                    <Grid x:Name="VisualizerConfigLayer" Visibility="Collapsed">
+                        <!-- Deliberately near-transparent: the scene has to stay readable while
+                             it is being configured, so legibility is carried by per-element
+                             ShadowHost halos rather than by an opaque plate. -->
+                        <Rectangle Fill="#3A07100C"/>
+                        <controls:ShadowHost BlurRadius="40" ShadowOpacity="0.8" OffsetY="12">
+                            <Border Width="864" Height="456"
+                                    BorderBrush="{StaticResource TvChromeStrokeBrush}"
+                                    BorderThickness="1" CornerRadius="8">
+                                <Border.Background>
+                                    <LinearGradientBrush StartPoint="0,0" EndPoint="0.35,1">
+                                        <GradientStop Color="#6E0A1A13" Offset="0"/>
+                                        <GradientStop Color="#5A0A1A13" Offset="0.5"/>
+                                        <GradientStop Color="#780A1A13" Offset="1"/>
+                                    </LinearGradientBrush>
+                                </Border.Background>
+                            <Grid>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="57"/>
+                                    <RowDefinition Height="1"/>
+                                    <RowDefinition Height="343"/>
+                                    <RowDefinition Height="1"/>
+                                    <RowDefinition Height="52"/>
+                                </Grid.RowDefinitions>
+                                <Grid Margin="24,0" ColumnSpacing="16">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="*"/>
+                                        <ColumnDefinition Width="Auto"/>
+                                    </Grid.ColumnDefinitions>
+                                    <controls:ShadowHost BlurRadius="7" ShadowOpacity="1.0" OffsetY="1"
+                                                         HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <TextBlock Text="VISUALIZER CONFIG" FontFamily="Consolas" FontSize="13"
+                                                   CharacterSpacing="220"
+                                                   Foreground="{StaticResource TvAccentBrush}"/>
+                                    </controls:ShadowHost>
+                                    <controls:ShadowHost Grid.Column="1" BlurRadius="7" ShadowOpacity="1.0" OffsetY="1"
+                                                         VerticalAlignment="Center">
+                                        <TextBlock x:Name="ModalSceneNameText" FontSize="13"
+                                                   Foreground="{StaticResource TvInkMutedBrush}"
+                                                   MaxWidth="330" TextTrimming="CharacterEllipsis"/>
+                                    </controls:ShadowHost>
+                                </Grid>
+
+                                <Border Grid.Row="1" Background="#385FB981"/>
+
+                                <Grid Grid.Row="2" Margin="24,10" ColumnSpacing="0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="514"/>
+                                        <ColumnDefinition Width="24"/>
+                                        <ColumnDefinition Width="276"/>
+                                    </Grid.ColumnDefinitions>
+
+                                    <Grid>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="24"/>
+                                            <RowDefinition Height="*"/>
+                                        </Grid.RowDefinitions>
+                                        <Grid>
+                                            <controls:ShadowHost BlurRadius="6" ShadowOpacity="1.0" OffsetY="1"
+                                                                 HorizontalAlignment="Left" VerticalAlignment="Center">
+                                                <TextBlock Text="SCENES" FontFamily="Consolas" FontSize="10"
+                                                           CharacterSpacing="160"
+                                                           Foreground="{StaticResource TvInkMutedBrush}"/>
+                                            </controls:ShadowHost>
+                                            <controls:ShadowHost BlurRadius="6" ShadowOpacity="1.0" OffsetY="1"
+                                                                 HorizontalAlignment="Right" VerticalAlignment="Center">
+                                                <TextBlock x:Name="SceneListHeaderText" FontFamily="Consolas" FontSize="10"
+                                                           CharacterSpacing="130"
+                                                           Foreground="{StaticResource TvInkMutedBrush}"/>
+                                            </controls:ShadowHost>
+                                        </Grid>
+                                        <ListView x:Name="VisualizerSceneList" Grid.Row="1"
+                                                  ItemsSource="{Binding VisualizerSceneRows}"
+                                                  ItemTemplate="{StaticResource VisualizerSceneRowTemplate}"
+                                                  ItemContainerStyle="{StaticResource VisualizerSceneItemStyle}"
+                                                  SelectionMode="Single" IsItemClickEnabled="True"
+                                                  ItemClick="VisualizerSceneList_ItemClick"
+                                                  GotFocus="VisualizerSceneList_GotFocus"
+                                                  ScrollViewer.VerticalScrollBarVisibility="Hidden"
+                                                  XYFocusRight="{x:Bind DynamicModeButton}"
+                                                  AutomationProperties.Name="Visualizer scenes"/>
+                                    </Grid>
+
+                                    <Border Grid.Column="1" Width="1" HorizontalAlignment="Center"
+                                            Background="#385FB981"/>
+
+                                    <Grid Grid.Column="2">
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="18"/>
+                                            <RowDefinition Height="8"/>
+                                            <RowDefinition Height="42"/>
+                                            <RowDefinition Height="10"/>
+                                            <RowDefinition Height="40"/>
+                                            <RowDefinition Height="8"/>
+                                            <RowDefinition Height="40"/>
+                                            <RowDefinition Height="8"/>
+                                            <RowDefinition Height="40"/>
+                                            <RowDefinition Height="8"/>
+                                            <RowDefinition Height="64"/>
+                                            <RowDefinition Height="*"/>
+                                        </Grid.RowDefinitions>
+                                        <controls:ShadowHost BlurRadius="6" ShadowOpacity="1.0" OffsetY="1"
+                                                             HorizontalAlignment="Left" VerticalAlignment="Center">
+                                            <TextBlock Text="AUTOMATION" FontFamily="Consolas" FontSize="10"
+                                                       CharacterSpacing="160"
+                                                       Foreground="{StaticResource TvInkMutedBrush}"/>
+                                        </controls:ShadowHost>
+                                        <Grid Grid.Row="2">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="*"/>
+                                            </Grid.ColumnDefinitions>
+                                            <Button x:Name="DynamicModeButton" Style="{StaticResource ConfigModeButtonStyle}"
+                                                    Content="Dynamic" Click="DynamicModeButton_Click"
+                                                    XYFocusLeft="{x:Bind VisualizerSceneList}"
+                                                    XYFocusRight="{x:Bind TimedModeButton}"
+                                                    XYFocusUp="{x:Bind DynamicModeButton}"
+                                                    XYFocusDown="{x:Bind ConfigFavoritesOnlyButton}"
+                                                    AutomationProperties.Name="Dynamic visualizer mode"/>
+                                            <Button x:Name="TimedModeButton" Grid.Column="1"
+                                                    Style="{StaticResource ConfigModeButtonStyle}"
+                                                    Content="Timed" Click="TimedModeButton_Click"
+                                                    XYFocusLeft="{x:Bind DynamicModeButton}"
+                                                    XYFocusRight="{x:Bind OffModeButton}"
+                                                    XYFocusUp="{x:Bind TimedModeButton}"
+                                                    XYFocusDown="{x:Bind ConfigFavoritesOnlyButton}"
+                                                    AutomationProperties.Name="Timed visualizer mode"/>
+                                            <Button x:Name="OffModeButton" Grid.Column="2"
+                                                    Style="{StaticResource ConfigModeButtonStyle}"
+                                                    Content="Off" Click="OffModeButton_Click"
+                                                    XYFocusLeft="{x:Bind TimedModeButton}"
+                                                    XYFocusRight="{x:Bind OffModeButton}"
+                                                    XYFocusUp="{x:Bind OffModeButton}"
+                                                    XYFocusDown="{x:Bind ConfigFavoritesOnlyButton}"
+                                                    AutomationProperties.Name="Automatic visualizer changes off"/>
+                                        </Grid>
+                                        <Button x:Name="ConfigFavoritesOnlyButton" Grid.Row="4"
+                                                Style="{StaticResource ConfigInspectorButtonStyle}"
+                                                XYFocusLeft="{x:Bind VisualizerSceneList}"
+                                                XYFocusUp="{x:Bind DynamicModeButton}"
+                                                XYFocusDown="{x:Bind TimedIntervalButton}"
+                                                Click="ConfigFavoritesOnlyButton_Click"/>
+                                        <Button x:Name="TimedIntervalButton" Grid.Row="6"
+                                                Style="{StaticResource ConfigInspectorButtonStyle}"
+                                                XYFocusLeft="{x:Bind VisualizerSceneList}"
+                                                XYFocusUp="{x:Bind ConfigFavoritesOnlyButton}"
+                                                XYFocusDown="{x:Bind AdvancedButton}"
+                                                Click="TimedIntervalButton_Click"/>
+                                        <Button x:Name="AdvancedButton" Grid.Row="8"
+                                                Style="{StaticResource ConfigInspectorButtonStyle}"
+                                                Content="Advanced  ⌄"
+                                                XYFocusLeft="{x:Bind VisualizerSceneList}"
+                                                XYFocusUp="{x:Bind TimedIntervalButton}"
+                                                Click="AdvancedButton_Click"/>
+                                        <StackPanel x:Name="AdvancedPanel" Grid.Row="10"
+                                                    Visibility="Collapsed" Spacing="4">
+                                            <Button x:Name="MinimumDwellButton" Height="30"
+                                                    Style="{StaticResource ConfigInspectorButtonStyle}"
+                                                    XYFocusLeft="{x:Bind VisualizerSceneList}"
+                                                    XYFocusUp="{x:Bind AdvancedButton}"
+                                                    XYFocusDown="{x:Bind SensitivityButton}"
+                                                    Click="MinimumDwellButton_Click"/>
+                                            <Button x:Name="SensitivityButton" Height="30"
+                                                    Style="{StaticResource ConfigInspectorButtonStyle}"
+                                                    XYFocusLeft="{x:Bind VisualizerSceneList}"
+                                                    XYFocusUp="{x:Bind MinimumDwellButton}"
+                                                    XYFocusDown="{x:Bind VisualizerModalCloseButton}"
+                                                    Click="SensitivityButton_Click"/>
+                                        </StackPanel>
+                                        <controls:ShadowHost Grid.Row="11" BlurRadius="6" ShadowOpacity="1.0" OffsetY="1"
+                                                             VerticalAlignment="Bottom">
+                                            <TextBlock x:Name="VisualizerWarningText"
+                                                       FontSize="9.5" LineHeight="13"
+                                                       Foreground="#FFE6C46A" TextWrapping="Wrap"
+                                                       LineStackingStrategy="BlockLineHeight"/>
+                                        </controls:ShadowHost>
+                                    </Grid>
+                                </Grid>
+
+                                <Border Grid.Row="3" Background="#385FB981"/>
+
+                                <Grid Grid.Row="4" Margin="24,0">
+                                    <StackPanel Orientation="Horizontal" Spacing="14"
+                                                HorizontalAlignment="Left" VerticalAlignment="Center">
+                                        <controls:InputHint Button="A" Label="Select / preview"/>
+                                        <controls:InputHint Button="X" Label="Favorite"/>
+                                        <controls:InputHint Button="Y" Label="Enable / disable"/>
+                                        <controls:InputHint Button="B" Label="Close"/>
+                                    </StackPanel>
+                                    <Button x:Name="VisualizerModalCloseButton" Style="{StaticResource ConfigSegmentButtonStyle}"
+                                            Background="#B20E1F17"
+                                            Width="72" Height="34" HorizontalAlignment="Right" Content="Close"
+                                            XYFocusLeft="{x:Bind VisualizerSceneList}"
+                                            AutomationProperties.Name="Close visualizer configuration"
+                                            Click="VisualizerModalCloseButton_Click"/>
+                                </Grid>
+                            </Grid>
+                            </Border>
+                        </controls:ShadowHost>
+                    </Grid>
+
+                    <!-- The EQ workshop, opened from the ribbon's EQ button (Q-EQVOL, 2026-08-16).
+                         A MODAL, not a transient, and the distinction is the reducer's: a modal
+                         closes any live transient before opening, and the workshop is a screen you
+                         work in rather than a one-knob popup you nudge and dismiss.
+
+                         ⚠ Hosts the SAME EqualizerControl as Settings, with StartExpanded - Noah's
+                         "expanded by default if jumped to from the player eq". Master volume is a
+                         row inside that control, which is what let this button take the Volume slot
+                         without deleting master volume from the app.
+
+                         Scrim is heavier than VisualizerConfigLayer's on purpose: that modal is
+                         deliberately see-through because you are configuring the scene you are
+                         looking at. Here the scene is not the subject, and fifteen band sliders need
+                         contrast more than the visualizer needs to stay visible. -->
+                    <Grid x:Name="EqualizerModalLayer" Visibility="Collapsed">
+                        <Rectangle Fill="#B207100C"/>
+                        <!-- 880 wide, up from 700 (Noah, 2026-08-16: "recenter things, expand the
+                             card... so scrollability isn't required"). The width is what makes the
+                             workshop's two-column settings block fit on one screen: at 700 the
+                             paired columns wrapped their descriptions and gave back the height the
+                             pairing was meant to save.
+
+                             ⚠ The ScrollViewer below is retained as a SAFETY NET, not as the layout.
+                             It should never scroll now, and if it starts to, that is the signal that
+                             something grew - a clipped card is the failure this replaced, and a
+                             MaxHeight without a scroller reintroduces it exactly. Do not delete it
+                             just because the current content fits. -->
+                        <Grid Width="880" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <!-- ⚠ OPAQUE backing, matching FineSeekTransientLayer's #FF102018. The
+                                 workshop's own surface is TvCardBgBrush, which is translucent - fine
+                                 in Settings, where it sits on a solid page, and unreadable here,
+                                 where the lit ribbon and a running visualizer show straight through
+                                 fifteen band sliders (real render, 2026-08-16). The scrim alone does
+                                 not fix it: the scrim is BEHIND the card, so it darkens what the
+                                 card is transparent to rather than hiding it.
+
+                                 This is not the ShadowHost case - that control's unmasked shadow is
+                                 banned over live content precisely because a solid plate defeats a
+                                 translucent panel. Here the solid plate is the point. -->
+                            <Border Background="#FF102018" CornerRadius="10"
+                                    BorderBrush="{StaticResource TvChromeStrokeBrush}" BorderThickness="1">
+                                <ScrollViewer MaxHeight="480" VerticalScrollMode="Auto"
+                                              VerticalScrollBarVisibility="Auto" HorizontalScrollMode="Disabled"
+                                              IsTabStop="False">
+                                    <controls:EqualizerControl x:Name="PlayerEqWorkshop" StartExpanded="True"
+                                                               WideLayout="True"/>
+                                </ScrollViewer>
+                            </Border>
+                            <controls:InputHint Grid.Row="1" Button="B" Label="Close"
+                                                HorizontalAlignment="Center" Margin="0,10,0,0"/>
+                        </Grid>
+                    </Grid>
+
+                    <!-- P3 transient. Reducer-owned PlayerTransient state, so B closes exactly one
+                         layer. It sits above the ribbon it was opened from but below nothing else:
+                         a modal closes a transient before opening, which the reducer enforces. -->
+                    <Grid x:Name="FineSeekTransientLayer" Visibility="Collapsed">
+                        <Rectangle Fill="#8A07100C"/>
+                        <Border Width="430" Height="176" Background="#FF102018"
+                                BorderBrush="{StaticResource TvChromeStrokeBrush}" BorderThickness="1"
+                                CornerRadius="10" HorizontalAlignment="Center" VerticalAlignment="Center">
+                            <Grid Margin="24,18">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="20"/>
+                                    <RowDefinition Height="*"/>
+                                    <RowDefinition Height="20"/>
+                                    <RowDefinition Height="40"/>
+                                </Grid.RowDefinitions>
+                                <TextBlock Text="FINE SEEK" FontFamily="Consolas" FontSize="10" CharacterSpacing="160"
+                                           Foreground="{StaticResource TvInkMutedBrush}" HorizontalAlignment="Center"/>
+                                <StackPanel Grid.Row="1" VerticalAlignment="Center" Spacing="2">
+                                    <TextBlock x:Name="FineSeekPreviewText" Text="0:00" FontFamily="Consolas"
+                                               FontSize="34" FontWeight="SemiBold" Foreground="{StaticResource TvInkBrush}"
+                                               HorizontalAlignment="Center"/>
+                                    <TextBlock x:Name="FineSeekDeltaText" FontFamily="Consolas" FontSize="11"
+                                               Foreground="{StaticResource TvAccentBrush}" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                                <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="18" HorizontalAlignment="Center">
+                                    <controls:InputHint Button="DPadLeft" SecondaryButton="DPadRight"
+                                                        ShowSecondary="True" Label="±0.5s"/>
+                                    <controls:InputHint Button="LeftShoulder" SecondaryButton="RightShoulder"
+                                                        ShowSecondary="True" Label="±5s"/>
+                                </StackPanel>
+                                <Grid Grid.Row="3" VerticalAlignment="Bottom">
+                                    <controls:InputHint Button="B" Label="Cancel" VerticalAlignment="Center"/>
+                                    <Button x:Name="FineSeekCommitButton" Style="{StaticResource ConfigSegmentButtonStyle}"
+                                            Width="104" Height="32" HorizontalAlignment="Right" Content="Seek here"
+                                            AutomationProperties.Name="Seek to previewed position"
+                                            Click="FineSeekCommitButton_Click"/>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- Platform-overlay tier: above every Player layer, and the reducer's
+                         first back priority via PlayerBackContext.HasPlatformOverlay. -->
+                    <controls:ContextMenuControl x:Name="PlayerContextMenu" Closed="PlayerContextMenu_Closed"/>
+                    <controls:TextPromptControl x:Name="PlayerNamePrompt" Closed="PlayerNamePrompt_Closed"/>
+                </Grid>
+            </Viewbox>
+
+            <!-- P3.5 overlay tier. This Canvas is a sibling of the Viewbox and SwapChainPanel,
+                 so its lyric scrim and Queue dock share the actual letterboxed scene bounds
+                 instead of painting through non-16:9 bars. NowPlayingPage sizes it from the
+                 960x540 contract after every host resize. There is still only one renderer. -->
+            <Canvas x:Name="PlayerOverlayLayer">
+                <!-- ⚠ NO ShadowHost AROUND THE PANEL. It draws an UNMASKED rectangular drop
+                     shadow behind its child (only TextBlock/Shape/Image get an alpha mask), so
+                     a 0.92-opacity black rect sat directly under this translucent border and
+                     the running scene was invisible through it - the exact "a solid plate
+                     would defeat it" failure ShadowHost's own header warns about. Readability
+                     comes from per-TextBlock shadows, which ARE masked, plus the scrim below. -->
+                <Viewbox x:Name="LyricsOverlayLayer" Visibility="Collapsed" Stretch="Fill"
+                         IsHitTestVisible="False">
+                    <Border Width="654" Height="336" Background="#59101D17" BorderBrush="#805FB981"
+                            BorderThickness="1" CornerRadius="10" Padding="28,18">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="*"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <Grid>
+                                <Grid HorizontalAlignment="Left">
+                                    <TextBlock Text="LYRICS" FontFamily="Consolas" FontSize="12"
+                                               CharacterSpacing="180" Foreground="#D9000000" Margin="1,1,0,0"/>
+                                    <TextBlock Text="LYRICS" FontFamily="Consolas" FontSize="12"
+                                               CharacterSpacing="180" Foreground="{StaticResource TvAccentBrush}"/>
+                                </Grid>
+                                <Grid HorizontalAlignment="Right">
+                                    <TextBlock Text="{Binding LyricsOverlayDetailText}" FontFamily="Consolas"
+                                               FontSize="9" CharacterSpacing="80" Foreground="#D9000000"
+                                               Margin="1,1,0,0"/>
+                                    <TextBlock Text="{Binding LyricsOverlayDetailText}" FontFamily="Consolas"
+                                               FontSize="9" CharacterSpacing="80"
+                                               Foreground="{StaticResource TvAccentBrush}"/>
+                                </Grid>
+                            </Grid>
+                            <Grid Grid.Row="1" Margin="0,4,0,8">
+                                <TextBlock Text="{Binding TitleText}" FontSize="22" FontWeight="SemiBold"
+                                           Foreground="#D9000000" TextAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" MaxLines="1" Margin="1,1,0,0"/>
+                                <TextBlock Text="{Binding TitleText}" FontSize="22" FontWeight="SemiBold"
+                                           Foreground="{StaticResource TvInkBrush}" TextAlignment="Center"
+                                           TextTrimming="CharacterEllipsis" MaxLines="1"/>
+                            </Grid>
+
+                            <!-- The lyric column. A ScrollViewer rather than hand-computed row
+                                 offsets because a wrapped lyric line has no fixed height, so
+                                 "scroll the active line to the middle" is a real layout question
+                                 the panel already knows how to answer.
+                                 ⚠ IsTabStop=False and the parent's IsHitTestVisible=False keep
+                                 the spec §8.5 invariant intact: the overlay never takes focus and
+                                 never consumes B. Every scroll here is programmatic, driven by
+                                 the page's right-stick handler or by playback position. -->
+                            <ScrollViewer x:Name="LyricsScroller" Grid.Row="2"
+                                          VerticalScrollBarVisibility="Hidden"
+                                          VerticalScrollMode="Enabled"
+                                          HorizontalScrollBarVisibility="Disabled"
+                                          HorizontalScrollMode="Disabled"
+                                          IsTabStop="False" ZoomMode="Disabled">
+                                <ItemsControl x:Name="LyricsLineHost" ItemsSource="{Binding LyricLines}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Grid>
+                                                <TextBlock Text="{Binding Text}"
+                                                           FontSize="16" LineHeight="23"
+                                                           LineStackingStrategy="BlockLineHeight"
+                                                           TextAlignment="Center" TextWrapping="Wrap"
+                                                           Margin="1,4,0,2" Foreground="#D9000000"
+                                                           FontWeight="{Binding IsActive, Converter={StaticResource LyricWeightConverter}}"/>
+                                                <TextBlock Text="{Binding Text}"
+                                                           FontSize="16" LineHeight="23"
+                                                           LineStackingStrategy="BlockLineHeight"
+                                                           TextAlignment="Center" TextWrapping="Wrap"
+                                                           Margin="0,3"
+                                                           FontWeight="{Binding IsActive, Converter={StaticResource LyricWeightConverter}}"
+                                                           Foreground="{Binding IsActive, Converter={StaticResource LyricBrushConverter}}"/>
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+
+                            <!-- Status line: doubles as the empty/loading message (the lyric
+                                 column is empty then) and as the scroll affordance once there
+                                 is something to scroll. -->
+                            <Grid Grid.Row="3">
+                                <TextBlock Text="{Binding Text, ElementName=LyricsStatusText}" FontFamily="Consolas" FontSize="9.5"
+                                           CharacterSpacing="110" TextAlignment="Center"
+                                           TextWrapping="Wrap" MaxLines="2" Margin="1,1,0,0"
+                                           Foreground="#D9000000"/>
+                                <TextBlock x:Name="LyricsStatusText" FontFamily="Consolas" FontSize="9.5"
+                                           CharacterSpacing="110" TextAlignment="Center"
+                                           TextWrapping="Wrap" MaxLines="2"
+                                           Foreground="{StaticResource TvInkDimBrush}"/>
+                            </Grid>
+                        </Grid>
+                    </Border>
+                </Viewbox>
+
+                <!-- Developer instrument (Settings → Visualizer). Scaled by a ScaleTransform
+                     rather than wrapped in a Viewbox like its two neighbours, because its height
+                     is content-driven - the tap-error row appears and disappears - and a Viewbox
+                     with Stretch="Fill" needs a definite size it would then distort. -->
+                <controls:VisualizerDebugControl x:Name="VisualizerDebugPanel" Visibility="Collapsed"
+                                                 IsHitTestVisible="False">
+                    <controls:VisualizerDebugControl.RenderTransform>
+                        <ScaleTransform x:Name="VisualizerDebugScale"/>
+                    </controls:VisualizerDebugControl.RenderTransform>
+                </controls:VisualizerDebugControl>
+
+                <Viewbox x:Name="QueueDockLayer" Visibility="Collapsed" Stretch="Fill">
+                <Border Width="320" Height="344" Background="#F20F1D17"
+                        BorderBrush="{StaticResource TvChromeStrokeBrush}" BorderThickness="1"
+                        CornerRadius="10" Padding="14">
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="24"/>
+                            <RowDefinition Height="*"/>
+                            <RowDefinition Height="22"/>
+                        </Grid.RowDefinitions>
+                        <Grid>
+                            <TextBlock Text="QUEUE" FontFamily="Consolas" FontSize="10" CharacterSpacing="160"
+                                       Foreground="{StaticResource TvInkMutedBrush}" VerticalAlignment="Center"/>
+                            <TextBlock x:Name="QueueDockCountText" FontFamily="Consolas" FontSize="9"
+                                       Foreground="{StaticResource TvInkDimBrush}" HorizontalAlignment="Right"
+                                       VerticalAlignment="Center"/>
+                        </Grid>
+                        <ListView x:Name="QueueDockList" Grid.Row="1" ItemsSource="{Binding QueueRows}"
+                                  ItemTemplate="{StaticResource QueueRowTemplate}" SelectionMode="None"
+                                  IsItemClickEnabled="True" ItemClick="QueueList_ItemClick"
+                                  AutomationProperties.Name="Playback queue"
+                                  XYFocusLeft="{x:Bind QueueDockList}" XYFocusRight="{x:Bind QueueDockList}"
+                                  XYFocusUp="{x:Bind QueueDockList}" XYFocusDown="{x:Bind QueueButton}">
+                            <ListView.ItemContainerStyle>
+                                <Style TargetType="ListViewItem">
+                                    <Setter Property="Padding" Value="0"/>
+                                    <Setter Property="Margin" Value="0,2"/>
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                </Style>
+                            </ListView.ItemContainerStyle>
+                        </ListView>
+                        <TextBlock x:Name="QueueDockEmptyText" Grid.Row="1" Visibility="Collapsed"
+                                   Text="Nothing queued yet." FontSize="13"
+                                   Foreground="{StaticResource TvInkMutedBrush}"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <StackPanel Grid.Row="2" Orientation="Horizontal" Spacing="12" VerticalAlignment="Bottom">
+                            <controls:InputHint Button="A" Label="Play"/>
+                            <controls:InputHint Button="Menu" Label="Actions"/>
+                            <controls:InputHint Button="DPadDown" Label="Controls"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                </Viewbox>
+            </Canvas>
+        </Grid>
+    </Grid>
+</Page>

@@ -1,0 +1,513 @@
+﻿<Page
+    x:Class="Lanternfish.SettingsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Lanternfish"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:vm="using:Lanternfish.ViewModels"
+    xmlns:controls="using:Lanternfish.Controls"
+    mc:Ignorable="d"
+    Background="{StaticResource TvBackgroundBrush}">
+
+    <!--
+        Phase 7c (design/ui-plan-7c-settings.html, approved 2026-08-05) - the Settings root:
+        a left category rail plus a right pane whose content
+        swaps by Visibility - NOT a nested Frame, since these categories don't justify a second
+        navigable frame's focus/back-stack complexity (the proposal doc's own §04 call).
+        Same 960x540 epx / Viewbox approach as every other page - see BrowsePage.xaml's header.
+        No ambient visualizer here, matching AlbumPage/SearchPage (§04: "ambient is behind
+        BROWSING specifically, and Settings isn't browsing").
+    -->
+    <Page.Resources>
+        <!-- Source row. Card fill (Noah approved this look) plus two refinements from the
+             second quality-audit pass (2026-08-05), both from "the number for each source and
+             'Ready' in the source list is just odd":
+             - The priority ordinal moved from a column between the name and the status to the
+               FIRST column, ahead of the kind badge - which is what Noah actually asked for
+               the first time ("you can just do 1. before the icon"); leaving it on the right
+               put two unrelated right-aligned things ("1." and "Ready") next to each other
+               with no relationship, which is what read as odd.
+             - The status gained a state-colored dot for EVERY state, not just Offline. A bare
+               word floating at the row's right edge had nothing anchoring it; a dot gives it
+               a consistent left edge and makes state scannable without reading. -->
+        <!-- Enable/disable + manual refresh (2026-08-08, design approved by Noah - see
+             HANDOFF.md's F5-pass punch list / CHANGELOG's matching entry). The ToggleSwitch
+             and refresh glyph below are IsTabStop="False" deliberately: this row already has
+             an established gamepad model (the ListViewItem itself is the one focus target;
+             X/LB/RB in SettingsPage_KeyDown act on whatever row currently has focus) and
+             turning either control into its own separately-focusable XYFocus stop would
+             fork that model into "which of N things in this row has focus" with no existing
+             controller-map button left to assign (X/LB/RB are taken, Y is reserved app-wide
+             for Search per CLAUDE.md, B is back). Both actions are reachable on a gamepad the
+             same way every other contextual action in this app is - Menu opens
+             SourceContextMenu with "Enable/Disable source" and "Refresh now" for the focused
+             row (SettingsPage.xaml.cs) - while staying directly mouse/pointer-clickable here
+             for PC/dev-box use (CLAUDE.md's "running it on the dev box" workflow). -->
+        <DataTemplate x:Key="SettingsSourceRowTemplate">
+            <Grid Height="46" Padding="14,0" ColumnSpacing="12" Background="{StaticResource TvCardBgBrush}" CornerRadius="4"
+                  Opacity="{Binding Status.State, Converter={StaticResource RefreshStateToRowOpacityConverter}}">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="30"/>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="{Binding PriorityLabel}" FontFamily="Consolas" FontSize="11"
+                           Foreground="{StaticResource TvInkDimBrush}" VerticalAlignment="Center" MinWidth="16"/>
+                <Border Grid.Column="1" Width="26" Height="26" CornerRadius="5" Background="#1AEAF2ED" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding KindBadge}" FontSize="10.5" FontWeight="Bold" Foreground="{StaticResource TvInkMutedBrush}"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Status.DisplayName}" FontSize="12.5" Foreground="{StaticResource TvInkBrush}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding KindLabel}" FontSize="10.5" Foreground="{StaticResource TvInkDimBrush}"/>
+                </StackPanel>
+                <StackPanel Grid.Column="3" Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                    <Ellipse Width="6" Height="6" VerticalAlignment="Center"
+                             Fill="{Binding Status.State, Converter={StaticResource RefreshStateToStatusBrushConverter}}"/>
+                    <TextBlock Text="{Binding Status.State, Converter={StaticResource RefreshStateToLabelConverter}}"
+                               FontSize="10.5" Foreground="{StaticResource TvInkMutedBrush}"/>
+                </StackPanel>
+                <!-- Refresh: only meaningful (and only shown) while the source is enabled - a
+                     disabled source's crawl is deliberately skipped, so a visible-but-inert
+                     refresh affordance would just invite "why didn't this do anything?". -->
+                <Button Grid.Column="4" Click="RefreshSourceButton_Click"
+                        IsTabStop="False" Width="26" Height="26" Padding="0" CornerRadius="13"
+                        Background="Transparent" BorderThickness="1" BorderBrush="#33EAF2ED"
+                        VerticalAlignment="Center"
+                        Visibility="{Binding Status.State, Converter={StaticResource RefreshStateToRefreshButtonVisibilityConverter}}">
+                    <TextBlock Text="&#x21BB;" FontSize="13" Foreground="{StaticResource TvInkMutedBrush}"
+                               LineHeight="13" LineStackingStrategy="BlockLineHeight"
+                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Button>
+                <!-- No Tag="{Binding Status.SourceId}" here - the handlers read DataContext
+                     instead (2026-08-08). Toggled fires on ANY IsOn change, including the one
+                     the binding pushes when a recycled container is rebound to a DIFFERENT
+                     source; with a Tag the handler could then act on whichever of Tag/IsOn the
+                     rebind happened to update first, i.e. disable the wrong server. Reading
+                     DataContext is correct by construction: it IS the row the container
+                     currently shows, so a rebind-fired Toggled resolves to that row carrying
+                     that row's own value, which SetSourceEnabledAsync no-ops on. -->
+                <ToggleSwitch Grid.Column="5" Toggled="SourceEnabledToggle_Toggled"
+                              IsOn="{Binding Status.State, Converter={StaticResource RefreshStateToEnabledConverter}, Mode=OneWay}"
+                              IsTabStop="False" OnContent="" OffContent="" VerticalAlignment="Center" Margin="0,0,-12,0"/>
+            </Grid>
+        </DataTemplate>
+
+        <!-- Quality-audit pass (2026-08-05): dropped the dashed-border "ghost outline" look
+             (Noah's call - "isn't the best thing I've seen") for a filled tile matching the
+             source rows' own new contrast treatment, just dimmer and with a plain solid
+             border - reads as "part of this list, but an action, not data" instead of
+             "placeholder that hasn't loaded." -->
+        <DataTemplate x:Key="SettingsAddTileTemplate">
+            <Grid Height="46" Background="#14EAF2ED" CornerRadius="4" BorderBrush="#33EAF2ED" BorderThickness="1">
+                <!-- Left margin 42 and a 26 epx circle, both matching the source rows' kind
+                     badge exactly (14 card padding + 16 ordinal column + 12 spacing = 42), so
+                     this reads as the next row of the same list rather than its own
+                     differently-indented thing (second quality-audit pass, 2026-08-05). -->
+                <StackPanel Orientation="Horizontal" Spacing="12" Margin="42,0,0,0" VerticalAlignment="Center">
+                    <Border Width="26" Height="26" CornerRadius="13" BorderThickness="1" BorderBrush="{StaticResource TvAccentBrush}">
+                        <!-- LineHeight/LineStackingStrategy (quality-audit pass, 2026-08-05):
+                             HorizontalAlignment/VerticalAlignment="Center" alone centers the
+                             TextBlock's full line box, which includes the font's default
+                             leading above/below the glyph's own ink - for a single small
+                             symbol like "+" that leftover leading is enough to visibly bias it
+                             off-center within a tight circle. Tying LineHeight to the font
+                             size with BlockLineHeight trims that leading out. -->
+                        <TextBlock Text="+" FontSize="14" FontWeight="Bold" Foreground="{StaticResource TvAccentBrush}"
+                                   LineHeight="14" LineStackingStrategy="BlockLineHeight"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="Add a source" FontSize="12.5" Foreground="{StaticResource TvInkBrush}" VerticalAlignment="Center"/>
+                </StackPanel>
+            </Grid>
+        </DataTemplate>
+
+        <local:SettingsRowTemplateSelector x:Key="SettingsRowTemplateSelector"
+                                            RowTemplate="{StaticResource SettingsSourceRowTemplate}"
+                                            AddTileTemplate="{StaticResource SettingsAddTileTemplate}"/>
+    </Page.Resources>
+
+    <Viewbox Stretch="Uniform">
+    <Grid Width="960" Height="540" Background="{StaticResource TvBackgroundBrush}" XYFocusKeyboardNavigation="Enabled">
+
+        <TextBlock Text="Settings" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource TvInkBrush}"
+                    Margin="48,30,48,0" HorizontalAlignment="Left" VerticalAlignment="Top"/>
+
+        <!-- ================= rail =================
+             Top margin 66 -> 88 (second quality-audit pass, 2026-08-05): the "Settings" title
+             above ends at roughly y=59, so 66 left a 7 epx gap - "too close", per Noah. The
+             divider and both panes below move with it to keep the row aligned. -->
+        <ListView x:Name="RailList" Margin="48,88,0,45" Width="190" HorizontalAlignment="Left" VerticalAlignment="Top"
+                  ItemsSource="{Binding CategoryOptions}"
+                  SelectedItem="{Binding SelectedCategoryOption, Mode=TwoWay}"
+                  SelectionMode="Single" IsSwipeEnabled="False"
+                  ScrollViewer.VerticalScrollBarVisibility="Disabled">
+            <!-- Quality-audit pass (2026-08-05): suppress the platform's default selected-item
+                 background fill (same fix as BrowsePage.xaml's source chips - see that
+                 ListView's own comment on why this has to live on ListView.Resources rather
+                 than a Setter) - it painted a full-tile blue rectangle over white text,
+                 fighting the rail's own left-accent-bar + accent-text selected treatment
+                 already in the DataTemplate below rather than complementing it. -->
+            <ListView.Resources>
+                <SolidColorBrush x:Key="ListViewItemBackgroundSelected" Color="Transparent"/>
+                <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPointerOver" Color="Transparent"/>
+                <SolidColorBrush x:Key="ListViewItemBackgroundSelectedPressed" Color="Transparent"/>
+            </ListView.Resources>
+            <ListView.ItemContainerStyle>
+                <Style TargetType="ListViewItem">
+                    <Setter Property="Padding" Value="0"/>
+                    <Setter Property="Margin" Value="0,0,0,4"/>
+                    <Setter Property="MinHeight" Value="40"/>
+                    <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    <Setter Property="Background" Value="Transparent"/>
+                </Style>
+            </ListView.ItemContainerStyle>
+            <ListView.ItemTemplate>
+                <DataTemplate>
+                    <Grid Height="40">
+                        <Rectangle Width="3" HorizontalAlignment="Left"
+                                   Fill="{StaticResource TvAccentBrush}"
+                                   Visibility="{Binding IsSelected, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        <TextBlock Text="{Binding DisplayName}" FontSize="13" Margin="14,0,0,0" VerticalAlignment="Center"
+                                   Foreground="{Binding IsSelected, Converter={StaticResource BoolToAccentOrMutedBrushConverter}}"/>
+                    </Grid>
+                </DataTemplate>
+            </ListView.ItemTemplate>
+        </ListView>
+
+        <!-- vertical divider between rail and pane -->
+        <Rectangle Width="1" Fill="#22EAF2ED" Margin="248,88,0,108" HorizontalAlignment="Left" IsHitTestVisible="False"/>
+
+        <!-- ================= Sources pane =================
+             Was "Sources & Library" and carried four settings cards above the list; those moved to
+             the Library pane on 2026-08-16 (Noah: "sources could just hold the source list"). What
+             that buys beyond room: this pane's gamepad map is X/LB/RB/Menu acting *on the focused
+             source row*, and SettingsPage.xaml.cs gates all three on IsSourcesSelected. With the
+             cards gone, every focusable thing on the pane is a source row, so the gate and the
+             pane's contents finally describe the same set. -->
+        <Grid Margin="274,88,48,108" VerticalAlignment="Stretch"
+              Visibility="{Binding IsSourcesSelected, Converter={StaticResource BoolToVisibilityConverter}}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Margin="2,0,2,8">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+                <TextBlock Grid.Column="0" Text="SOURCES" FontFamily="Consolas" FontSize="10" Foreground="{StaticResource TvInkDimBrush}"/>
+                <controls:InputHint Grid.Column="1" Button="LeftShoulder" SecondaryButton="RightShoulder"
+                                    ShowSecondary="True" Label="Reorder priority"/>
+            </Grid>
+
+            <ListView Grid.Row="1" x:Name="RowsListView"
+                      ItemsSource="{Binding Rows}"
+                      ItemTemplateSelector="{StaticResource SettingsRowTemplateSelector}"
+                      SelectionMode="None" IsItemClickEnabled="True" ItemClick="RowsListView_ItemClick"
+                      XYFocusLeft="{x:Bind RailList}"
+                      ScrollViewer.VerticalScrollMode="Auto">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="Padding" Value="0"/>
+                        <Setter Property="Margin" Value="0,0,0,5"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    </Style>
+                </ListView.ItemContainerStyle>
+            </ListView>
+        </Grid>
+
+        <!-- ================= Library pane =================
+             Everything that shapes what the library *shows*, regardless of which source it came
+             from. Three of these four cards were stacked above the source list until 2026-08-16;
+             the fourth ("which copy wins") came the other way, out of the Audio pane, where it had
+             only ever been an odd fit - it picks a copy of an album, it does not affect sound.
+
+             Cards (Noah: "perhaps implement comparable cards behind the togglable settings so that
+             the left anchorpoint for the switch is easier to deviate") also give each switch a real
+             right edge to align to, which the old divider-rule layout didn't. Every switch's -12
+             right margin: see App.xaml's ToggleSwitchThemeMinWidth override for why it's needed to
+             sit flush against the card's padding. -->
+        <ScrollViewer Margin="274,88,48,108" VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
+                      Visibility="{Binding IsLibrarySelected, Converter={StaticResource BoolToVisibilityConverter}}">
+            <!-- ⚠ Spacing 6 and the tightened CACHED DATA header margin below are load-bearing, not
+                 taste. At the pane's natural 8/10 the three ALBUMS cards ended at 417 epx against a
+                 432 epx band, so the next section began exactly past the fold: a screen that looks
+                 finished while hiding a control (measured on a real render, 2026-08-16). The 16 epx
+                 recovered pulls the header and a sliver of its card into view, which is the whole
+                 point - it is a scroll peek, the same device Phase G's shelves use. If a card is
+                 added here, re-measure rather than assuming the peek survived. -->
+            <StackPanel Spacing="6" Padding="0,0,0,30">
+                <TextBlock Text="ALBUMS" FontFamily="Consolas" FontSize="10" Foreground="{StaticResource TvInkDimBrush}" Margin="2,0,0,0"/>
+                <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Merge duplicate albums" FontSize="13.5" Foreground="{StaticResource TvInkBrush}"/>
+                            <TextBlock FontSize="11" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap" Margin="0,4,20,0">
+                                Combine the same album from more than one source into one tile. Turn this off to see every copy from every source, unmerged.
+                            </TextBlock>
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" IsOn="{Binding MergeDuplicates, Mode=TwoWay}"
+                                      OnContent="" OffContent="" VerticalAlignment="Center"
+                                      HorizontalAlignment="Right" Margin="0,0,-12,0"
+                                      XYFocusLeft="{x:Bind RailList}"/>
+                    </Grid>
+                </Border>
+
+                <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">
+                    <StackPanel>
+                        <TextBlock Text="Which copy wins" FontSize="13.5" Foreground="{StaticResource TvInkBrush}"/>
+                        <TextBlock Text="Choose the leading copy when the same album exists locally and on a server. Every copy remains available for failover." FontSize="11" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                        <RadioButton Content="Prefer local files" GroupName="CopyPreference" IsChecked="{Binding PreferLocalCopies, Mode=TwoWay}" FontSize="11.5" Foreground="{StaticResource TvInkBrush}" XYFocusLeft="{x:Bind RailList}"/>
+                        <RadioButton Content="Prefer highest quality" GroupName="CopyPreference" IsChecked="{Binding PreferHighestQualityCopies, Mode=TwoWay}" FontSize="11.5" Foreground="{StaticResource TvInkBrush}" Margin="0,5,0,0" XYFocusLeft="{x:Bind RailList}"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Show quality badges" FontSize="13.5" Foreground="{StaticResource TvInkBrush}"/>
+                            <TextBlock FontSize="11" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap" Margin="0,4,20,0">
+                                Label each album's grid tile Max/High/Standard/Low Quality. Turn this off if you'd rather not see a track's quality judged for you.
+                            </TextBlock>
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" IsOn="{Binding ShowQualityBadges, Mode=TwoWay}"
+                                      OnContent="" OffContent="" VerticalAlignment="Center"
+                                      HorizontalAlignment="Right" Margin="0,0,-12,0"
+                                      XYFocusLeft="{x:Bind RailList}"/>
+                    </Grid>
+                </Border>
+
+                <!-- R5 (glm-work.md §4.3). Default on (Q-ENRICH answer (a)); the disclosure line
+                     is required, not optional copy - the fetch is genuinely external. -->
+                <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Fetch missing lyrics online" FontSize="13.5" Foreground="{StaticResource TvInkBrush}"/>
+                            <TextBlock FontSize="11" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap" Margin="0,4,20,0">
+                                When your server or local files have no lyrics for a song, look it up on LRCLIB (lrclib.net) while you're viewing lyrics. Only sends the song's title, artist, and album.
+                            </TextBlock>
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" IsOn="{Binding ExternalLyricsEnabled, Mode=TwoWay}"
+                                      OnContent="" OffContent="" VerticalAlignment="Center"
+                                      HorizontalAlignment="Right" Margin="0,0,-12,0"
+                                      XYFocusLeft="{x:Bind RailList}"/>
+                    </Grid>
+                </Border>
+
+                <TextBlock Text="CACHED DATA" FontFamily="Consolas" FontSize="10" Foreground="{StaticResource TvInkDimBrush}" Margin="2,2,0,0"/>
+                <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,10">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Lyrics cache" FontSize="13.5" Foreground="{StaticResource TvInkBrush}"/>
+                            <TextBlock x:Name="LyricsCacheStatusText" Text="Clear downloaded and negative lyric results. Local sidecars are untouched."
+                                       FontSize="11" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap"
+                                       Margin="0,4,20,0"/>
+                        </StackPanel>
+                        <Button x:Name="ClearLyricsCacheButton" Grid.Column="1" Content="Clear"
+                                Width="76" Height="30" VerticalAlignment="Center"
+                                Click="ClearLyricsCacheButton_Click" XYFocusLeft="{x:Bind RailList}"/>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ================= Visualizer pane ================= -->
+        <StackPanel Margin="274,88,48,108" VerticalAlignment="Top" Spacing="8"
+                    Visibility="{Binding IsVisualizerSelected, Converter={StaticResource BoolToVisibilityConverter}}">
+            <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Smooth background visualizer (60 fps)" FontSize="13.5" Foreground="{StaticResource TvInkBrush}"/>
+                        <TextBlock FontSize="11" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap" Margin="0,4,20,0" MaxWidth="480">
+                            Doubles the rendering rate behind the browse screens. Slightly smoother; makes the console work harder and can spin the fans up, which you'll hear during quiet passages. 30 fps is recommended for a dimmed background layer.
+                        </TextBlock>
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="1" IsOn="{Binding HighFrameRate, Mode=TwoWay}"
+                                  OnContent="" OffContent="" VerticalAlignment="Center"
+                                  HorizontalAlignment="Right" Margin="0,0,-12,0"
+                                  XYFocusLeft="{x:Bind RailList}"/>
+                </Grid>
+            </Border>
+
+            <!-- A developer instrument, described honestly rather than dressed up as a feature. -->
+            <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Show visualizer debug panel" FontSize="13.5" Foreground="{StaticResource TvInkBrush}"/>
+                        <TextBlock FontSize="11" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap" Margin="0,4,20,0" MaxWidth="480">
+                            Overlays live frame rate, audio-tap health, intensity levels, loudness, and section-detection state on the Player. Intended for tuning scenes and diagnosing a visualizer that has stopped reacting.
+                        </TextBlock>
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="1" IsOn="{Binding ShowVisualizerDebugPanel, Mode=TwoWay}"
+                                  OnContent="" OffContent="" VerticalAlignment="Center"
+                                  HorizontalAlignment="Right" Margin="0,0,-12,0"
+                                  XYFocusLeft="{x:Bind RailList}"/>
+                </Grid>
+            </Border>
+        </StackPanel>
+
+        <!-- ================= Equalizer pane =================
+             Its own rail category as of 2026-08-16, not a section of Audio. The workshop is a whole
+             screen - curve preview, presets, fifteen band sliders, preamp, night mode, mono/balance
+             - and while it led the Audio pane the two streaming settings sat permanently below the
+             fold behind it. It also earns the separation on gamepad grounds: the band strip is a
+             fifteen-stop focus run with exactly two exits, and it should not be something you have
+             to traverse to reach a bitrate combo box.
+
+             ⚠ The workshop is ONE control with two intended hosts. This is host 1. The Player-ribbon
+             host is not built - see HANDOFF; Volume has deliberately NOT been relabelled. -->
+        <ScrollViewer Margin="274,88,48,108" VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
+                      Visibility="{Binding IsEqualizerSelected, Converter={StaticResource BoolToVisibilityConverter}}">
+            <StackPanel Padding="0,0,0,30">
+                <!-- StartExpanded: the compact default was right when this shared the Audio pane and
+                     had two settings queued behind it. On its own category the collapsed card fills
+                     a third of the content band and leaves the rest empty, and there is nothing
+                     below to protect - so the bands are what you get when you ask for the
+                     equalizer. The Player-ribbon host (unbuilt) is the other StartExpanded caller. -->
+                <controls:EqualizerControl x:Name="EqWorkshop" StartExpanded="True" LeftFocusTarget="{x:Bind RailList}"/>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ================= Audio pane =================
+             Streaming policy: every control here drives a decision source resolution already makes.
+             The EQ that used to lead this pane is its own category above; "which copy wins" moved
+             the other way, to Library, since it chooses a copy rather than affecting sound. -->
+        <ScrollViewer Margin="274,88,48,108" VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
+                      Visibility="{Binding IsAudioSelected, Converter={StaticResource BoolToVisibilityConverter}}">
+            <StackPanel Spacing="8" Padding="0,0,0,30">
+                <TextBlock Text="STREAMING" FontFamily="Consolas" FontSize="10" Foreground="{StaticResource TvInkDimBrush}" Margin="2,0,0,0"/>
+                <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Transcode remote playback" FontSize="13.5" Foreground="{StaticResource TvInkBrush}"/>
+                            <TextBlock Text="Converts remote streams to MP3/AAC for steadier bandwidth. Direct streaming preserves the source when Xbox can play it; unsupported Opus still transcodes safely." FontSize="11" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap" Margin="0,4,20,0"/>
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" IsOn="{Binding TranscodeRemoteAudio, Mode=TwoWay}" OnContent="" OffContent=""
+                                      VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,-12,0" XYFocusLeft="{x:Bind RailList}"/>
+                    </Grid>
+                </Border>
+                <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">
+                    <Grid>
+                        <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="120"/></Grid.ColumnDefinitions>
+                        <StackPanel Grid.Column="0">
+                            <TextBlock Text="Remote transcode bitrate cap" FontSize="13.5" Foreground="{StaticResource TvInkBrush}"/>
+                            <TextBlock Text="Used only while transcoding remote music. A lower cap needs less bandwidth; 320 kbps is the default." FontSize="11" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap" Margin="0,4,20,0"/>
+                        </StackPanel>
+                        <ComboBox Grid.Column="1" ItemsSource="{Binding RemoteBitrateOptions}" SelectedItem="{Binding RemoteBitrateKbps, Mode=TwoWay}"
+                                  HorizontalAlignment="Stretch" VerticalAlignment="Center" FontSize="11" XYFocusLeft="{x:Bind RailList}"/>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ================= Input pane =================
+             Named for the device in the user's hands, not the box running the app: a keyboard
+             is equally valid on Xbox. This category can grow with future controller/keyboard
+             preferences without burying them in Audio or Visualizer. -->
+        <StackPanel Margin="274,88,48,108" VerticalAlignment="Top" Spacing="8"
+                    Visibility="{Binding IsInputSelected, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock Text="ON-SCREEN HINTS" FontFamily="Consolas" FontSize="10"
+                       Foreground="{StaticResource TvInkDimBrush}" Margin="2,0,0,0"/>
+            <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">
+                <StackPanel>
+                    <TextBlock Text="Input glyph set" FontSize="13.5" Foreground="{StaticResource TvInkBrush}"/>
+                    <TextBlock Text="Choose the prompts that match the input you're holding. The choice is app-wide and does not change automatically."
+                               FontSize="11" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                    <RadioButton Content="Xbox controller" GroupName="InputGlyphMode"
+                                 IsChecked="{Binding UseXboxGlyphs, Mode=TwoWay}" FontSize="11.5"
+                                 Foreground="{StaticResource TvInkBrush}" XYFocusLeft="{x:Bind RailList}"/>
+                    <RadioButton Content="Keyboard" GroupName="InputGlyphMode"
+                                 IsChecked="{Binding UseKeyboardGlyphs, Mode=TwoWay}" FontSize="11.5"
+                                 Foreground="{StaticResource TvInkBrush}" Margin="0,5,0,0"
+                                 XYFocusLeft="{x:Bind RailList}"/>
+                </StackPanel>
+            </Border>
+            <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">
+                <StackPanel>
+                    <TextBlock Text="Quick switch" FontSize="13.5" Foreground="{StaticResource TvInkBrush}"/>
+                    <TextBlock Text="Ctrl+Shift+K selects Keyboard hints. Ctrl+Shift+X selects Xbox controller hints. Shortcuts stand down while typing or while a modal is open."
+                               FontSize="11" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
+        <!-- Now Playing strip (§7) - same position as every other screen's. Settings has no
+             ambient visualizer/scrollable-under-chrome content (§04: "Settings isn't
+             browsing"), so unlike BrowsePage/AlbumPage/SearchPage it needs no scrim - the flat
+             TvBackgroundBrush behind it is already fully opaque everywhere. -->
+        <!-- Source row's Menu overflow (2026-08-08) - enable/disable + manual refresh for
+             gamepad users, same control/wiring convention as PlaylistPage's EntryContextMenu. -->
+        <controls:ContextMenuControl x:Name="SourceContextMenu" Closed="SourceContextMenu_Closed"/>
+
+        <!-- Rename a source (2026-08-15). Same control the Player uses for "save queue as
+             playlist", so the text-entry + ModalOverlayState behaviour is shared rather than
+             re-derived - see TextPromptControl on why the modal state is load-bearing (without
+             it the literal "B" the user is trying to TYPE navigates the page away). -->
+        <controls:TextPromptControl x:Name="SourceNamePrompt" Closed="SourceNamePrompt_Closed"/>
+
+        <!-- ================= hint bar - non-focusable (PHILOSOPHY.md §9.2) =================
+             Quality-audit pass (2026-08-05): same 3-column Grid fix as BrowsePage.xaml's hint
+             bar, replacing the StackPanel + HorizontalAlignment="Right"+margin hack HANDOFF.md
+             flagged here specifically (its right margin had already been hand-nudged once to
+             make room for a new entry - exactly the failure mode a real right zone avoids). -->
+        <controls:BottomChromeControl Margin="48,0,48,24" VerticalAlignment="Bottom">
+            <controls:BottomChromeControl.Hints>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="18" HorizontalAlignment="Left">
+                        <controls:InputHint Button="A" Label="Open"/>
+                        <controls:InputHint Button="X" Label="Remove"
+                                            Visibility="{Binding IsSourcesSelected, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        <controls:InputHint Button="LeftShoulder" SecondaryButton="RightShoulder"
+                                            ShowSecondary="True" Label="Reorder"
+                                            Visibility="{Binding IsSourcesSelected, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                        <!-- Enable/disable + manual refresh (2026-08-08) live behind Menu's contextual
+                             overflow, same convention as every other screen - see SettingsPage.xaml.cs's
+                             OpenSourceContextMenu. -->
+                        <controls:InputHint Button="Menu" Label="Options"
+                                            Visibility="{Binding IsSourcesSelected, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                    </StackPanel>
+                    <controls:InputHint Grid.Column="1" Button="View" Label="Player" HorizontalAlignment="Center"/>
+                    <controls:InputHint Grid.Column="2" Button="B" Label="Back" HorizontalAlignment="Right"/>
+                </Grid>
+            </controls:BottomChromeControl.Hints>
+        </controls:BottomChromeControl>
+
+    </Grid>
+    </Viewbox>
+</Page>

@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Phase B (HANDOFF.md/COMBINED-PLAN.md) - the durable personal-library foundation
+    (playlists/Likes) and the track-level failover resolver, deliberately split out of the
+    classic UWP XboxMusicPlayer.csproj into its own netstandard2.0 library so it can be
+    unit-tested headless. No `Windows.*` usings belong in this project - the moment one
+    creeps in, this project stops being testable outside a packaged app host, which is the
+    whole reason it exists as a separate assembly instead of living in Core/Library
+    alongside SourceRegistry/LibraryIndex. WinRT-backed I/O (the actual
+    ApplicationData.Current.LocalFolder file access) lives in the UWP project's
+    Core/Library/PersonalLibraryBackend.cs, which implements IPersonalStoreBackend defined
+    here.
+  -->
+  <PropertyGroup>
+    <TargetFramework>netstandard2.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Lanternfish.Personal</RootNamespace>
+    <AssemblyName>Lanternfish.Personal</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!--
+      Same pinned version XboxMusicPlayer.csproj uses for its own Utf8JsonWriter/
+      JsonDocument persistence (SourceRegistry/LibraryIndex/TrackListCache) - keeping the
+      version identical means the encode/decode code in this project behaves identically
+      whether it's exercised from Lanternfish.Personal.Tests (net10.0, this package
+      restored directly) or from inside the packaged UWP app (this package resolved via the
+      ProjectReference). Never JsonSerializer - CLAUDE.md's first-listed .NET Native trap:
+      reflection-based serialization compiles fine on CoreCLR but dies under the ilc AOT
+      pass in Release, so every model in this project is hand-written with
+      Utf8JsonWriter/JsonDocument, same discipline as SourceRegistry.cs.
+    -->
+    <PackageReference Include="System.Text.Json" Version="6.0.11" />
+  </ItemGroup>
+
+</Project>

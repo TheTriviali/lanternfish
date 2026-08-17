@@ -1,0 +1,248 @@
+﻿<Page
+    x:Class="Lanternfish.SearchPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Lanternfish"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:controls="using:Lanternfish.Controls"
+    mc:Ignorable="d"
+    Background="{StaticResource TvBackgroundBrush}">
+
+    <!--
+        Phase 7a, Y button (§9.2/§9.3) - full-screen search. NO MOCKUP EXISTS FOR THIS
+        SCREEN - design/ui-plan.html's own "The screens" section covers Library/Album/Now
+        Playing/Quick Connect only. Built on the standard 10-foot-app convention instead (a
+        pre-focused search box + live-filtered results grid, the same shape Xbox's own Store
+        search uses) - flagged to Noah as an assumption to confirm, not a silent design call.
+
+        Client-side filter over MusicLibrary.Albums (already fully loaded in memory - the
+        whole point of Phase 6.5) rather than a live IMusicSource.SearchAlbumsAsync network
+        round-trip per keystroke; matches P1's "browsing never depends on the network."
+    -->
+    <Viewbox Stretch="Uniform">
+    <Grid Width="960" Height="540" Background="{StaticResource TvBackgroundBrush}" XYFocusKeyboardNavigation="Enabled">
+
+        <!-- Phase G §08 - Search is a top-level tab now, and Y still opens it from anywhere.
+             Those are not competing options: Y is the SPEED affordance (one press from any
+             screen, and the Xbox platform convention CLAUDE.md locks app-wide), the magnifier is
+             the DISCOVERY affordance (Y is invisible unless you read the hint bar, which a new
+             player does not). Same shape as Settings having a visible gear.
+
+             Activating this tab still puts focus straight in the query box - one press worse
+             than Y, and zero worse than the search-bar-on-Browse option that was considered and
+             dropped for costing vertical band in every browse subcategory. -->
+        <controls:TopNavControl x:Name="TopNav" SelectedTab="Search"
+                                Margin="48,24,48,0" VerticalAlignment="Top"/>
+
+        <!-- The shared status row, so crawl progress sits at the same y here as on Home and
+             Browse rather than jumping when you switch tabs. Empty left zone, like Home.
+             ProgressText is assigned in code-behind (this page has no view-model to bind to). -->
+        <controls:StatusRowControl x:Name="StatusRow" Margin="48,62,48,0" VerticalAlignment="Top"/>
+
+        <!-- Moved down from y 30 to clear the two rows above. The query box keeps the full
+             content width - it is this page's primary control, not chrome. -->
+        <TextBox x:Name="QueryBox" Margin="48,90,48,0" HorizontalAlignment="Stretch" VerticalAlignment="Top"
+                 FontSize="20" PlaceholderText="Search songs, artists, albums and playlists…"
+                 TextChanged="QueryBox_TextChanged"/>
+
+        <!--
+            Phase E1 (design/ui-plan-search-e1.md §4). Content starts at y 150 - the number the
+            Phase G rewrite established to clear the nav and status rows, unchanged here.
+
+            ONE outer ScrollViewer owns vertical scrolling; every inner list has
+            VerticalScrollMode="Disabled" so it measures to its content height instead of
+            competing for the gesture. That is what lets sections of different shapes - a row
+            list and a horizontal tile strip - live in one scrolling column.
+
+            Vertical budget, y150 to y450 = 300 available:
+                songs block = 15 label + 5 + (3 x 33 row) = 119
+                shelf block = 15 label + 5 + 127 + 16      = 163
+                                                    total = 282
+            So the top two sections sit above the fold and the rest scrolls. ⚠ The row height is
+            33, not the 32 an earlier draft of the design assumed - PersonalTrackRowTemplate's
+            Grid is Height="33". Re-derived from the template rather than copied from the doc,
+            per CLAUDE.md's rule about mockup numbers that encode an invariant.
+            ⚠ ARITHMETIC, NOT A MEASUREMENT - this needs checking against a real render.
+        -->
+        <ScrollViewer x:Name="ResultsScroller" Margin="48,150,48,108"
+                      Opacity="{Binding ResultsOpacity}"
+                      VerticalScrollMode="Auto" VerticalScrollBarVisibility="Auto"
+                      HorizontalScrollMode="Disabled" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Padding="0,0,0,40">
+
+                <!-- §3's hero. Appears only on a unique exact match, so when it is here it is
+                     almost certainly the answer. Text is flattened to strings on the view-model
+                     (see its own comment) rather than templated polymorphically. -->
+                <StackPanel Margin="0,0,0,16" Visibility="{Binding HasHero, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock Text="{Binding HeroLabel}" FontSize="10.5" FontWeight="SemiBold"
+                               Foreground="{StaticResource TvAccentBrush}" Margin="0,0,0,4"/>
+                    <Button x:Name="HeroButton" Click="HeroButton_Click"
+                            HorizontalAlignment="Stretch" HorizontalContentAlignment="Left"
+                            Background="{StaticResource TvCardBgBrush}" BorderThickness="0"
+                            Padding="12,7" CornerRadius="3">
+                        <StackPanel>
+                            <TextBlock Text="{Binding HeroTitle}" FontSize="14" Foreground="{StaticResource TvInkBrush}"
+                                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                            <TextBlock Text="{Binding HeroSubtitle}" FontSize="11" Foreground="{StaticResource TvInkMutedBrush}"
+                                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+
+                <ItemsControl x:Name="SectionsHost" ItemsSource="{Binding Sections}">
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <!-- No x:DataType: this template lives in a Page with its own
+                                 x:Class, but the section list is heterogeneous by design and
+                                 {Binding} is the app-wide convention anyway (CLAUDE.md). -->
+                            <StackPanel Margin="0,0,0,16">
+
+                                <Grid Height="15" Margin="0,0,0,5">
+                                    <TextBlock Text="{Binding Header}" FontSize="12.5" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TvInkBrush}" VerticalAlignment="Center"/>
+                                    <!-- Per-section overflow (§4). Expands in place - Noah's
+                                         call - so there is no new Frame destination and B does
+                                         not have to mean two different things on this page. -->
+                                    <Button Content="{Binding SeeAllText}" Click="SeeAll_Click"
+                                            Visibility="{Binding CanSeeAll, Converter={StaticResource BoolToVisibilityConverter}}"
+                                            HorizontalAlignment="Right" VerticalAlignment="Center"
+                                            Background="Transparent" BorderThickness="0" Padding="6,0"
+                                            FontSize="10.5" Foreground="{StaticResource TvAccentBrush}"/>
+                                </Grid>
+
+                                <!-- §6: one source failing must not blank the page, so this is a
+                                     line inside the section, not a replacement for it. -->
+                                <TextBlock Text="{Binding ErrorText}" FontSize="10.5" Foreground="#FFE0705A"
+                                           TextWrapping="Wrap" Margin="0,0,0,4"
+                                           Visibility="{Binding HasError, Converter={StaticResource BoolToVisibilityConverter}}"/>
+
+                                <ListView ItemsSource="{Binding Items}"
+                                          ItemTemplate="{StaticResource PersonalTrackRowTemplate}"
+                                          Visibility="{Binding ShowSongList, Converter={StaticResource BoolToVisibilityConverter}}"
+                                          SelectionMode="None" IsItemClickEnabled="True" ItemClick="SongRow_ItemClick"
+                                          Padding="0"
+                                          ScrollViewer.VerticalScrollMode="Disabled"
+                                          ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                          ScrollViewer.HorizontalScrollMode="Disabled">
+                                    <ListView.ItemContainerStyle>
+                                        <Style TargetType="ListViewItem">
+                                            <Setter Property="Padding" Value="0"/>
+                                            <Setter Property="MinHeight" Value="0"/>
+                                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                                        </Style>
+                                    </ListView.ItemContainerStyle>
+                                </ListView>
+
+                                <!-- Artists / Albums / Playlists. Same strip geometry as Home's
+                                     shelves via the shared panel + container style, so the two
+                                     cannot drift (Styles/SharedTemplates.xaml). -->
+                                <ListView ItemsSource="{Binding Items}"
+                                          ItemTemplate="{StaticResource ShelfTileTemplate}"
+                                          Visibility="{Binding ShowShelf, Converter={StaticResource BoolToVisibilityConverter}}"
+                                          Height="127" Width="864" HorizontalAlignment="Left"
+                                          Padding="0" SelectionMode="None"
+                                          IsItemClickEnabled="True" ItemClick="ShelfTile_ItemClick"
+                                          ContainerContentChanging="ShelfStrip_ContainerContentChanging"
+                                          ScrollViewer.HorizontalScrollMode="Enabled"
+                                          ScrollViewer.HorizontalScrollBarVisibility="Hidden"
+                                          ScrollViewer.VerticalScrollMode="Disabled"
+                                          ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                                          ItemsPanel="{StaticResource ShelfStripItemsPanel}"
+                                          ItemContainerStyle="{StaticResource ShelfStripItemContainerStyle}"/>
+                            </StackPanel>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- §3: no spinner below 250ms. A spinner that appears and vanishes inside a quarter
+             second reads as a glitch rather than as progress, so ShowSpinner is only set after
+             that delay - this element is not merely bound to "is a search running". -->
+        <ProgressRing IsActive="{Binding ShowSpinner}" Width="28" Height="28"
+                      HorizontalAlignment="Center" VerticalAlignment="Center"
+                      Foreground="{StaticResource TvAccentBrush}"
+                      Visibility="{Binding ShowSpinner, Converter={StaticResource BoolToVisibilityConverter}}"/>
+
+        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Width="560"
+                    Visibility="{Binding ShowEmptyPrompt, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock HorizontalAlignment="Center" Foreground="{StaticResource TvInkMutedBrush}" FontSize="13"
+                       Text="Search your library"/>
+            <StackPanel Margin="0,14,0,0" Visibility="{Binding ShowRecentQueries, Converter={StaticResource BoolToVisibilityConverter}}">
+                <TextBlock Text="RECENT SEARCHES" FontFamily="Consolas" FontSize="10" Foreground="{StaticResource TvInkDimBrush}" HorizontalAlignment="Center" Margin="0,0,0,6"/>
+                <ItemsControl ItemsSource="{Binding RecentQueries}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Spacing="8"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Content="{Binding}" Click="RecentQuery_Click" Padding="12,5" Height="28"
+                                    Background="{StaticResource TvCardBgBrush}" BorderBrush="{StaticResource TvChromeStrokeBrush}" BorderThickness="1" CornerRadius="3"
+                                    FontSize="11" Foreground="{StaticResource TvInkBrush}"/>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </StackPanel>
+            <TextBlock Text="Press X to clear a query" FontSize="11" Foreground="{StaticResource TvInkDimBrush}" HorizontalAlignment="Center" Margin="0,8,0,0"/>
+        </StackPanel>
+
+        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center"
+                   Foreground="{StaticResource TvInkMutedBrush}" FontSize="13"
+                   Text="No results found"
+                   Visibility="{Binding ShowNoResults, Converter={StaticResource BoolToVisibilityConverter}}"/>
+
+        <!-- "Play next"/"Add to queue" failure message - same pattern as BrowsePage/AlbumPage's own PlaybackErrorText. -->
+        <TextBlock x:Name="PlaybackErrorText" Foreground="#FFE0705A" FontSize="11" TextWrapping="Wrap" MaxWidth="600"
+                   Margin="48,0,48,102" VerticalAlignment="Bottom" HorizontalAlignment="Left" IsHitTestVisible="False"/>
+
+        <!-- bottom scrim - same treatment as BrowsePage (including the steepened gradient and
+             the matching 90 epx grid bottom margin above, so the scrollbar stops at the
+             strip's border line instead of crossing it - see BrowsePage.xaml's own comments). -->
+        <Rectangle HorizontalAlignment="Stretch" VerticalAlignment="Bottom" Height="168" IsHitTestVisible="False">
+            <Rectangle.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                    <GradientStop Color="#0007100C" Offset="0"/>
+                    <GradientStop Color="#FF07100C" Offset="0.36"/>
+                    <GradientStop Color="#FF07100C" Offset="1"/>
+                </LinearGradientBrush>
+            </Rectangle.Fill>
+        </Rectangle>
+
+        <!-- Now Playing strip (§7) - same position as every other screen's. -->
+        <!-- Real left/center/right zones, matching Home and Browse rather than this page's
+             previous single growing StackPanel - HANDOFF's own diagnosis of why that pattern
+             breaks the moment an entry is added or removed.
+
+             §08's small consequence, applied: "Y Search" is absent HERE and only here. Every
+             other browsing screen advertises it; on the Search page itself it would be an
+             instruction to go where you already are. -->
+        <controls:BottomChromeControl Margin="48,0,48,24" VerticalAlignment="Bottom">
+            <controls:BottomChromeControl.Hints>
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="18" HorizontalAlignment="Left">
+                        <controls:InputHint Button="A" Label="Open"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="18" HorizontalAlignment="Center">
+                        <controls:InputHint Button="X" Label="Clear query"/>
+                        <controls:InputHint Button="View" Label="Player"/>
+                        <controls:InputHint Button="Menu" Label="Options"/>
+                    </StackPanel>
+                    <controls:InputHint Grid.Column="2" Button="B" Label="Back" HorizontalAlignment="Right"/>
+                </Grid>
+            </controls:BottomChromeControl.Hints>
+        </controls:BottomChromeControl>
+
+        <!-- Result context menu (design/ui-plan-context-menu.html), last so it paints over
+             everything. Renamed from AlbumContextMenu at E1: it now serves song rows as well as
+             album tiles, and a name that says "album" would be wrong at the first glance that
+             matters. -->
+        <controls:ContextMenuControl x:Name="ResultContextMenu" Closed="ResultContextMenu_Closed"/>
+        <controls:TextPromptControl x:Name="NamePrompt" Closed="NamePrompt_Closed"/>
+
+    </Grid>
+    </Viewbox>
+</Page>

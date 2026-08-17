@@ -1,0 +1,54 @@
+<UserControl
+    x:Class="Lanternfish.Controls.NowPlayingStripControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    IsHitTestVisible="False" IsTabStop="False"
+    d:DesignWidth="864" d:DesignHeight="46">
+
+    <!--
+        PHILOSOPHY.md §7's mini-player - "a persistent, non-focusable Now Playing strip" -
+        originally built inline only on BrowsePage (Phase 7a). Extracted here (2026-08-05,
+        Noah's own observation: other screens had nothing) so the same glanceable strip can
+        sit on every browsing screen, matching §7's "persistent" wording rather than just
+        Library's. Still deliberately non-focusable/non-hit-testable (P5 - a focus trap on
+        the bottom edge of every screen would tax every navigation everywhere) and still
+        display-only, no transport buttons - SMTC/the Guide already own that (§7's own
+        reasoning, unchanged by this extraction).
+
+        Self-contained: owns its own poll timer (matches the original BrowsePage cadence),
+        starts on Loaded and stops on Unloaded, reads PlaybackEngine directly. A host page
+        needs nothing but <controls:NowPlayingStripControl/> - no ViewModel plumbing, and
+        nothing to Dispose (a Loaded/Unloaded-scoped DispatcherTimer, not a subscription on
+        an app-lifetime singleton - not the BrowsePage.ViewModel leak shape).
+
+        ⚠ PHASE I: this is no longer hosted directly by a page. It is the top row of
+        Controls/BottomChromeControl.xaml, which is why the 1 epx #22EAF2ED rule and the 8 epx
+        top padding that used to live here are GONE and the height dropped 46 -> 34. The rule
+        was the "seam" the Phase I spec deletes (it had zero space above it and 15 below); the
+        padding is now the panel's own. Don't restore either - the separation is the panel's
+        gap and its raised surface, not a line.
+    -->
+    <Grid x:Name="Root" Height="34">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="34"/>
+            <ColumnDefinition Width="11"/>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="11"/>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="11"/>
+            <ColumnDefinition Width="Auto"/>
+        </Grid.ColumnDefinitions>
+        <Border Grid.Column="0" Width="34" Height="34" Background="{StaticResource TvTileBgBrush}" CornerRadius="2"/>
+        <StackPanel Grid.Column="2" VerticalAlignment="Center">
+            <TextBlock x:Name="TitleText" FontSize="12.5" Foreground="{StaticResource TvInkBrush}"
+                       TextTrimming="CharacterEllipsis" Text="Nothing playing"/>
+            <TextBlock x:Name="SubtitleText" FontSize="11" Foreground="{StaticResource TvInkMutedBrush}"
+                       TextTrimming="CharacterEllipsis" Text="Pick an album to get started"/>
+        </StackPanel>
+        <TextBlock Grid.Column="4" x:Name="TimeText" FontSize="10.5" FontFamily="Consolas"
+                   Foreground="{StaticResource TvInkDimBrush}" VerticalAlignment="Center"/>
+    </Grid>
+</UserControl>

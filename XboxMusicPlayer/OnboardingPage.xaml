@@ -1,0 +1,74 @@
+<Page
+    x:Class="Lanternfish.OnboardingPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Lanternfish"
+    xmlns:controls="using:Lanternfish.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    Background="{StaticResource TvBackgroundBrush}">
+
+    <!--
+        Phase H (design/ui-plan-onboarding-h.md §2, screen [1]) - first-run welcome. Inherits
+        AddSourcePage's geometry verbatim per the design gate: the same vertically+horizontally
+        centered 700-wide column, the same 76-high/16-gap card list, the same bottom hint bar
+        position. See that page's own header for why this shape (rather than a pixel mockup)
+        was the design gate for Phase H - flow control is what's new here, not layout.
+
+        Only "A Select" in the hint bar, not "B Cancel" like AddSourcePage's - this page
+        consumes B and does nothing (§6.1, OnboardingPage.HandleBack): Welcome is the first
+        thing a new user sees, and there is nothing behind it but an empty Home.
+    -->
+    <Viewbox Stretch="Uniform">
+    <Grid Width="960" Height="540" Background="{StaticResource TvBackgroundBrush}" XYFocusKeyboardNavigation="Enabled">
+
+        <StackPanel Width="700" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,0,0,40">
+            <StackPanel HorizontalAlignment="Center" Margin="0,0,0,28">
+                <TextBlock Text="Welcome to Lanternfish" FontSize="26" FontWeight="SemiBold"
+                           Foreground="{StaticResource TvInkBrush}" HorizontalAlignment="Center" TextWrapping="Wrap" TextAlignment="Center"/>
+                <TextBlock Text="Add somewhere to play music from. You can add more later in Settings."
+                           FontSize="13" Foreground="{StaticResource TvInkDimBrush}" Margin="0,5,0,0" HorizontalAlignment="Center"/>
+            </StackPanel>
+
+            <ListView x:Name="CardListView" Width="700" HorizontalAlignment="Center"
+                      SelectionMode="None" IsItemClickEnabled="True" ItemClick="CardListView_ItemClick">
+                <ListView.ItemContainerStyle>
+                    <Style TargetType="ListViewItem">
+                        <Setter Property="Padding" Value="0"/>
+                        <Setter Property="Margin" Value="0,0,0,16"/>
+                        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                    </Style>
+                </ListView.ItemContainerStyle>
+                <ListView.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Height="76" Padding="22,0" ColumnSpacing="18" Background="#0DEAF2ED">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="40"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Grid.Column="0" Width="40" Height="40" CornerRadius="7" Background="#1AEAF2ED" VerticalAlignment="Center">
+                                <!-- Per-item brush, bound on the element rather than set from an
+                                     ItemContainerStyle - UWP's Setter.Value does not accept a
+                                     {Binding} (CLAUDE.md), so per-item visual state has to come
+                                     through the template's own bindings. -->
+                                <TextBlock Text="{Binding Badge}" FontSize="16" FontWeight="Bold" Foreground="{Binding BadgeBrush}"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Title}" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TvInkBrush}"/>
+                                <TextBlock Text="{Binding Description}" FontSize="12" Foreground="{StaticResource TvInkDimBrush}" Margin="0,4,0,0"/>
+                            </StackPanel>
+                        </Grid>
+                    </DataTemplate>
+                </ListView.ItemTemplate>
+            </ListView>
+        </StackPanel>
+
+        <StackPanel Orientation="Horizontal" Spacing="18" Margin="48,0,48,24" VerticalAlignment="Bottom" IsHitTestVisible="False">
+            <controls:InputHint Button="A" Label="Select"/>
+        </StackPanel>
+
+    </Grid>
+    </Viewbox>
+</Page>

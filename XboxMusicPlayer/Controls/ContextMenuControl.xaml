@@ -1,0 +1,113 @@
+<UserControl
+    x:Class="Lanternfish.Controls.ContextMenuControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:local="using:Lanternfish.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d">
+
+    <!--
+        design/ui-plan-context-menu.html (2026-08-05, approved with Settings pulled back out
+        to a gear icon - see BrowsePage.xaml). Shared across BrowsePage/SearchPage (album context)
+        and AlbumPage (track context) - the same self-contained shape
+        Controls/NowPlayingStripControl.xaml established for "one widget, hosted on every
+        screen that needs it." Centered card, fixed position - deliberately NOT anchored to
+        the focused tile/row's on-screen position (see the mockup's own reasoning: that would
+        need real per-item coordinate math for something that could be anywhere in a
+        scrolling grid/list). Fills its host page's whole 960x540 canvas so the scrim can
+        cover everything; the host page just drops <controls:ContextMenuControl/> in with no
+        Margin, same layer as everything else.
+
+        Deliberately self-contained: owns its own "A Select / B Cancel" hint footer instead
+        of asking each host page to swap its own separate hint bar (the way NowPlayingPage's
+        queue panel does) - three host pages doing that would mean tripling the two-hint-bars
+        pattern for no real benefit, since the hint text here never varies by host page.
+
+        No custom "focused" visual on the item template - unlike the queue panel's rows
+        (which need to show "now playing" as separate, persistent state from "gamepad-
+        focused"), a plain action list has nothing to distinguish beyond focus itself, so
+        this relies on the platform's own default Xbox gamepad focus visual, same as every
+        other simple list in the app (Settings' rail, Album's track rows) already does.
+    -->
+    <Grid x:Name="Root" Visibility="Collapsed">
+        <Rectangle Fill="{StaticResource TvDimScrimBrush}"/>
+
+        <Border Width="300" Background="#FF0D1713" BorderThickness="1" BorderBrush="#29EAF2ED"
+                CornerRadius="4" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <StackPanel>
+                <StackPanel Margin="18,16,18,12">
+                    <TextBlock x:Name="TitleText" FontSize="14" FontWeight="SemiBold"
+                               Foreground="{StaticResource TvInkBrush}" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="SubtitleText" FontSize="11" Foreground="{StaticResource TvInkDimBrush}"
+                               Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <Rectangle Height="1" Fill="#24EAF2ED" Margin="0,0,0,6"/>
+
+                <!-- MaxHeight is load-bearing, not cosmetic: an un-capped ListView inside a
+                     StackPanel sizes to its content (auto-height), so its internal ScrollViewer
+                     never engages - every item just lays out, the Border (centered, fixed
+                     position) grows past the 540-tall canvas, and D-pad Down silently moves
+                     focus into rows that are off-canvas with nothing scrolling to follow it.
+                     Invisible with this control's original short lists (2-6 items); found when
+                     the visualizer picker's 70-scene list "ain't scrollin down with dpad"
+                     (Noah, 2026-08-09). 320 leaves room for the header/divider/footer within the
+                     canvas's vertical margin at the Border's centered position - see this
+                     control's own header for that layout. -->
+                <ListView x:Name="ItemsListView" Margin="8,0,8,8" MaxHeight="320"
+                          SelectionMode="None" IsItemClickEnabled="True" ItemClick="ItemsListView_ItemClick"
+                          ContainerContentChanging="ItemsListView_ContainerContentChanging">
+                    <ListView.ItemContainerStyle>
+                        <Style TargetType="ListViewItem">
+                            <Setter Property="Padding" Value="0"/>
+                            <Setter Property="Margin" Value="0,1"/>
+                            <Setter Property="MinHeight" Value="0"/>
+                            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+                        </Style>
+                    </ListView.ItemContainerStyle>
+                    <ListView.ItemTemplate>
+                        <DataTemplate>
+                            <!-- Two mutually exclusive rows in one template rather than a
+                                 DataTemplateSelector: the difference is a caption vs. a command
+                                 label, not a different shape, and a selector would be a second
+                                 file plus a resource key for four lines of XAML. Section rows
+                                 are made non-focusable in code-behind (see
+                                 ItemsListView_ContainerContentChanging) - a Setter cannot do it,
+                                 because UWP's Setter.Value does not accept a {Binding}. -->
+                            <Grid>
+                                <!-- A disabled action keeps its row and its position so the
+                                     menu's shape is stable across rows; only its ink dims.
+                                     Focus skipping is the code-behind's job (a Setter cannot
+                                     bind), so this is purely the visual half. -->
+                                <Grid Height="34" Padding="10,0"
+                                      Visibility="{Binding IsSection, Converter={StaticResource BoolToVisibilityConverter}, ConverterParameter=Invert}">
+                                    <TextBlock Text="{Binding Label}" FontSize="12.5" VerticalAlignment="Center"
+                                               Foreground="{StaticResource TvInkBrush}"
+                                               Opacity="{Binding LabelOpacity}"/>
+                                </Grid>
+                                <StackPanel Padding="10,0" Margin="0,6,0,2"
+                                            Visibility="{Binding IsSection, Converter={StaticResource BoolToVisibilityConverter}}">
+                                    <Rectangle Height="1" Fill="#1FEAF2ED" Margin="0,0,0,7"/>
+                                    <TextBlock Text="{Binding Label}" FontSize="10" FontFamily="Consolas"
+                                               CharacterSpacing="80" TextTrimming="CharacterEllipsis"
+                                               Foreground="{StaticResource TvInkDimBrush}"/>
+                                </StackPanel>
+                            </Grid>
+                        </DataTemplate>
+                    </ListView.ItemTemplate>
+                </ListView>
+
+                <StackPanel Orientation="Horizontal" Spacing="16" Margin="18,2,18,14">
+                    <local:InputHint Button="A" Label="Select"/>
+                    <local:InputHint Button="B" Label="Cancel"/>
+                    <!-- Collapsed by default - most callers (Play now/Play next, playlist
+                         actions) have nothing extra to say here. Show(extraHint:) fills this in
+                         only for the visualizer picker's LB/RB quick-cycle, so every other menu
+                         on the app is unaffected. -->
+                    <TextBlock x:Name="ExtraHintText" FontSize="10.5" Foreground="{StaticResource TvInkMutedBrush}"
+                               Visibility="Collapsed"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Grid>
+</UserControl>

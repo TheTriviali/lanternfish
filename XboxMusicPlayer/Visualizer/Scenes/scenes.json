@@ -1,0 +1,252 @@
+{
+  "scenes": [
+    {
+      "id": "Calamari",
+      "file": "Calamari.hlsl",
+      "displayName": "Calamari",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "audio-prism",
+      "file": "audio-prism.hlsl",
+      "displayName": "Audio Prism",
+      "tier": "both",
+      "curatedFallbackRank": 3,
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "aurora-compass",
+      "file": "aurora-compass.hlsl",
+      "displayName": "Aurora Compass",
+      "tier": "both",
+      "notes": "TBD: measure GPU ms in VisualizerHarness"
+    },
+    {
+      "id": "biomimetic-facade",
+      "file": "biomimetic-facade.hlsl",
+      "displayName": "Biomimetic Facade",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "calamari-crystal",
+      "file": "calamari-crystal.hlsl",
+      "displayName": "Calamari Crystal",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "celestial-sound-rings",
+      "file": "celestial-sound-rings.hlsl",
+      "displayName": "Celestial Sound Rings",
+      "tier": "both",
+      "curatedFallbackRank": 1,
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "chladni-cymatics",
+      "file": "chladni-cymatics.hlsl",
+      "displayName": "Chladni Cymatics",
+      "tier": "both",
+      "curatedFallbackRank": 2,
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "chromatic-pulse",
+      "file": "chromatic-pulse.hlsl",
+      "displayName": "Chromatic Pulse",
+      "tier": "both",
+      "notes": "TBD: measure GPU ms in VisualizerHarness"
+    },
+    {
+      "id": "cymatic-fold-nebula",
+      "file": "cymatic-fold-nebula.hlsl",
+      "displayName": "Cymatic Fold Nebula",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "cymatic-fold-radiant",
+      "file": "cymatic-fold-radiant.hlsl",
+      "displayName": "Cymatic Fold Radiant",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "data-center",
+      "file": "data-center.hlsl",
+      "displayName": "Data Center",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "dna-helix",
+      "file": "dna-helix.hlsl",
+      "displayName": "Dna Helix",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "electric-bloom",
+      "file": "electric-bloom.hlsl",
+      "displayName": "Electric Bloom",
+      "tier": "both",
+      "notes": "TBD: measure GPU ms in VisualizerHarness"
+    },
+    {
+      "id": "firework-bloom",
+      "file": "firework-bloom.hlsl",
+      "displayName": "Firework Bloom",
+      "tier": "both",
+      "notes": "unmeasured"
+    },
+    {
+      "id": "gameoflife",
+      "file": "gameoflife.hlsl",
+      "displayName": "Gameoflife",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "gems-journey-1",
+      "file": "gems-journey-1.hlsl",
+      "displayName": "Gems Journey 1",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "glitter-scales",
+      "file": "glitter-scales.hlsl",
+      "displayName": "Glitter Scales",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "haiku-the-object",
+      "file": "haiku-the-object.hlsl",
+      "displayName": "Haiku The Object",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "helix-cascade",
+      "file": "helix-cascade.hlsl",
+      "displayName": "Helix Cascade",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "hypercube-grid",
+      "file": "hypercube-grid.hlsl",
+      "displayName": "Hypercube Grid",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "mobius-droste-singularity",
+      "file": "mobius-droste-singularity.hlsl",
+      "displayName": "Mobius Droste Singularity",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "nautilus-resonance",
+      "file": "nautilus-resonance.hlsl",
+      "displayName": "Nautilus Resonance",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "neon-ripple",
+      "file": "neon-ripple.hlsl",
+      "displayName": "Neon Ripple",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "orbital-bloom",
+      "file": "orbital-bloom.hlsl",
+      "displayName": "Orbital Bloom",
+      "tier": "both",
+      "notes": "TBD: measure GPU ms in VisualizerHarness"
+    },
+    {
+      "id": "plasma-vortex",
+      "file": "plasma-vortex.hlsl",
+      "displayName": "Plasma Vortex",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "prism-storm",
+      "file": "prism-storm.hlsl",
+      "displayName": "Prism Storm",
+      "tier": "both",
+      "notes": "TBD: measure GPU ms in VisualizerHarness"
+    },
+    {
+      "id": "prism-velocity",
+      "file": "prism-velocity.hlsl",
+      "displayName": "Prism Velocity",
+      "tier": "both",
+      "notes": "TBD: measure GPU ms in VisualizerHarness"
+    },
+    {
+      "id": "prismatic-worm",
+      "file": "prismatic-worm.hlsl",
+      "displayName": "Prismatic Worm",
+      "tier": "both",
+      "notes": "TBD: measure GPU ms in VisualizerHarness"
+    },
+    {
+      "id": "psychedelic-magma",
+      "file": "psychedelic-magma.hlsl",
+      "displayName": "Psychedelic Magma",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "pulse-mirror",
+      "file": "pulse-mirror.hlsl",
+      "displayName": "Pulse Mirror",
+      "tier": "both",
+      "notes": "TBD: measure GPU ms in VisualizerHarness"
+    },
+    {
+      "id": "serpent-tunnel",
+      "file": "serpent-tunnel.hlsl",
+      "displayName": "Serpent Tunnel",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    },
+    {
+      "id": "sonic-mosaic",
+      "file": "sonic-mosaic.hlsl",
+      "displayName": "Sonic Mosaic",
+      "tier": "both",
+      "notes": "TBD: measure GPU ms in VisualizerHarness"
+    },
+    {
+      "id": "spectral-cathedral",
+      "file": "spectral-cathedral.hlsl",
+      "displayName": "Spectral Cathedral",
+      "tier": "both",
+      "notes": "TBD: measure GPU ms in VisualizerHarness"
+    },
+    {
+      "id": "velvet-singularity",
+      "file": "velvet-singularity.hlsl",
+      "displayName": "Velvet Singularity",
+      "tier": "both",
+      "notes": "TBD: measure GPU ms in VisualizerHarness"
+    },
+    {
+      "id": "wormhole-portal",
+      "file": "wormhole-portal.hlsl",
+      "displayName": "Wormhole Portal",
+      "tier": "both",
+      "notes": "TBD ms @1080p on TBD GPU"
+    }
+  ]
+}

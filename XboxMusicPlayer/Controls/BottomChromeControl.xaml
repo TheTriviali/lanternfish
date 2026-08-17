@@ -1,0 +1,82 @@
+<UserControl
+    x:Class="Lanternfish.Controls.BottomChromeControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="using:Lanternfish.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    mc:Ignorable="d"
+    IsHitTestVisible="False" IsTabStop="False"
+    d:DesignWidth="864" d:DesignHeight="74">
+
+    <!--
+        Phase I (design/ui-plan-home-i.html, "The bottom of the screen") - ONE bottom object
+        for the whole app, replacing two free-floating rows and the hairline between them.
+
+        ================= WHY THE OLD SHAPE WAS WRONG =================
+        Content was clipped at y 450 (Margin="48,92,48,90") and NowPlayingStripControl drew a
+        1 epx #22EAF2ED rule at y 450 as well - so the divider had ZERO space above it and
+        15 epx below. It read as a seam because it was one. The spec's fix is to stop dividing
+        with a line and start separating with space: the rule is DELETED, the two rows move
+        inside one barely-raised surface, and the gap does the work.
+
+        ================= GEOMETRY, and every number's source =================
+        Hosted as  Margin="48,0,48,24" VerticalAlignment="Bottom"  so the panel spans
+        x 48..912 (the same 864 epx safe box as every other element) and y 442..516.
+
+            content ends 432
+            gap           10
+            panel top    442
+              pad          8
+              now playing 34
+              gap          9
+              hints       15
+              pad          8
+            panel end    516
+            margin        24   <- was 14; now MATCHES the top margin, on the edge overscan
+                                  eats first
+
+        ⚠ THE COST, and it is app-wide: the content band shrinks 358 -> 340. Every page that
+        hosts this control uses Margin="48,92,48,108" for its content, not the old ...,90.
+        Controls/ShelfControl.xaml's block arithmetic and BrowsePage's grid rows are both
+        solved against 340 now.
+
+        No border, by design. The separation is the 10 epx gap plus a surface about 5% lighter
+        than the ground (#EAF2ED0F -> 07 top to bottom). Corner radius 4 to match Home's
+        feature card rather than the 3 used on buttons - this is a surface, not a control.
+
+        The height is FIXED whether or not anything is playing, so the hint bar never moves;
+        with nothing playing the top row dims to 0.45 and shows its placeholder in place (see
+        NowPlayingStripControl.Refresh).
+
+        Non-focusable and non-hit-testable, inheriting NowPlayingStripControl's own reasoning
+        (PHILOSOPHY.md §7 / P5): a focus trap along the bottom edge of every screen would tax
+        every navigation everywhere.
+    -->
+    <Border Height="74" CornerRadius="4" Padding="12,8">
+        <Border.Background>
+            <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+                <GradientStop Color="#0FEAF2ED" Offset="0"/>
+                <GradientStop Color="#07EAF2ED" Offset="1"/>
+            </LinearGradientBrush>
+        </Border.Background>
+
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="34"/>
+                <RowDefinition Height="9"/>
+                <RowDefinition Height="15"/>
+            </Grid.RowDefinitions>
+
+            <controls:NowPlayingStripControl Grid.Row="0"/>
+
+            <!-- Whatever the hosting page put in Hints. Deliberately a bare presenter rather
+                 than a fixed three-zone Grid: the wizard-shaped pages carry a single run of
+                 left-aligned hints and the browsing pages carry left/centre/right zones, and
+                 forcing one shape on both would mean every page filling in empty columns. The
+                 three-zone rule (CLAUDE.md - never a StackPanel with a hand-tuned margin
+                 pretending to be right-aligned) still applies to what a page puts HERE. -->
+            <ContentPresenter x:Name="HintsHost" Grid.Row="2" VerticalAlignment="Center"/>
+        </Grid>
+    </Border>
+</UserControl>

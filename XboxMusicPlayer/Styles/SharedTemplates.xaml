@@ -1,0 +1,398 @@
+﻿<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:vm="using:Lanternfish.ViewModels">
+
+    <ResourceDictionary.MergedDictionaries>
+        <ResourceDictionary Source="Palette.xaml"/>
+    </ResourceDictionary.MergedDictionaries>
+
+    <!--
+        Phase 7a - the album grid tile, shared between BrowsePage (the merged library) and
+        SearchPage (search results) so the two never drift out of sync with each other. See
+        BrowsePage.xaml's own header for the 960x540 epx / tile-sizing rationale (§9.4).
+    -->
+    <!--
+        ⚠ PHASE I RESIZED THIS TILE: 131 x 168 -> 124 x 161, i.e. art 131 -> 124 square, with the
+        three text rows deliberately untouched. The reason is in BrowsePage.xaml's ItemsPanel
+        comment in full - the short version is that the bottom chrome became one panel and took
+        18 epx out of the content band, which pushed the second row's captions under the clip on
+        a real render. The art gave the space back; the text rows did not, because those are the
+        numbers this file has already had to fix twice for clipping descenders.
+
+        ArtistTileTemplate and PlaylistTileTemplate below carry the SAME numbers, as they always
+        have - all three feed the same 144-slot grid, and a tile that disagreed would clip.
+    -->
+    <DataTemplate x:Key="AlbumTileTemplate">
+        <Grid Width="124" Height="161" Tag="{Binding}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="124"/>
+                <RowDefinition Height="6"/>
+                <RowDefinition Height="15"/>
+                <!-- Row 3 was 12 - shorter than 11px-font's own line height, so descenders
+                     ("King" 's g) were hard-clipped by the Grid row bounds rather than
+                     trimmed (quality-audit pass, 2026-08-05). 16 gives the line room to
+                     breathe without inflating the tile height further than it has to. -->
+                <RowDefinition Height="16"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Width="124" Height="124" Background="{StaticResource TvTileBgBrush}"
+                  CornerRadius="2">
+                <TextBlock Text="{Binding Album.Title, Converter={StaticResource AlbumMonogramConverter}}"
+                           FontSize="26" FontWeight="Bold" Foreground="#4DEAF2ED"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Image Source="{Binding ArtBitmap}" Stretch="UniformToFill"
+                       Visibility="{Binding ArtBitmap, Converter={StaticResource NullToVisibilityConverter}}"/>
+
+                <!-- Quality badge, bottom-left (quality-audit pass, 2026-08-05 - widened from a
+                     lossless-only "FLAC" tag to Max/High/Standard/Low Quality, see
+                     Converters/CommonConverters.cs's AlbumDisplay.Quality). Two Borders, not
+                     one with a converted brush, because Max keeps the original bold
+                     accent-filled treatment (the one tier worth a real callout) while
+                     High/Standard/Low share a more subdued translucent style - visually
+                     distinct enough that one Border swapping only its brush would blur that
+                     distinction. Toggled off entirely via Settings > Library >
+                     Show quality badges (QualityBadgeSettings) - both Borders' own visibility
+                     converter checks that gate first. -->
+                <Border Background="{StaticResource TvAccentBrush}" CornerRadius="2"
+                        Padding="4,1" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4"
+                        MaxWidth="116">
+                    <Border.Visibility>
+                        <Binding Path="Album" Converter="{StaticResource QualityBadgeVisibilityConverter}" ConverterParameter="Max"/>
+                    </Border.Visibility>
+                    <TextBlock FontSize="8.5" FontWeight="Bold" Foreground="{StaticResource TvBackgroundBrush}"
+                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
+                        <TextBlock.Text>
+                            <Binding Path="Album" Converter="{StaticResource QualityBadgeTextConverter}"/>
+                        </TextBlock.Text>
+                    </TextBlock>
+                </Border>
+                <Border BorderBrush="#40EAF2ED" BorderThickness="1" CornerRadius="2"
+                        Padding="4,1" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4"
+                        MaxWidth="116">
+                    <Border.Visibility>
+                        <Binding Path="Album" Converter="{StaticResource QualityBadgeVisibilityConverter}" ConverterParameter="NonMax"/>
+                    </Border.Visibility>
+                    <Border.Background>
+                        <Binding Path="Album" Converter="{StaticResource QualityBadgeBrushConverter}" ConverterParameter="Background"/>
+                    </Border.Background>
+                    <TextBlock FontSize="8.5" FontWeight="Bold" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap">
+                        <TextBlock.Foreground>
+                            <Binding Path="Album" Converter="{StaticResource QualityBadgeBrushConverter}" ConverterParameter="Foreground"/>
+                        </TextBlock.Foreground>
+                        <TextBlock.Text>
+                            <Binding Path="Album" Converter="{StaticResource QualityBadgeTextConverter}"/>
+                        </TextBlock.Text>
+                    </TextBlock>
+                </Border>
+
+                <!-- "N sources" duplicate badge, top-right -->
+                <Border Background="#C707100C" BorderBrush="#40EAF2ED" BorderThickness="1" CornerRadius="8"
+                        Padding="5,1" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4"
+                        Visibility="{Binding Album.Sources, Converter={StaticResource SourceCountBadgeVisibilityConverter}}">
+                    <TextBlock Text="{Binding Album.Sources.Count}" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TvInkBrush}"/>
+                </Border>
+            </Grid>
+
+            <!-- TextAlignment="Center" (Noah's call, 2026-08-08): tile captions centre under
+                 their square art, in every tile template in the app, so the four grids keep one
+                 layout language. Centring composes with CharacterEllipsis - an over-long title
+                 still trims, and the ellipsis simply centres with the rest of the line. -->
+            <TextBlock Grid.Row="2" Text="{Binding Title}" FontSize="12" Foreground="{StaticResource TvInkBrush}"
+                       TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+            <TextBlock Grid.Row="3" Text="{Binding Artist}" FontSize="11" Foreground="{StaticResource TvInkMutedBrush}"
+                       TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Top"/>
+        </Grid>
+    </DataTemplate>
+
+    <!--
+        Phase C (design/ui-plan-artists-songs-jumpbar.html §02/§02a) - the Artists-grid tile.
+        Byte-for-byte the same 131/168 tile geometry as AlbumTileTemplate above (same row
+        heights too) so the shared 144-slot/6-column/864-box grid math in BrowsePage.xaml needs
+        zero changes for the new mode - "structurally identical to Albums," per HANDOFF's own
+        steer, not a new layout language.
+
+        The one real difference: no art image, ever, today. Every tile renders the
+        Viewbox-wrapped typeset-name fallback (§02a) - real text shaping via the platform's
+        own layout engine (auto-shrink, word-wrap, RTL/CJK/combining-marks all handled for
+        free), not per-character math - because no backend this app talks to exposes an
+        artist photo yet (see ArtistTileViewModel's own header). A future photo source would
+        add an Image the same way AlbumTileTemplate's sits over its own fallback; nothing here
+        needs to change shape to add that later.
+
+        {Binding}, not x:Bind - same reason AlbumTileTemplate above uses it: a DataTemplate in
+        a standalone ResourceDictionary file has no x:Class, so x:Bind can't be given an
+        x:DataType here (CLAUDE.md's WMC0612 note).
+    -->
+    <DataTemplate x:Key="ArtistTileTemplate">
+        <Grid Width="124" Height="161" Tag="{Binding}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="124"/>
+                <RowDefinition Height="6"/>
+                <RowDefinition Height="15"/>
+                <RowDefinition Height="16"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Width="124" Height="124" Background="{StaticResource TvTileBgBrush}"
+                  CornerRadius="2">
+                <Viewbox Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="119" MaxWidth="119">
+                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextAlignment="Center"
+                               MaxWidth="119" FontWeight="Bold" Foreground="#CCEAF2ED"/>
+                </Viewbox>
+
+                <!-- "N sources" duplicate badge, top-right - same affordance an Album tile
+                     already uses (PHILOSOPHY.md §4.7's provenance rule extended to the
+                     artist-level union of SourceIds - see ArtistSummary), reused via the
+                     same converter, not reinvented. -->
+                <Border Background="#C707100C" BorderBrush="#40EAF2ED" BorderThickness="1" CornerRadius="8"
+                        Padding="5,1" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="4"
+                        Visibility="{Binding Sources, Converter={StaticResource SourceCountBadgeVisibilityConverter}}">
+                    <TextBlock Text="{Binding Sources.Count}" FontSize="9" FontWeight="Bold" Foreground="{StaticResource TvInkBrush}"/>
+                </Border>
+            </Grid>
+
+            <!-- Centred to match AlbumTileTemplate - see its note above. -->
+            <TextBlock Grid.Row="2" Text="{Binding Name}" FontSize="12" Foreground="{StaticResource TvInkBrush}"
+                       TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+            <TextBlock Grid.Row="3" Text="{Binding AlbumCountText}" FontSize="11" Foreground="{StaticResource TvInkMutedBrush}"
+                       TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Top"/>
+        </Grid>
+    </DataTemplate>
+
+    <!--
+        Phase D (design doc §04) - My Music's Playlists grid tile. Third user of the same
+        131/168 tile geometry, so the 144/181 slot math on every grid in the app stays
+        identical - "a playlist tile is just a fourth thing that happens to be tile-shaped,
+        not a new layout language."
+
+        Reuses ArtistTileTemplate's Viewbox typeset-name treatment rather than inventing
+        cover art: a client-only playlist has no cover, and mosaicking member albums' art is
+        real work with no design approval behind it (see PlaylistTileViewModel's header). The
+        accent-tinted backing plate is the one thing that distinguishes a playlist tile from
+        an artist tile at a glance.
+    -->
+    <DataTemplate x:Key="PlaylistTileTemplate">
+        <Grid Width="124" Height="161" Tag="{Binding}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="124"/>
+                <RowDefinition Height="6"/>
+                <RowDefinition Height="15"/>
+                <RowDefinition Height="16"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Width="124" Height="124" Background="{StaticResource TvCardBgBrush}" CornerRadius="2">
+                <Viewbox Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="105" MaxWidth="119">
+                    <TextBlock Text="{Binding Name}" TextWrapping="Wrap" TextAlignment="Center"
+                               MaxWidth="119" FontWeight="Bold" Foreground="#CCEAF2ED"/>
+                </Viewbox>
+                <TextBlock Text="PLAYLIST" FontSize="8" FontWeight="Bold" FontFamily="Consolas"
+                           Foreground="{StaticResource TvAccentBrush}"
+                           HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="7,0,0,6"/>
+            </Grid>
+
+            <!-- Centred to match AlbumTileTemplate - see its note above. -->
+            <TextBlock Grid.Row="2" Text="{Binding Name}" FontSize="12" Foreground="{StaticResource TvInkBrush}"
+                       TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+            <TextBlock Grid.Row="3" Text="{Binding TrackCountText}" FontSize="11" Foreground="{StaticResource TvInkMutedBrush}"
+                       TextAlignment="Center" TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Top"/>
+        </Grid>
+    </DataTemplate>
+
+    <!--
+        Phase G (design/ui-plan-home.html §03) - one Home shelf tile. 96 epx art in a 120 epx
+        slot; see Controls/ShelfControl.xaml's header for where every one of those numbers comes
+        from and why the gutter must NOT appear here as a margin.
+
+        ⚠ The tile is 96 WIDE, not 120. ItemWidth on the panel is the slot; this Grid is the
+        content that sits at the LEFT of it. Giving this Grid the slot width instead would put
+        the tile's own text and focus box 24 epx wider than its art, and would silently move the
+        peek arithmetic.
+
+        Height 124 = 96 art + 4 + 13 title + 11 subtitle, per §03's tile formula. The rows are
+        explicit rather than Auto so the strip's every tile lands on the same baseline regardless
+        of whether its subtitle is empty.
+
+        ONE template for every tile kind. A shelf's items are heterogeneous by construction -
+        "Recently played" mixes albums, artists and playlists in one strip - so the three art
+        treatments layer here and pick themselves via the view-model's own ShowTypesetName /
+        ShowMonogram / ArtBitmap, rather than via a DataTemplateSelector. UWP has no
+        multi-binding, which is exactly why those are properties on ShelfTileViewModel and not
+        expressions in this file.
+
+        The dim-plus-badge treatment is Decision 2 / §05 made visible: a history row whose source
+        is currently unreachable STAYS visible and focusable, it does not disappear.
+    -->
+    <DataTemplate x:Key="ShelfTileTemplate">
+        <Grid Width="96" Height="127" Tag="{Binding}"
+              Opacity="{Binding IsUnavailable, Converter={StaticResource BoolToUnavailableOpacityConverter}}">
+            <!--
+                ⚠ CORRECTED AGAINST A REAL RENDER. §03's formula is
+                    tile = art + 4 + 13 (title) + 11 (subtitle) = 124
+                and those two text numbers come straight from the mockup's CSS, which sets
+                line-height BELOW font-size (13px for 11.5px text, 11px for 10px text). In a
+                browser that is harmless - glyphs paint outside a short line box. Here the row
+                sits inside an ItemsWrapGrid slot, which DOES clip, so the subtitle's descenders
+                were hard-cut on the first render: "1 track" lost the bottom of its own glyphs on
+                every tile. Exactly the same failure AlbumTileTemplate's row 3 hit and fixed
+                (12 -> 16), and exactly the "the art was decorative, the arithmetic was
+                load-bearing" trap CLAUDE.md warns about when implementing an approved mockup.
+
+                Re-derived rather than nudged. §03's real constraint is
+                    2 x (36 + tile) + 15 + peek <= 358,  so every +1 on tile costs 2 on the peek.
+                Keeping art at 96 (the headline number, and the one with an actual
+                recognisable-at-ten-feet argument behind it) and buying 3 epx of text height
+                costs 6 epx of the third shelf's art sliver: 18 -> 12. Twelve epx of art under a
+                scrim that is already near-opaque at that y still reads as "there is more below",
+                which is all that sliver was ever for.
+
+                    tile 127 = 96 art + 3 gap + 15 title + 13 subtitle
+                    block    = 15 label + 5 + 127 + 16 = 163
+                    shelf 1 label 92,  shelf 2 label 255,  shelf 3 label 418, its art 438-450
+
+                LineHeight + BlockLineHeight on both text rows makes each line box EXACTLY its
+                row height and centres the glyphs in it, so this cannot silently regress the next
+                time a font size is touched.
+            -->
+            <Grid.RowDefinitions>
+                <RowDefinition Height="96"/>
+                <RowDefinition Height="3"/>
+                <RowDefinition Height="15"/>
+                <RowDefinition Height="13"/>
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0" Width="96" Height="96" Background="{StaticResource TvTileBgBrush}" CornerRadius="3">
+                <!-- Album/track: monogram plate, with cover art layered over it once loaded -
+                     the same two-layer arrangement AlbumTileTemplate uses, so a cache miss or an
+                     art-less source degrades to a readable initial rather than an empty box. -->
+                <TextBlock Text="{Binding Title, Converter={StaticResource AlbumMonogramConverter}}"
+                           FontSize="22" FontWeight="Bold" Foreground="#4DEAF2ED"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           Visibility="{Binding ShowMonogram, Converter={StaticResource BoolToVisibilityConverter}}"/>
+
+                <!-- Artist/playlist/Liked Songs: the Viewbox typeset-name treatment
+                     ArtistTileTemplate established (real text shaping - auto-shrink, wrap,
+                     RTL/CJK for free - not per-character width math), reused at 96 epx rather
+                     than reinvented. MaxHeight/MaxWidth leave an 8 epx inset on each side. -->
+                <Viewbox Stretch="Uniform" StretchDirection="DownOnly" MaxHeight="80" MaxWidth="80"
+                         Visibility="{Binding ShowTypesetName, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock Text="{Binding Title}" TextWrapping="Wrap" TextAlignment="Center"
+                               MaxWidth="80" FontWeight="Bold" Foreground="#CCEAF2ED"/>
+                </Viewbox>
+
+                <Image Source="{Binding ArtBitmap}" Stretch="UniformToFill"
+                       Visibility="{Binding ArtBitmap, Converter={StaticResource NullToVisibilityConverter}}"/>
+
+                <Border Background="#C707100C" CornerRadius="2" Padding="4,1"
+                        HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="4" MaxWidth="88"
+                        Visibility="{Binding IsUnavailable, Converter={StaticResource BoolToVisibilityConverter}}">
+                    <TextBlock Text="unavailable" FontSize="8.5" Foreground="{StaticResource TvInkMutedBrush}"
+                               TextTrimming="CharacterEllipsis" TextWrapping="NoWrap"/>
+                </Border>
+            </Grid>
+
+            <!-- Centred to match AlbumTileTemplate - see its note above. LineHeight and
+                 BlockLineHeight are untouched: they fix the line BOX height (the clipping fix
+                 documented above), which is independent of horizontal alignment. -->
+            <TextBlock Grid.Row="2" Text="{Binding Title}" FontSize="11.5" Foreground="{StaticResource TvInkBrush}"
+                       LineHeight="15" LineStackingStrategy="BlockLineHeight" TextAlignment="Center"
+                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Top"/>
+            <TextBlock Grid.Row="3" Text="{Binding Subtitle}" FontSize="10" Foreground="{StaticResource TvInkMutedBrush}"
+                       LineHeight="13" LineStackingStrategy="BlockLineHeight" TextAlignment="Center"
+                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Top"/>
+        </Grid>
+    </DataTemplate>
+
+    <!--
+        Phase D (design doc §04/§05) - one personal-library track row, shared by My Music's
+        Liked Songs list and PlaylistPage's detail list, which the mockup draws identically.
+        Column proportions follow the mockup's .songrow: fixed leading glyph/number, title
+        widest, artist and album equal, fixed right-aligned duration.
+
+        The "unavailable" treatment is Decision 2 made visible: the row DIMS and gains an
+        inline tag, but stays present and focusable. It is never hidden - the whole point is
+        that a playlist entry whose source is offline remains something the user can see,
+        select, and attempt (PlaybackEngine then runs the full candidate list through
+        TrackFailoverResolver). Hiding it would be the silent-disappearance behaviour that
+        decision exists to forbid.
+    -->
+    <!--
+        Phase E1 - the shelf strip's panel and container geometry, extracted here so
+        Controls/ShelfControl.xaml (Home) and SearchPage's result sections share ONE definition
+        instead of two copies.
+
+        ⚠ These numbers are load-bearing and the reason this is shared rather than duplicated:
+        ItemWidth 120 is the SLOT (96 tile + 24 gutter), and the container must carry NO margin
+        or the gutter is double-counted - which is exactly how the album grid ended up with 5
+        columns instead of 6, twice in one day. A second copy of these numbers is a second place
+        for them to drift.
+    -->
+    <ItemsPanelTemplate x:Key="ShelfStripItemsPanel">
+        <ItemsWrapGrid Orientation="Vertical" MaximumRowsOrColumns="1" ItemWidth="120" ItemHeight="127"/>
+    </ItemsPanelTemplate>
+
+    <Style x:Key="ShelfStripItemContainerStyle" TargetType="ListViewItem">
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="Margin" Value="0"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="HorizontalContentAlignment" Value="Left"/>
+        <Setter Property="VerticalContentAlignment" Value="Top"/>
+
+        <!-- Width 96 (the TILE), not 120 (the SLOT), plus left alignment inside the slot.
+             Noah, 2026-08-08: the focus rectangle sat offset to the right of the art.
+
+             Cause: the container stretched to fill its 120 epx slot while the tile it holds is
+             96 wide and left-aligned, so the focus visual - which is drawn on the CONTAINER -
+             overhung the tile by the full 24 epx gutter on the right only. HANDOFF logged the
+             same root cause as a ~2 epx text overlap and deferred it to Phase I; it is one fix,
+             so it is done here.
+
+             ⚠ This is the fix that does NOT touch the load-bearing numbers. ItemWidth stays 120
+             and the tile stays 96, so the gutter, the columns and the scroll peek are all
+             unchanged - the container simply stops claiming space it never drew into. HANDOFF's
+             warning against "fixing" this by centring the tile still stands: centring would
+             halve the peek, trading a load-bearing number for a cosmetic one. -->
+        <Setter Property="Width" Value="96"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+
+    <DataTemplate x:Key="PersonalTrackRowTemplate">
+        <Grid ColumnSpacing="12" Height="33" Padding="10,0"
+              Opacity="{Binding IsUnavailable, Converter={StaticResource BoolToUnavailableOpacityConverter}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="22"/>
+                <ColumnDefinition Width="1.4*"/>
+                <ColumnDefinition Width="1*"/>
+                <ColumnDefinition Width="1*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="58"/>
+            </Grid.ColumnDefinitions>
+
+            <TextBlock Grid.Column="0" Text="{Binding LeadingText}" FontFamily="Consolas" FontSize="10"
+                       Foreground="{StaticResource TvInkDimBrush}" VerticalAlignment="Center"/>
+            <!-- R2 render feedback (2026-08-16, Noah: "no highlight or feedback for what song is
+                 playing") - accent-colored while IsPlaying, same converter the Now Playing queue
+                 panel and AlbumPage's own track rows use. A row type that doesn't set IsPlaying
+                 (PersonalTrackRowViewModel's Liked Songs/Playlist rows today) just always binds
+                 false here - no crash, no highlight, an honest "not wired up yet" rather than a
+                 broken one. -->
+            <TextBlock Grid.Column="1" Text="{Binding Title}" FontSize="12.5"
+                       Foreground="{Binding IsPlaying, Converter={StaticResource BoolToAccentOrInkBrushConverter}}"
+                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="2" Text="{Binding Artist}" FontSize="11" Foreground="{StaticResource TvInkMutedBrush}"
+                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="3" Text="{Binding Album}" FontSize="11" Foreground="{StaticResource TvInkDimBrush}"
+                       TextTrimming="CharacterEllipsis" TextWrapping="NoWrap" VerticalAlignment="Center"/>
+
+            <Border Grid.Column="4" BorderBrush="#FFD98A4E" BorderThickness="1" CornerRadius="8" Padding="6,0"
+                    VerticalAlignment="Center"
+                    Visibility="{Binding IsUnavailable, Converter={StaticResource BoolToVisibilityConverter}}">
+                <TextBlock Text="unavailable" FontFamily="Consolas" FontSize="9" Foreground="#FFD98A4E" VerticalAlignment="Center"/>
+            </Border>
+
+            <TextBlock Grid.Column="5" Text="{Binding DurationText}" FontFamily="Consolas" FontSize="10.5"
+                       Foreground="{StaticResource TvInkMutedBrush}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+        </Grid>
+    </DataTemplate>
+
+</ResourceDictionary>
