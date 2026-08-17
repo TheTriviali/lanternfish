@@ -462,6 +462,70 @@
             </Border>
         </StackPanel>
 
+        <!-- ================= About pane =================
+             Added 2026-08-17 for the public alpha. Its whole job is to make a bug report
+             answerable: until now the app displayed its version NOWHERE, so a reporter could not
+             say which build they were on, and "Xbox or PC?" - the first question the issue
+             template asks - is genuinely non-obvious to someone running the same UWP package on a
+             desktop. Both facts come from Core/AppInfo.cs, which reads the package manifest at
+             runtime rather than a constant, so this pane cannot drift from the Store listing.
+
+             Deliberately has no focusable controls. That is safe here, and only here, because the
+             rail to the left is itself focusable and is how the user arrived - so the page always
+             has focus and its KeyDown accelerators stay live (CLAUDE.md's "a page with nothing
+             focused has no gamepad accelerators"). Do not copy this pattern to a pane the user can
+             land on without the rail. -->
+        <StackPanel Margin="274,88,48,108" VerticalAlignment="Top" Spacing="8"
+                    Visibility="{Binding IsAboutSelected, Converter={StaticResource BoolToVisibilityConverter}}">
+            <TextBlock Text="THIS BUILD" FontFamily="Consolas" FontSize="10"
+                       Foreground="{StaticResource TvInkDimBrush}" Margin="2,0,0,0"/>
+            <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="Lanternfish" FontSize="16" FontWeight="SemiBold"
+                                   Foreground="{StaticResource TvInkBrush}"/>
+                        <TextBlock Text="{Binding AppVersion}" FontSize="13.5"
+                                   Foreground="{StaticResource TvAccentBrush}" Margin="0,2,0,0"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Right">
+                        <TextBlock Text="RUNNING ON" FontFamily="Consolas" FontSize="9"
+                                   Foreground="{StaticResource TvInkDimBrush}" HorizontalAlignment="Right"/>
+                        <TextBlock Text="{Binding AppDeviceFamily}" FontSize="13.5"
+                                   Foreground="{StaticResource TvInkBrush}" HorizontalAlignment="Right"
+                                   Margin="0,2,0,0"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <TextBlock Text="REPORTING A PROBLEM" FontFamily="Consolas" FontSize="10"
+                       Foreground="{StaticResource TvInkDimBrush}" Margin="2,2,0,0"/>
+            <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">
+                <StackPanel>
+                    <TextBlock Text="This is an alpha. Bugs are expected, and reports are how it improves."
+                               FontSize="13.5" Foreground="{StaticResource TvInkBrush}" TextWrapping="Wrap"/>
+                    <TextBlock Text="Include the version and platform shown above, plus which kind of source you were using (USB, Jellyfin, Emby, Subsonic)."
+                               FontSize="11" Foreground="{StaticResource TvInkDimBrush}"
+                               TextWrapping="Wrap" Margin="0,6,0,8"/>
+                    <TextBlock Text="lanternfishsupport@gmail.com" FontSize="12"
+                               Foreground="{StaticResource TvInkMutedBrush}"/>
+                </StackPanel>
+            </Border>
+
+            <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">
+                <StackPanel>
+                    <TextBlock Text="Free and open source" FontSize="13.5"
+                               Foreground="{StaticResource TvInkBrush}"/>
+                    <TextBlock Text="MIT licensed. No ads, no tracking, and nothing about your library leaves your console except to the servers you configure."
+                               FontSize="11" Foreground="{StaticResource TvInkDimBrush}"
+                               TextWrapping="Wrap" Margin="0,4,0,0"/>
+                </StackPanel>
+            </Border>
+        </StackPanel>
+
         <!-- Now Playing strip (§7) - same position as every other screen's. Settings has no
              ambient visualizer/scrollable-under-chrome content (§04: "Settings isn't
              browsing"), so unlike BrowsePage/AlbumPage/SearchPage it needs no scrim - the flat

@@ -1,0 +1,93 @@
+name: Bug report
+description: Something in Lanternfish is broken or behaves unexpectedly.
+labels: ["bug", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. Lanternfish is in alpha, so reports are genuinely how it
+        gets better.
+
+        **You can find the version and platform in the app:** Settings → About.
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: From Settings → About, e.g. "0.7.0 Alpha".
+      placeholder: 0.7.0 Alpha
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      description: Also shown in Settings → About under "Running on".
+      options:
+        - Xbox Series X
+        - Xbox Series S
+        - PC
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: sources
+    attributes:
+      label: Which source were you using?
+      description: Tick every one that was configured, not only the one that broke.
+      options:
+        - label: USB / local files
+        - label: Jellyfin
+        - label: Emby
+        - label: Subsonic / OpenSubsonic (Navidrome, gonic, etc.)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: input
+    attributes:
+      label: What were you using to control it?
+      options:
+        - Controller
+        - Keyboard
+        - Both
+    validations:
+      required: true
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What you expected, and what you got instead.
+    validations:
+      required: true
+
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to reproduce
+      description: If you can get it to happen again, the exact button presses are the most useful thing you can give us.
+      placeholder: |
+        1. Open Browse → Albums
+        2. Press A on an album
+        3. ...
+    validations:
+      required: false
+
+  - type: input
+    id: error-code
+    attributes:
+      label: Error code
+      description: If the app showed one, it looks like "XMP-SRC02" and appears in parentheses at the end of the message.
+      placeholder: XMP-SRC02
+    validations:
+      required: false
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Server version, file formats involved, library size, a photo of the screen — whatever seems relevant.
+    validations:
+      required: false

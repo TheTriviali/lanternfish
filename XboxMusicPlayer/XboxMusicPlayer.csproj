@@ -272,6 +272,7 @@
     </Compile>
     <Compile Include="Audio\EqSettingsStore.cs" />
     <Compile Include="Audio\EqSettingsService.cs" />
+    <Compile Include="Core\AppInfo.cs" />
     <Compile Include="Core\ErrorCodes.cs" />
     <Compile Include="Core\FocusHelpers.cs" />
     <Compile Include="Core\HomeFocusMemory.cs" />

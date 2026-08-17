@@ -4,6 +4,60 @@ Condensed, dated record of what's shipped. See [`HANDOFF.md`](HANDOFF.md) for cu
 state and what's next; see git history / commit messages for full forensic detail on any
 individual bug fix.
 
+## 2026-08-17 — 0.7.0 Alpha: version scheme, Settings → About, public-repo prep
+
+**Build-clean only.** Debug x64 and Release x64 `SideloadOnly` both clean with both ILC stages in
+the log; `Lanternfish.Personal.Tests` (75) and `Lanternfish.Player.Logic.Tests` (195) green. **No
+render and no hardware pass** — see the unverified list at the end of this entry.
+
+**Version scheme, set by Noah.** `Major.Minor.Build.Revision` = release-level · maturity ·
+iteration · always-0. Minor is the maturity gate (`7` alpha, `8` beta, `9` RC, then `1.0.0`);
+build increments within a maturity. `Package.appxmanifest` bumped `0.5.1.2` → **`0.7.0.0`** and
+remains the single source of truth. Recorded as a locked-decisions row in `CLAUDE.md`.
+
+**`Core/AppInfo.cs` (new)** derives the displayed version *and* the maturity word from
+`Package.Current.Id.Version` at runtime rather than a constant, so there is no second copy to
+forget; also maps `AnalyticsInfo.VersionInfo.DeviceFamily` to "Xbox"/"PC", falling through to the
+raw string rather than guessing.
+
+**Settings → About (new pane, seventh rail entry).** The app displayed its version *nowhere*,
+which made the one thing an alpha exists for — a bug report — unanswerable on both of the first
+two questions asked. The pane shows version, maturity, and Xbox-vs-PC, plus what to include in a
+report and the support address. It deliberately has **no focusable controls**; that's safe only
+because the rail is focusable and is how the user arrives, so the page keeps focus and its
+`KeyDown` accelerators stay live. The pane's own comment says not to copy the pattern elsewhere.
+
+**Public-repo prep.** `README.md` added at root (there was none). Three claims in the drafted copy
+were wrong and were corrected before they could ship: the visualizer was described as **"75+
+scenes" when `scenes.json` ships 35** (the 74 came from a pre-cull build-log artifact of the
+`%(Filename)` packaging bug, not a scene count); LRCLIB lyrics were listed as planned when R5
+shipped 2026-08-16; and an untested Edge-download path was cut rather than shipped as a hedged
+feature claim. Also added `SECURITY.md` and `.github/ISSUE_TEMPLATE/` forms that require version,
+platform, source kind, and input device.
+
+**Git history squashed to a single initial commit** (Noah's call) ahead of the first public push.
+It carried a LAN test-server address and its credentials; those were scrubbed from the working
+tree first, since a squash preserves current file contents and would otherwise have carried them
+straight into the new root commit. Full pre-squash history is preserved outside the repo as
+`../lanternfish-history-pre-squash.bundle` (`git bundle verify` clean). Three stale Codex
+worktrees were removed — they were pinning the old objects and defeating `gc`.
+
+⚠ **Unverified, and the checklist for the next hands-on pass:**
+- **The About pane has never been rendered.** Its three cards are new static layout, which is
+  exactly the class the dev-box render check catches. Specifically unchecked: whether the
+  two-column top card's right-aligned "RUNNING ON" block collides with a long version string; the
+  wrapped body copy's descenders against `TextBlock` defaults; and total pane height against the
+  340 epx content band.
+- **The rail now has seven entries** where it had six, inside a `ListView` with `Margin="48,88,0,45"`
+  and `VerticalScrollBarVisibility="Disabled"`. At 40 epx plus a 4 epx margin per item that is
+  308 epx against roughly 407 available, so it fits by arithmetic — but arithmetic is what the
+  grid-tile bugs also passed, and scrolling is disabled, so overflow would silently truncate
+  rather than scroll.
+- **`AnalyticsInfo` has only ever been read on a dev box**, where it returns `Windows.Desktop`.
+  The `Windows.Xbox` branch is reasoned, not observed.
+- Version display against a real Store-installed package (the manifest read path is identical, but
+  it has not been seen on hardware).
+
 ## 2026-08-17 — `VisualizerDesktop` confirmed permanent; docs reconciled
 
 Noah's call: the PC scene preview added 2026-08-16 is **permanent**, and is planned to ship

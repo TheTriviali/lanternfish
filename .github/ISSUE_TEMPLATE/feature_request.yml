@@ -1,0 +1,40 @@
+name: Feature request
+description: Suggest something Lanternfish should do.
+labels: ["enhancement", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Lanternfish is in alpha and the near-term focus is finishing and proving what already
+        exists rather than adding to it — so a good idea may sit for a while before it's picked
+        up. It's still worth filing.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: Describe the situation, not the solution — the underlying problem is usually more useful than a specific feature.
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like it to do?
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: context
+    attributes:
+      label: Where does this apply?
+      options:
+        - label: USB / local files
+        - label: Jellyfin
+        - label: Emby
+        - label: Subsonic / OpenSubsonic
+        - label: Visualizer
+        - label: Equalizer / audio
+        - label: Not source-specific
+    validations:
+      required: false

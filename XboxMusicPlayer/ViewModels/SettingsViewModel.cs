@@ -39,6 +39,7 @@ namespace Lanternfish.ViewModels
         Equalizer,
         Audio,
         Input,
+        About,
     }
 
     /// <summary>
@@ -171,6 +172,7 @@ namespace Lanternfish.ViewModels
             CategoryOptions.Add(new SettingsCategoryOption(SettingsCategory.Equalizer, "Equalizer"));
             CategoryOptions.Add(new SettingsCategoryOption(SettingsCategory.Audio, "Audio"));
             CategoryOptions.Add(new SettingsCategoryOption(SettingsCategory.Input, "Input"));
+            CategoryOptions.Add(new SettingsCategoryOption(SettingsCategory.About, "About"));
             SelectedCategoryOption = CategoryOptions[0];
 
             ((INotifyCollectionChanged)_library.Sources).CollectionChanged += OnSourcesChanged;
@@ -197,6 +199,7 @@ namespace Lanternfish.ViewModels
             OnPropertyChanged(nameof(IsEqualizerSelected));
             OnPropertyChanged(nameof(IsAudioSelected));
             OnPropertyChanged(nameof(IsInputSelected));
+            OnPropertyChanged(nameof(IsAboutSelected));
         }
 
         public bool IsSourcesSelected => SelectedCategoryOption?.Category == SettingsCategory.Sources;
@@ -205,6 +208,13 @@ namespace Lanternfish.ViewModels
         public bool IsEqualizerSelected => SelectedCategoryOption?.Category == SettingsCategory.Equalizer;
         public bool IsAudioSelected => SelectedCategoryOption?.Category == SettingsCategory.Audio;
         public bool IsInputSelected => SelectedCategoryOption?.Category == SettingsCategory.Input;
+        public bool IsAboutSelected => SelectedCategoryOption?.Category == SettingsCategory.About;
+
+        /// <summary>e.g. "0.7.0 Alpha". Read from the package manifest - see Core/AppInfo.cs.</summary>
+        public string AppVersion => AppInfo.VersionWithStage;
+
+        /// <summary>"Xbox" or "PC" - what the issue template asks reporters to state.</summary>
+        public string AppDeviceFamily => AppInfo.DeviceFamily;
 
         public bool UseXboxGlyphs
         {
