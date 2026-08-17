@@ -4,6 +4,51 @@ Condensed, dated record of what's shipped. See [`HANDOFF.md`](HANDOFF.md) for cu
 state and what's next; see git history / commit messages for full forensic detail on any
 individual bug fix.
 
+## 2026-08-17 — Four fixes from Noah's first 0.7.0 hardware photos
+
+Build-clean only (Debug + Release `SideloadOnly` with both ILC stages; 75 + 195 portable tests
+green). All four came from photographs of a real console, and two were silent-failure bugs of a
+kind this repo already has a rule about.
+
+**1. Home showed a dead feature card over its own empty state.** After skipping onboarding, a
+Play / Shuffle / "Try something new" card with a `?` placeholder sat above "Add a source to get
+started." **The `HasContent` logic was correct and nothing was reading it.** `FeatureCardControl`
+sets `DataContext="{Binding FeatureCard}"`, and an element's own bindings resolve against its own
+`DataContext` — so the visibility path `{Binding FeatureCard.HasContent}` looked for a
+`FeatureCard` property *on* `FeatureCardViewModel`, found nothing, and **failed silently**. A
+failed binding doesn't collapse the element; `Visibility` simply keeps its default of `Visible`.
+The XAML comment had asserted the card was gated since Phase I — the same
+"distrust a comment that asserts a rule is already satisfied" failure as the Phase C `Clear()`
+bug. Swept the whole repo for the pattern: this was the only `DataContext="{Binding …}"` in the
+app, so the class is closed rather than merely fixed.
+
+**2. Player's LB/RB scene steppers were a box inside a box.** `BumperButtonStyle` draws its own
+bumper-shaped `BumperPlate`, and the `GamepadGlyph` inside drew its own outlined 22×13
+`ShoulderGlyph` on top of it. Added an **opt-in `ShowPlate` property** to `GamepadGlyph` (default
+`true`) that suppresses only the shoulder/trigger form's own border/background, and set it `False`
+at the two Player call sites. Opt-in deliberately: every other site in the app puts the glyph on
+bare chrome where its plate is what makes it legible, and `HomePlayerDockControl`'s RT badge
+comment explicitly forbids fixing contrast by editing this shared control.
+
+**3. Hero shortcut badges enlarged to ~44% (Noah's pick).** Player's X / RT / Y quick-jump glyphs
+sat at the glyph's natural ~15 epx on 80 epx heroes — 19% — while `HomePlayerDockControl`'s RT
+badge had already been deliberately tuned to 44% (22 on 50). Each is now `Viewbox`-scaled to 35
+epx at the call site rather than by changing the shared control's size.
+
+**4. Settings toggle focus rings overhung into the scrollbar.** Every focusable `ToggleSwitch`
+carries `Margin="0,0,-12,0"` so the visible pill sits flush with the card padding (see App.xaml's
+`ToggleSwitchThemeMinWidth` note). The focus rectangle is drawn around the **control's** bounds,
+so it inherited that 12 epx overhang and landed past the card edge, under the pane's overlay
+scrollbar. All seven now carry `FocusVisualMargin="0,0,12,0"`, which insets the ring by the same
+12 without moving the switch. The source-row toggle is `IsTabStop="False"` and needs none.
+
+⚠ **Unverified — every one of these is a visual change with no render:** the three 35 epx badges'
+negative margins were **re-guessed, not re-derived**, and need a capture to confirm they sit in
+each hero's corner void without clipping (the hosts don't set `CornerRadius`, so they shouldn't —
+but that is exactly the assumption `HomePlayerDockControl` got wrong once); the LB/RB plate
+removal has not been seen rendered; and the focus-ring inset is arithmetic against a photo, not a
+measurement.
+
 ## 2026-08-17 — 0.7.0 Alpha: version scheme, Settings → About, public-repo prep
 
 **Build-clean only.** Debug x64 and Release x64 `SideloadOnly` both clean with both ILC stages in

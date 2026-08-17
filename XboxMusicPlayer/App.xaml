@@ -28,7 +28,16 @@
                  track's own width (SDK generic.xaml's OuterBorder/SwitchKnobBounds), so the
                  control measures to exactly the switch and nothing else.
                  The template also has a fixed 12 epx spacer column after the knob, which is
-                 why each ToggleSwitch below still carries Margin="0,0,-12,0" to sit flush. -->
+                 why each ToggleSwitch below still carries Margin="0,0,-12,0" to sit flush.
+
+                 ⚠ That negative margin has a focus-visual consequence, found on Noah's hardware
+                 photo 2026-08-17: the focus rectangle is drawn around the CONTROL's bounds, so
+                 pushing the control 12 epx right pushes the ring 12 epx right too - past the
+                 card's edge and under the pane's overlay scrollbar. Every focusable ToggleSwitch
+                 in SettingsPage therefore also carries FocusVisualMargin="0,0,12,0", which insets
+                 the ring by the same 12 WITHOUT moving the switch. If a future change alters the
+                 -12, change the FocusVisualMargin to match - they are one number in two places
+                 because XAML has no way to express "inset the ring by my own overhang". -->
             <x:Double x:Key="ToggleSwitchThemeMinWidth">44</x:Double>
         </ResourceDictionary>
     </Application.Resources>

@@ -3,6 +3,12 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     IsTabStop="False">
+    <UserControl.Resources>
+        <!-- The shoulder/trigger plate fill. A named resource rather than an inline literal so
+             the code-behind can restore the exact same value when ShowPlate flips back on -
+             see GamepadGlyph.xaml.cs's ShowPlateProperty. -->
+        <SolidColorBrush x:Key="ShoulderPlateFill" Color="#241E2C25"/>
+    </UserControl.Resources>
     <Grid x:Name="GlyphRoot" Height="16" MinWidth="15">
         <Border x:Name="FaceGlyph" Width="15" Height="15" CornerRadius="7.5"
                 HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -19,7 +25,7 @@
 
         <Border x:Name="ShoulderGlyph" Width="22" Height="13" CornerRadius="4,4,2,2"
                 BorderThickness="1" BorderBrush="{StaticResource TvInkMutedBrush}"
-                Background="#241E2C25" HorizontalAlignment="Center" VerticalAlignment="Center">
+                Background="{StaticResource ShoulderPlateFill}" HorizontalAlignment="Center" VerticalAlignment="Center">
             <TextBlock x:Name="ShoulderText" FontFamily="Consolas" FontSize="7.5"
                        FontWeight="Bold" Foreground="{StaticResource TvInkBrush}"
                        LineHeight="8" LineStackingStrategy="BlockLineHeight"

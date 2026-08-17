@@ -33,12 +33,37 @@ namespace Lanternfish.Controls
             nameof(Button), typeof(InputButton), typeof(GamepadGlyph),
             new PropertyMetadata(InputButton.A, OnButtonChanged));
 
+        /// <summary>
+        /// Suppresses this control's OWN plate - the border and background it normally draws
+        /// behind the letters - leaving just the label.
+        ///
+        /// Added 2026-08-17 from Noah's hardware photo of the Player's LB/RB scene steppers, which
+        /// rendered as a box inside a box: NowPlayingPage's BumperButtonStyle already draws a
+        /// bumper-shaped plate (BumperPlate), and dropping a GamepadGlyph inside it added the
+        /// glyph's own 22x13 outlined ShoulderGlyph on top of that plate.
+        ///
+        /// ⚠ Opt-in, and it must stay opt-in. Every OTHER site in the app puts this glyph on bare
+        /// chrome where its plate is exactly what makes it legible - see HomePlayerDockControl's
+        /// RT badge, whose own comment forbids fixing contrast by editing this control. This
+        /// property is for the narrow case where the CALLER already supplies the plate.
+        /// </summary>
+        public static readonly DependencyProperty ShowPlateProperty = DependencyProperty.Register(
+            nameof(ShowPlate), typeof(bool), typeof(GamepadGlyph),
+            new PropertyMetadata(true, OnButtonChanged));
+
         private bool _subscribed;
 
         public InputButton Button
         {
             get => (InputButton)GetValue(ButtonProperty);
             set => SetValue(ButtonProperty, value);
+        }
+
+        /// <summary>False to draw the label without this control's own border/background. See <see cref="ShowPlateProperty"/>.</summary>
+        public bool ShowPlate
+        {
+            get => (bool)GetValue(ShowPlateProperty);
+            set => SetValue(ShowPlateProperty, value);
         }
 
         public GamepadGlyph()
@@ -113,6 +138,15 @@ namespace Lanternfish.Controls
                         Button == InputButton.RightShoulder ? "RB" :
                         Button == InputButton.RightTrigger ? "RT" : "LT";
                     ShoulderGlyph.Visibility = Visibility.Visible;
+                    // Chromeless: the caller draws the plate (see ShowPlateProperty). Only the
+                    // shoulder/trigger form is handled - it is the only one whose plate is a plain
+                    // Border. The others build their shape out of Paths and Ellipses that ARE the
+                    // glyph, so there is nothing separable to strip.
+                    ShoulderGlyph.BorderThickness = ShowPlate ? new Thickness(1) : new Thickness(0);
+                    // Resources here is this UserControl's OWN dictionary, which is where
+                    // ShoulderPlateFill is declared - not the app-wide one, so the
+                    // Application.Current.Resources rule in CLAUDE.md does not apply.
+                    ShoulderGlyph.Background = ShowPlate ? (Brush)Resources["ShoulderPlateFill"] : null;
                     break;
                 case InputButton.DPadLeft:
                 case InputButton.DPadRight:

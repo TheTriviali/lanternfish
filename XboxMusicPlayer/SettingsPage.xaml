@@ -259,6 +259,7 @@
                         <ToggleSwitch Grid.Column="1" IsOn="{Binding MergeDuplicates, Mode=TwoWay}"
                                       OnContent="" OffContent="" VerticalAlignment="Center"
                                       HorizontalAlignment="Right" Margin="0,0,-12,0"
+                                      FocusVisualMargin="0,0,12,0"
                                       XYFocusLeft="{x:Bind RailList}"/>
                     </Grid>
                 </Border>
@@ -287,6 +288,7 @@
                         <ToggleSwitch Grid.Column="1" IsOn="{Binding ShowQualityBadges, Mode=TwoWay}"
                                       OnContent="" OffContent="" VerticalAlignment="Center"
                                       HorizontalAlignment="Right" Margin="0,0,-12,0"
+                                      FocusVisualMargin="0,0,12,0"
                                       XYFocusLeft="{x:Bind RailList}"/>
                     </Grid>
                 </Border>
@@ -308,6 +310,7 @@
                         <ToggleSwitch Grid.Column="1" IsOn="{Binding ExternalLyricsEnabled, Mode=TwoWay}"
                                       OnContent="" OffContent="" VerticalAlignment="Center"
                                       HorizontalAlignment="Right" Margin="0,0,-12,0"
+                                      FocusVisualMargin="0,0,12,0"
                                       XYFocusLeft="{x:Bind RailList}"/>
                     </Grid>
                 </Border>
@@ -351,6 +354,7 @@
                     <ToggleSwitch Grid.Column="1" IsOn="{Binding HighFrameRate, Mode=TwoWay}"
                                   OnContent="" OffContent="" VerticalAlignment="Center"
                                   HorizontalAlignment="Right" Margin="0,0,-12,0"
+                                  FocusVisualMargin="0,0,12,0"
                                   XYFocusLeft="{x:Bind RailList}"/>
                 </Grid>
             </Border>
@@ -371,6 +375,7 @@
                     <ToggleSwitch Grid.Column="1" IsOn="{Binding ShowVisualizerDebugPanel, Mode=TwoWay}"
                                   OnContent="" OffContent="" VerticalAlignment="Center"
                                   HorizontalAlignment="Right" Margin="0,0,-12,0"
+                                  FocusVisualMargin="0,0,12,0"
                                   XYFocusLeft="{x:Bind RailList}"/>
                 </Grid>
             </Border>
@@ -414,7 +419,8 @@
                             <TextBlock Text="Converts remote streams to MP3/AAC for steadier bandwidth. Direct streaming preserves the source when Xbox can play it; unsupported Opus still transcodes safely." FontSize="11" Foreground="{StaticResource TvInkDimBrush}" TextWrapping="Wrap" Margin="0,4,20,0"/>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" IsOn="{Binding TranscodeRemoteAudio, Mode=TwoWay}" OnContent="" OffContent=""
-                                      VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,-12,0" XYFocusLeft="{x:Bind RailList}"/>
+                                      VerticalAlignment="Center" HorizontalAlignment="Right" Margin="0,0,-12,0"
+                                      FocusVisualMargin="0,0,12,0" XYFocusLeft="{x:Bind RailList}"/>
                     </Grid>
                 </Border>
                 <Border Background="{StaticResource TvCardBgBrush}" CornerRadius="4" Padding="14,12">

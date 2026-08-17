@@ -72,14 +72,25 @@
 
              Hidden along with everything else when Home has nothing at all - HasContent is false
              only when the merged index is empty, which is the same condition the empty state
-             below tests through ShowEmptyState. -->
+             below tests through ShowEmptyState.
+
+             ⚠ THE VISIBILITY PATH IS "HasContent", NOT "FeatureCard.HasContent" (fixed 2026-08-17
+             from Noah's hardware photo: a stale Play / Shuffle / Try something new card sat on top
+             of the "Add a source to get started" empty state after skipping onboarding).
+             DataContext is set on THIS element, and an element's own bindings resolve against its
+             own DataContext - so the qualified path looked for a "FeatureCard" property ON
+             FeatureCardViewModel, found nothing, and failed SILENTLY. A failed binding does not
+             fall back to collapsed; Visibility simply keeps its default of Visible, so the card
+             rendered unconditionally and no amount of correct HasContent logic could hide it.
+             The comment above had asserted this was gated since Phase I - CLAUDE.md's "distrust a
+             comment that asserts a rule is already satisfied" applies to this exact file. -->
         <controls:FeatureCardControl x:Name="FeatureCard" DataContext="{Binding FeatureCard}"
                                      Margin="48,84,48,0" VerticalAlignment="Top"
                                      PlayRequested="FeatureCard_PlayRequested"
                                      ShuffleRequested="FeatureCard_ShuffleRequested"
                                      DiscoverRequested="FeatureCard_DiscoverRequested"
                                      ReturnToResumeRequested="FeatureCard_ReturnToResumeRequested"
-                                     Visibility="{Binding FeatureCard.HasContent, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                                     Visibility="{Binding HasContent, Converter={StaticResource BoolToVisibilityConverter}}"/>
 
         <!--
             One vertical ScrollViewer over the shelf stack; each shelf owns its own horizontal
