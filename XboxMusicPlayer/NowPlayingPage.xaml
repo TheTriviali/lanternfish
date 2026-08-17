@@ -637,30 +637,35 @@
                                                   Data="M38.5,20.9 Q39.64,27.36 46.1,28.5 Q39.64,29.64 38.5,36.1 Q37.36,29.64 30.9,28.5 Q37.36,27.36 38.5,20.9 Z"/>
                                         </Canvas>
                                     </Viewbox>
-                                    <!-- ⚠ THE THREE HERO SHORTCUT BADGES ARE VIEWBOX-SCALED TO 35 EPX
-                                         (2026-08-17, Noah on a hardware photo: the quick-jump glyphs
-                                         were too small to read at ten feet).
+                                    <!-- ⚠ THE THREE HERO SHORTCUT BADGES ARE VIEWBOX-SCALED TO 27 EPX
+                                         (2026-08-17, Noah on hardware: the quick-jump glyphs were
+                                         too small to read at ten feet, then 35 was "a bit too big").
 
-                                         35 on an 80 epx hero is ~44% of its width, which is the
-                                         proportion HomePlayerDockControl's RT badge was already
-                                         deliberately tuned to (22 on a 50 epx control - see that
-                                         file's comment, point 3). Player's heroes were at the
-                                         glyph's NATURAL size, so the same badge read as 19% here
-                                         and 44% there - the inconsistency was the bug.
+                                         27 is the midpoint between the glyph's natural size here
+                                         (15 epx for a face form, 22 for a shoulder) and the 35 that
+                                         overshot. That is ~34% of this 80 epx hero, sitting between
+                                         the old 19% and HomePlayerDockControl's 44% - which is a
+                                         deliberately tuned number for a 50 epx control (see that
+                                         file's comment, point 3), NOT a target this ribbon has to
+                                         match. Bigger hosts do not need proportionally bigger
+                                         badges; a badge only has to be readable at ten feet.
+
+                                         All three share one width rather than each keeping its own
+                                         natural size, so the ribbon's heroes read as a set - a face
+                                         glyph and a shoulder glyph are different shapes but should
+                                         not be different sizes.
 
                                          A Viewbox rather than a bigger GamepadGlyph because that
                                          control is fixed-size by design and is shared by every hint
                                          in the app; scaling at the call site leaves all of them
                                          alone. Width only, no Height - the child's aspect differs
-                                         per button form (a face glyph is 15x16, a shoulder 22x13)
-                                         and Uniform preserves each.
+                                         per form (face 15x16, shoulder 22x13) and Uniform keeps it.
 
-                                         ⚠ The negative margins were hand-tuned for a 15 epx glyph
-                                         and are re-guessed here, NOT re-derived - they need a render
-                                         to confirm the badge sits in the corner void without
-                                         clipping. -->
-                                    <Viewbox Width="35" Stretch="Uniform" HorizontalAlignment="Right"
-                                             VerticalAlignment="Top" Margin="0,-5,-5,0">
+                                         ⚠ The negative margins are scaled to match, NOT re-derived -
+                                         they still need a render to confirm each badge sits in its
+                                         hero's corner void without clipping. -->
+                                    <Viewbox Width="27" Stretch="Uniform" HorizontalAlignment="Right"
+                                             VerticalAlignment="Top" Margin="0,-4,-4,0">
                                         <controls:GamepadGlyph Button="X"/>
                                     </Viewbox>
                                 </Grid>
@@ -739,10 +744,10 @@
                                 <Grid Width="80" Height="80">
                                     <TextBlock x:Name="PlayButtonGlyphText" Text="&#xE768;" FontFamily="Segoe MDL2 Assets"
                                                FontSize="34" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <!-- 35 epx, ~44% of this 80 epx hero - see the X badge on
-                                         VisualizerButton above for the full reasoning. -->
-                                    <Viewbox Width="35" Stretch="Uniform" HorizontalAlignment="Right"
-                                             VerticalAlignment="Top" Margin="0,-6,-7,0">
+                                    <!-- 27 epx - see the X badge on VisualizerButton above for the
+                                         full reasoning. -->
+                                    <Viewbox Width="27" Stretch="Uniform" HorizontalAlignment="Right"
+                                             VerticalAlignment="Top" Margin="0,-5,-6,0">
                                         <controls:GamepadGlyph Button="RightTrigger"/>
                                     </Viewbox>
                                 </Grid>
@@ -818,10 +823,10 @@
                                 <Grid Width="80" Height="80">
                                     <TextBlock Text="&#xE8D2;" FontFamily="Segoe MDL2 Assets" FontSize="39"
                                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    <!-- 35 epx, ~44% of this 80 epx hero - see the X badge on
-                                         VisualizerButton above. This is the badge Noah photographed. -->
-                                    <Viewbox Width="35" Stretch="Uniform" HorizontalAlignment="Right"
-                                             VerticalAlignment="Top" Margin="0,-5,-5,0">
+                                    <!-- 27 epx - see the X badge on VisualizerButton above. This is
+                                         the badge Noah photographed. -->
+                                    <Viewbox Width="27" Stretch="Uniform" HorizontalAlignment="Right"
+                                             VerticalAlignment="Top" Margin="0,-4,-4,0">
                                         <controls:GamepadGlyph Button="Y"/>
                                     </Viewbox>
                                 </Grid>

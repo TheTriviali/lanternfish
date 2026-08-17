@@ -30,10 +30,14 @@ at the two Player call sites. Opt-in deliberately: every other site in the app p
 bare chrome where its plate is what makes it legible, and `HomePlayerDockControl`'s RT badge
 comment explicitly forbids fixing contrast by editing this shared control.
 
-**3. Hero shortcut badges enlarged to ~44% (Noah's pick).** Player's X / RT / Y quick-jump glyphs
-sat at the glyph's natural ~15 epx on 80 epx heroes — 19% — while `HomePlayerDockControl`'s RT
-badge had already been deliberately tuned to 44% (22 on 50). Each is now `Viewbox`-scaled to 35
-epx at the call site rather than by changing the shared control's size.
+**3. Hero shortcut badges enlarged to 27 epx.** Player's X / RT / Y quick-jump glyphs sat at the
+glyph's natural size (15 epx face, 22 shoulder) on 80 epx heroes — 19%, unreadable at ten feet.
+First taken to 35 epx to match `HomePlayerDockControl`'s 44% proportion; Noah, on hardware, called
+that **"a bit too big"**, so they settled at **27** — the midpoint, ~34% of the hero. ⚠ The lesson
+worth keeping: the dock's 44% was tuned for a **50 epx** control and is not a target other hosts
+must match. A badge has to be legible, and legibility does not scale with its host — copying the
+ratio to an 80 epx hero is how it overshot. All three share one width so the heroes read as a set,
+and each is `Viewbox`-scaled at the call site rather than by resizing the shared glyph.
 
 **4. Settings toggle focus rings overhung into the scrollbar.** Every focusable `ToggleSwitch`
 carries `Margin="0,0,-12,0"` so the visible pill sits flush with the card padding (see App.xaml's
