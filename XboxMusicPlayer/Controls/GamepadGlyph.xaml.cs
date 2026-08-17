@@ -25,6 +25,8 @@ namespace Lanternfish.Controls
         Menu,
         RightStickUp,
         RightStickDown,
+        /// <summary>The right stick CLICK (RS), not a direction. Player's Hide UI toggle.</summary>
+        RightStickButton,
     }
 
     public sealed partial class GamepadGlyph : UserControl
@@ -133,10 +135,17 @@ namespace Lanternfish.Controls
                 case InputButton.RightShoulder:
                 case InputButton.RightTrigger:
                 case InputButton.LeftTrigger:
+                // RS uses the lettered plate rather than the StickGlyph ellipse deliberately: the
+                // ellipse means "push the stick this way" (RightStickUp/Down, which scroll the
+                // lyrics overlay), and a CLICK is a different gesture that must not look like a
+                // direction. A two-letter plate is also legible at ten feet, which a 12 epx circle
+                // containing text is not.
+                case InputButton.RightStickButton:
                     Width = 22;
                     ShoulderText.Text = Button == InputButton.LeftShoulder ? "LB" :
                         Button == InputButton.RightShoulder ? "RB" :
-                        Button == InputButton.RightTrigger ? "RT" : "LT";
+                        Button == InputButton.RightTrigger ? "RT" :
+                        Button == InputButton.RightStickButton ? "RS" : "LT";
                     ShoulderGlyph.Visibility = Visibility.Visible;
                     // Chromeless: the caller draws the plate (see ShowPlateProperty). Only the
                     // shoulder/trigger form is handled - it is the only one whose plate is a plain
@@ -189,6 +198,7 @@ namespace Lanternfish.Controls
             InputButton.Menu => VirtualKey.GamepadMenu,
             InputButton.RightStickUp => VirtualKey.GamepadRightThumbstickUp,
             InputButton.RightStickDown => VirtualKey.GamepadRightThumbstickDown,
+            InputButton.RightStickButton => VirtualKey.GamepadRightThumbstickButton,
             _ => VirtualKey.None,
         };
     }

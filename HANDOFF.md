@@ -14,12 +14,51 @@
 
 ---
 
-## Worktree — 2026-08-16
+## Worktree — 2026-08-17
 
 Branch `main`. The tree is **clean except for whatever is listed under "Still uncommitted"
 below**; everything else described here is committed.
 
-## Latest checkpoint: five build-clean rounds today, none re-rendered yet
+⚠ **Git history was squashed to a single root commit on 2026-08-17** ahead of the first public
+push (Noah's call — it carried a LAN test-server address and credentials, scrubbed from the
+working tree first since a squash preserves current file contents). The full pre-squash history is
+preserved **outside the repo** as `../lanternfish-history-pre-squash.bundle`, verified complete.
+That bundle is the only copy; do not delete it, and do not commit it.
+
+## Latest checkpoint: 0.7.0 Alpha, and the first batch that is ✅ HARDWARE-VERIFIED
+
+**Version is now `0.7.0.0`** (`Package.appxmanifest`, the single source of truth). Scheme: major =
+release level, minor = maturity (7 alpha, 8 beta, 9 RC, then 1.0.0), build = iteration, revision
+always 0. Locked-decisions row in `CLAUDE.md`; `Core/AppInfo.cs` derives both the displayed version
+and the maturity word from the manifest so they cannot drift.
+
+**✅ Hardware-verified 2026-08-17 by Noah, on a real console — these are NOT build-clean-only.**
+He reported all five from photographs of the running app and then confirmed each fix in place:
+
+1. **Home's dead feature card** — a Play/Shuffle/"Try something new" card rendered *over* Home's own
+   "Add a source to get started" empty state after skipping onboarding. Root cause was a **silently
+   failing binding**, not the card's logic: `FeatureCardControl` sets `DataContext="{Binding
+   FeatureCard}"`, and an element's own bindings resolve against its own `DataContext`, so the path
+   `{Binding FeatureCard.HasContent}` looked for a `FeatureCard` property *on* `FeatureCardViewModel`.
+   A failed binding leaves `Visibility` at its default of **Visible**. Swept every `.xaml`: this was
+   the app's only `DataContext="{Binding …}"`, so the class is closed.
+2. **Player LB/RB scene steppers were a box inside a box** — `BumperButtonStyle` draws its own
+   bumper plate and `GamepadGlyph` drew its own on top. Fixed with an **opt-in `ShowPlate`**
+   property on `GamepadGlyph`, set `False` only at those two call sites.
+3. **Player hero shortcut badges (X/RT/Y) resized to 27 epx** via a call-site `Viewbox`. Went 15/22
+   natural → 35 (too big, per Noah) → 27. ⚠ The 44% that produced 35 was copied from
+   `HomePlayerDockControl`, whose ratio was tuned for a **50 epx** control — legibility does not
+   scale with host size, so that ratio is not a target for other hosts.
+4. **Settings toggle focus rings overhung into the scrollbar** — the `-12` right margin that makes
+   the pill sit flush was also inherited by the focus rectangle. All seven focusable toggles now
+   carry `FocusVisualMargin="0,0,12,0"`.
+5. **Settings → About (new)** — version, maturity, and Xbox-vs-PC, because the app displayed its
+   version nowhere and that is the first thing a bug report needs.
+
+**Still unverified from that batch:** nothing Noah reported. The About pane's layout was never
+captured by a dev-box render, but he has now seen the build on hardware.
+
+## Previous checkpoint: five build-clean rounds on 2026-08-16, none re-rendered yet
 
 Same day (2026-08-16), in landing order — each is build-clean/portable-tests-green only, full
 narrative in the matching CHANGELOG entry:

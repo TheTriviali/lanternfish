@@ -4,6 +4,40 @@ Condensed, dated record of what's shipped. See [`HANDOFF.md`](HANDOFF.md) for cu
 state and what's next; see git history / commit messages for full forensic detail on any
 individual bug fix.
 
+## 2026-08-17 — Hide UI moves to RS; the diagnostics panel becomes a plain LS toggle
+
+Noah's call, before going public. Build-clean (Debug + Release `SideloadOnly`, both ILC stages;
+75 + 195 portable tests green). Decided as one change because they are the same physical pair.
+
+**Hide UI's hint said `A`, and `A` was never a binding.** A is the generic "activate the focused
+element", so the hint advertised a dedicated shortcut that in fact only worked once you had
+already walked focus onto that one button — a promise the Player could not keep from anywhere
+else. It is now **RS** (right stick click): a real shortcut, reachable from anywhere on the
+Player, keeping the right-hand grouping the other Player shortcuts use (RT/X/Y). A still activates
+the button when it is focused, like every other control. Keyboard alias **H**.
+
+⚠ **The RS case sits deliberately ABOVE the `UiHidden` branch** in `NowPlayingPage_KeyDown`. That
+branch swallows every key except B and A so invisible controls cannot be activated under a hidden
+chrome — so RS has to be let through before it, or the press that hides the UI could not bring it
+back.
+
+**The visualizer diagnostics panel is now a single LS click**, replacing the four-press LS/RS
+sequence. Not a simplification for its own sake: the sequence's own comment justified itself with
+*"stick clicks are otherwise unbound, so consuming even a partial sequence cannot disturb
+playback"* — a premise that died the moment RS was bound — and `HandleDebugPanelShortcut` returned
+`true` for **any** stick click, so leaving RS in the sequence would have made Hide UI *unreachable*
+rather than merely conflicting with it. Accidental discovery is answered by the panel **stating its
+own exit** ("Hidden feature — LS to hide"), which is a better answer than a handshake nobody
+remembers: an accidental overlay with no visible way out is the real failure mode.
+
+`Lanternfish.Player.Logic/Player/PressSequenceRecognizer.cs` lost its only consumer here. It is
+portable and unit-tested, so it was **left in place rather than deleted** — flagging it rather
+than quietly removing tested code.
+
+⚠ **Unverified:** RS on a real controller (including that it toggles back from the hidden state,
+which is the case the ordering above exists for), the RS glyph's rendering, and the panel's new
+footer line.
+
 ## 2026-08-17 — Four fixes from Noah's first 0.7.0 hardware photos
 
 Build-clean only (Debug + Release `SideloadOnly` with both ILC stages; 75 + 195 portable tests

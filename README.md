@@ -65,6 +65,6 @@ live in portable, unit-tested assemblies; the visualizer renderer is a native D3
 with HLSL scenes compiled at build time. See [`AGENTS.md`](AGENTS.md) for architecture,
 conventions, and build instructions.
 
-- Source: <REPO_URL>
-- Privacy policy: <PRIVACY_POLICY_URL>
+- Source: https://github.com/TheTriviali/lanternfish
+- Privacy policy: https://gist.github.com/TheTriviali/a17ed7ab742b24b5e707d7504e487108
 - License: [MIT](LICENSE) · [third-party notices](LICENSE-THIRD-PARTY.md)

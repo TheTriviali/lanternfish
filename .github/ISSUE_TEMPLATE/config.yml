@@ -1,7 +1,7 @@
 blank_issues_enabled: false
 contact_links:
   - name: Questions, setup help, and general discussion
-    url: https://github.com/REPO_OWNER/lanternfish/discussions
+    url: https://github.com/TheTriviali/lanternfish/discussions
     about: Not sure it's a bug? Trouble connecting a server? Start here rather than opening an issue.
   - name: Email support
     url: mailto:lanternfishsupport@gmail.com

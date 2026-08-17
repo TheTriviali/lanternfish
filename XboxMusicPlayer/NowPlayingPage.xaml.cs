@@ -81,18 +81,20 @@ namespace Lanternfish
         private Control _lastVisualizerGroupFocus = null!;
         private Control _lastToolsGroupFocus = null!;
 
-        // Keep this intentionally separate from the ordinary Player shortcuts: it is a
-        // controller-only diagnostic sequence, with no keyboard alias and no visible hint.
-        // Stick clicks are otherwise unbound, so consuming even a partial sequence cannot
-        // disturb playback, navigation, or the focused Player control.
-        private static readonly VirtualKey[] DebugPanelShortcut =
-        {
-            VirtualKey.GamepadLeftThumbstickButton,
-            VirtualKey.GamepadRightThumbstickButton,
-            VirtualKey.GamepadLeftThumbstickButton,
-            VirtualKey.GamepadRightThumbstickButton,
-        };
-        private readonly PressSequenceRecognizer<VirtualKey> _debugPanelShortcut;
+        // The visualizer diagnostics panel is a plain LS toggle (2026-08-17, Noah's call). It was
+        // a four-press LS/RS sequence guarded by PressSequenceRecognizer; RS became the Hide UI
+        // toggle the same day, and the sequence's whole justification had been that "stick clicks
+        // are otherwise unbound, so consuming even a partial sequence cannot disturb playback" -
+        // a premise that dies the moment either stick is bound.
+        //
+        // A single press is discoverable by accident, and that is now handled by SAYING SO: the
+        // panel carries a "Hidden feature - LS to hide" line, so stumbling onto it is
+        // self-explanatory and self-undoing rather than a mystery overlay with no way out. That is
+        // a better answer than a secret handshake nobody can remember either.
+        //
+        // ⚠ LS only. Do not add RS back without re-deciding Hide UI - HandleDebugPanelShortcut
+        // swallows every stick click it is offered, so an RS binding here makes Hide UI
+        // unreachable rather than merely conflicting with it.
 
         private PlaybackEngine Engine => _viewModel.Engine;
 
@@ -103,10 +105,6 @@ namespace Lanternfish
             _playerClock = new StopwatchClock();
             _xGesture = new HoldGestureRecognizer(_playerClock);
             _addGesture = new HoldGestureRecognizer(_playerClock);
-            _debugPanelShortcut = new PressSequenceRecognizer<VirtualKey>(
-                DebugPanelShortcut,
-                _playerClock,
-                TimeSpan.FromSeconds(3));
             var app = (App)Application.Current;
             _viewModel = new PlayerViewModel(
                 app.PlaybackEngine,
@@ -1363,18 +1361,24 @@ namespace Lanternfish
             VirtualKey key = Core.GamepadKeyboardMap.Normalize(e.Key);
 
             // V2a: a side-effect-free controller route to the persisted diagnostics panel.
-            // Do this before surface routing so the sequence remains usable while the Player
-            // chrome is hidden, but never lets its stick clicks reach an underlying surface.
+            // Do this before surface routing so LS remains usable while the Player chrome is
+            // hidden, but never lets its stick click reach an underlying surface.
             if (HandleDebugPanelShortcut(key, e.KeyStatus.WasKeyDown))
             {
                 e.Handled = true;
                 return;
             }
 
-            // Repeats are not fresh input, but every other fresh press invalidates a partial
-            // sequence. That includes B: it still travels through the app-level back path.
-            if (!e.KeyStatus.WasKeyDown)
-                ResetDebugPanelShortcut();
+            // RS toggles Hide UI from anywhere on the Player (2026-08-17). Placed HERE, above the
+            // UiHidden branch below, so the same press that hides the chrome also brings it back -
+            // that branch swallows everything except B and A precisely so invisible controls
+            // cannot be activated, and RS has to be let through before it.
+            if (key == VirtualKey.GamepadRightThumbstickButton)
+            {
+                if (!e.KeyStatus.WasKeyDown) ToggleUiHidden();
+                e.Handled = true;
+                return;
+            }
 
             // Hide UI is a real toggle rather than the old fullscreen mode. B stays on the
             // ordinary back path; A invokes the same control that hid the canvas, while every
@@ -1789,33 +1793,25 @@ namespace Lanternfish
             _addHoldTimer.Stop();
             _xGesture.Cancel();
             _addGesture.Cancel();
-            ResetDebugPanelShortcut();
+            // No debug-panel state to cancel since 2026-08-17: it is a single LS press, not a
+            // timed sequence, so there is no partial recognition to invalidate.
         }
 
         /// <summary>
-        /// Recognizes LS, RS, LS, RS within three seconds. A stick-button repeat is consumed
-        /// but cannot advance or reset the sequence; a non-stick fresh press is reset by the
-        /// caller before it can route to its normal Player behavior.
+        /// Toggles the visualizer diagnostics panel on a single LS click. Autorepeat is consumed
+        /// but does not re-toggle, so holding the stick in cannot strobe the panel. Returns true
+        /// only for LS, so every other key - RS included - routes on to its normal Player
+        /// behavior.
         /// </summary>
         private bool HandleDebugPanelShortcut(VirtualKey key, bool isRepeat)
         {
-            bool isStickButton = key == VirtualKey.GamepadLeftThumbstickButton ||
-                                 key == VirtualKey.GamepadRightThumbstickButton;
-            if (!isStickButton) return false;
+            if (key != VirtualKey.GamepadLeftThumbstickButton) return false;
             if (isRepeat) return true;
-
-            if (!_debugPanelShortcut.Press(key)) return true;
 
             bool enabled = !Visualizer.VisualizerPreference.DebugPanelEnabled;
             Visualizer.VisualizerPreference.DebugPanelEnabled = enabled;
             VisualizerDebugPanel.Visibility = enabled ? Visibility.Visible : Visibility.Collapsed;
-            ResetDebugPanelShortcut();
             return true;
-        }
-
-        private void ResetDebugPanelShortcut()
-        {
-            _debugPanelShortcut.Cancel();
         }
 
         private void CoreWindow_Activated(CoreWindow sender, WindowActivatedEventArgs args)

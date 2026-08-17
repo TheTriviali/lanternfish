@@ -704,6 +704,23 @@ unaffected either way, per this file's opening paragraph.
   quick-add tap/hold-A gesture on Add, and a real Expanded Queue with row context menus.
   `ContextMenuControl` gained a disabled-item state for it. **P3's interaction behavior is
   unverified** — see HANDOFF.
+  ⚠ **RS (right stick CLICK) = Hide UI, LS = the visualizer diagnostics panel** (2026-08-17, Noah's
+  call, decided together because they are the same physical pair). Hide UI's on-screen hint used to
+  read **A**, which was never a binding at all — A is the generic "activate the focused element",
+  so the hint advertised a dedicated shortcut that only worked once you had already walked focus
+  onto that one button. RS is a real shortcut, works from anywhere on the Player, and keeps the
+  right-hand-reachable grouping the other Player shortcuts use (RT/X/Y); A still activates the
+  button when focused, exactly like every other control. ⚠ **The RS case must stay ABOVE the
+  `UiHidden` branch** in `NowPlayingPage_KeyDown` — that branch deliberately swallows everything
+  except B and A so invisible controls can't be activated, so RS has to be let through before it
+  or the same press that hides the chrome cannot bring it back. The diagnostics panel was a
+  four-press LS/RS sequence and is now a **single LS click**: the sequence's stated justification
+  was that "stick clicks are otherwise unbound", which died the moment RS was bound, and
+  `HandleDebugPanelShortcut` swallows every stick click it is offered — so leaving RS in it would
+  have made Hide UI *unreachable*, not merely conflicted. Accidental discovery is handled by the
+  panel **saying how to dismiss itself** ("Hidden feature — LS to hide") rather than by a secret
+  handshake. `Lanternfish.Player.Logic/Player/PressSequenceRecognizer.cs` lost its only consumer
+  in this change; it is still portable and unit-tested, and was left in place rather than deleted.
   ⚠ **Right stick scrolls the lyric overlay** (added 2026-08-15, Noah's ask — an unsynced sheet
   longer than the panel was otherwise unreachable). It is live only while the overlay is on, it is
   the only right-stick binding on the Player, and it does **not** give the overlay focus: the

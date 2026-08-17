@@ -436,7 +436,16 @@
                                     GotFocus="ActionButton_GotFocus" Click="HideUiButton_Click"
                                     XYFocusLeft="{x:Bind NextSceneButton}" XYFocusDown="{x:Bind GoToArtistButton}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
-                                    <controls:GamepadGlyph Button="A"/>
+                                    <!-- RS, not A (2026-08-17, Noah's call before going public).
+                                         A was never a Hide UI *binding* - it is the generic
+                                         "activate whatever is focused", so the hint advertised a
+                                         dedicated shortcut that did not exist and only worked once
+                                         you had already walked focus onto this button. RS is a real
+                                         one, works from anywhere on the Player, and keeps the
+                                         right-hand-reachable grouping the other Player shortcuts
+                                         use (RT / X / Y). A still activates it when focused, as it
+                                         does every other control. -->
+                                    <controls:GamepadGlyph Button="RightStickButton"/>
                                     <TextBlock Text="Hide UI" FontFamily="Segoe UI" FontSize="9.5"
                                                Foreground="{StaticResource TvInkMutedBrush}"
                                                VerticalAlignment="Center"/>

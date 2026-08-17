@@ -61,6 +61,10 @@ namespace Lanternfish.Core
             VirtualKey.Down => VirtualKey.GamepadDPadDown,
             VirtualKey.PageUp => VirtualKey.GamepadRightThumbstickUp,
             VirtualKey.PageDown => VirtualKey.GamepadRightThumbstickDown,
+            // RS click - the Player's Hide UI toggle (2026-08-17). "H" is a real mnemonic and is
+            // claimed by nothing else in this map. Note this is the stick BUTTON, distinct from
+            // the PageUp/PageDown stick DIRECTIONS above, which scroll the lyrics overlay.
+            VirtualKey.H => VirtualKey.GamepadRightThumbstickButton,
             _ => key,
         };
 
@@ -82,6 +86,7 @@ namespace Lanternfish.Core
             VirtualKey.GamepadDPadDown => "↓",
             VirtualKey.GamepadRightThumbstickUp => "PgUp",
             VirtualKey.GamepadRightThumbstickDown => "PgDn",
+            VirtualKey.GamepadRightThumbstickButton => "H",
             _ => "?",
         };
     }

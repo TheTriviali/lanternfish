@@ -87,6 +87,15 @@
             <TextBlock x:Name="ShelfDetailText" FontFamily="Consolas" FontSize="9.5" Margin="0,4,0,0"
                        Foreground="{StaticResource TvInkMutedBrush}"/>
 
+            <!-- The way out, stated on the panel itself (2026-08-17, Noah's call). This panel is
+                 toggled by a single LS click, which is easy to hit by accident - so rather than
+                 hiding it behind a sequence nobody can remember, it says how to dismiss itself.
+                 An accidental overlay with no visible exit is the actual failure mode; a labelled
+                 one is just a curiosity. -->
+            <TextBlock Text="Hidden feature — LS to hide" FontFamily="Consolas" FontSize="9"
+                       Margin="0,10,0,0" CharacterSpacing="60"
+                       Foreground="{StaticResource TvInkDimBrush}"/>
+
         </StackPanel>
     </Border>
 </UserControl>
