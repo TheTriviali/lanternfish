@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lanternfish - Xbox Background Music Player</title>
+    <style>
+        body, html {
+            margin: 0;
+            padding: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background-color: #000;
+            cursor: none; /* Hide default cursor */
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            color: #fff;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 1;
+        }
+
+        /* Interactive Cursor */
+        #custom-cursor {
+            width: 22px;
+            height: 22px;
+            border: 2px solid rgba(144, 64, 255, 0.85);
+            border-radius: 50%;
+            position: absolute;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 9999;
+            box-shadow: 0 0 12px rgba(144, 64, 255, 0.5);
+            transition: width 0.1s, height 0.1s, background-color 0.1s;
+        }
+
+        #custom-cursor.active {
+            width: 14px;
+            height: 14px;
+            background-color: rgba(144, 64, 255, 0.45);
+        }
+
+        /* Compact Hero Glassmorphic Card */
+        #ui-layer {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 5;
+            text-align: center;
+            background: rgba(18, 18, 24, 0.65);
+            padding: 28px 36px;
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.55);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            
+            width: 90%;
+            max-width: 580px;
+            box-sizing: border-box;
+        }
+
+        /* Typography */
+        h1 { 
+            margin: 0 0 6px 0; 
+            font-weight: 800; 
+            font-size: 2.3rem;
+            letter-spacing: 0.5px;
+            text-shadow: 0 2px 10px rgba(0,0,0,0.5);
+        }
+        
+        h2 {
+            margin: 0 0 14px 0;
+            font-weight: 400;
+            font-size: 1.05rem;
+            color: #d8d8d8;
+        }
+
+        p.description {
+            font-size: 0.92rem;
+            line-height: 1.5;
+            color: #b5b5b5;
+            margin: 0 auto 20px auto;
+        }
+
+        /* Features Grid */
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            margin-bottom: 22px;
+            text-align: left;
+        }
+
+        .feature-item {
+            background: rgba(255, 255, 255, 0.05);
+            padding: 10px 16px;
+            border-radius: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            font-size: 0.88rem;
+            display: flex;
+            align-items: center;
+            transition: background 0.2s ease;
+        }
+
+        .feature-item:hover {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        .feature-item::before {
+            content: "•";
+            color: #107C10; /* Xbox green */
+            font-size: 1.3rem;
+            margin-right: 8px;
+            line-height: 0;
+        }
+
+        /* Call-To-Action Buttons */
+        .cta-group {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .btn-link {
+            text-decoration: none;
+            display: inline-block;
+            padding: 11px 22px;
+            border-radius: 8px;
+            font-size: 0.92rem;
+            font-weight: 600;
+            cursor: none;
+            transition: all 0.25s ease;
+            border: 1px solid transparent;
+        }
+
+        .btn-primary {
+            background-color: #107C10;
+            color: #fff;
+            box-shadow: 0 4px 14px rgba(16, 124, 16, 0.4);
+        }
+
+        .btn-primary:hover {
+            background-color: #128B12;
+            box-shadow: 0 6px 18px rgba(16, 124, 16, 0.6);
+            transform: translateY(-2px);
+        }
+
+        .btn-secondary {
+            background-color: rgba(255, 255, 255, 0.08);
+            color: #fff;
+            border-color: rgba(255, 255, 255, 0.18);
+        }
+
+        .btn-secondary:hover {
+            background-color: rgba(255, 255, 255, 0.18);
+            border-color: rgba(255, 255, 255, 0.35);
+            transform: translateY(-2px);
+        }
+
+        /* Floating Corner Audio Control */
+        #audio-dock {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            z-index: 10;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            background: rgba(18, 18, 24, 0.7);
+            padding: 8px 16px;
+            border-radius: 30px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
+            font-size: 0.85rem;
+            color: #ccc;
+        }
+        .dock-label {
+            position: relative;
+            overflow: hidden;
+            display: inline-flex;
+            align-items: center;
+            cursor: none;
+            color: #ccc;
+            font-weight: 500;
+            padding: 4px 8px;
+            border-radius: 6px;
+            text-decoration: none;
+            transition: color 0.2s ease, text-decoration 0.2s ease;
+        }
+
+        .dock-label:hover {
+            color: #fff;
+            text-decoration: underline;
+            text-underline-offset: 3px; /* Adds clean spacing below the text */
+        }
+
+        .dock-label input[type=file] {
+            font-size: 100px;
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            cursor: none;
+            height: 100%;
+        }
+
+        .dock-btn {
+            background: rgba(144, 64, 255, 0.2);
+            border: 1px solid rgba(144, 64, 255, 0.6);
+            color: #fff;
+            padding: 4px 10px;
+            border-radius: 14px;
+            font-size: 0.8rem;
+            cursor: none;
+            transition: all 0.2s ease;
+            display: none; /* Visible only when index.opus is present */
+        }
+
+        .dock-btn:hover {
+            background: rgba(144, 64, 255, 0.4);
+            box-shadow: 0 0 10px rgba(144, 64, 255, 0.4);
+        }
+
+        #dock-status {
+            font-size: 0.8rem;
+            color: #888;
+        }
+
+        /* Responsive Layout */
+        @media (max-width: 600px) {
+            #ui-layer { padding: 24px 18px; }
+            .features-grid { grid-template-columns: 1fr; }
+            .cta-group { flex-direction: column; }
+            .btn-link { width: 100%; text-align: center; box-sizing: border-box; }
+            h1 { font-size: 2rem; }
+            #audio-dock {
+                bottom: 12px;
+                right: 50%;
+                transform: translateX(50%);
+                width: max-content;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="custom-cursor"></div>
+
+    <!-- Main Hero Card -->
+    <div id="ui-layer">
+        <h1>Lanternfish</h1>
+        <h2>The Free Background Music Player for Xbox Series X|S</h2>
+        <p class="description">
+            Stream your self-hosted music library (Jellyfin, Emby, Subsonic) or plug in a USB drive while gaming. No subscriptions, no ads, just your music.
+        </p>
+
+        <div class="features-grid">
+            <div class="feature-item">True Background Playback</div>
+            <div class="feature-item">35 GPU Audio Visualizers</div>
+            <div class="feature-item">Multi-band Parametric EQ</div>
+            <div class="feature-item">Synchronized Lyrics</div>
+        </div>
+
+        <div class="cta-group">
+            <a href="https://www.xbox.com/games/store/lanternfish" class="btn-link btn-primary" target="_blank" rel="noopener noreferrer">Download on the Xbox Store</a>
+            <a href="https://github.com/TheTriviali/lanternfish" class="btn-link btn-secondary" target="_blank" rel="noopener noreferrer">View Source on GitHub</a>
+        </div>
+    </div>
+
+    <!-- Floating Audio Dock -->
+    <div id="audio-dock">
+        <button id="start-default-btn" class="dock-btn">Play index.opus</button>
+        <label class="dock-label">
+            🎵 Browse for music to test visualizer...
+            <input type="file" id="audio-upload" accept=".opus, audio/ogg, audio/opus, audio/*" />
+        </label>
+        <span id="dock-status"></span>
+    </div>
+
+    <canvas id="glcanvas"></canvas>
+
+    <script>
+        // --- Custom Cursor Logic ---
+        const cursor = document.getElementById('custom-cursor');
+        const uploadInput = document.getElementById('audio-upload');
+        const startDefaultBtn = document.getElementById('start-default-btn');
+        let mouseX = window.innerWidth / 2;
+        let mouseY = window.innerHeight / 2;
+
+        window.addEventListener('mousemove', (e) => {
+            mouseX = e.clientX;
+            mouseY = e.clientY;
+            cursor.style.left = mouseX + 'px';
+            cursor.style.top = mouseY + 'px';
+        });
+
+        function bindCursorHover() {
+            const interactiveElements = document.querySelectorAll('.btn-link, .dock-label, .dock-btn, input[type=file]');
+            interactiveElements.forEach(el => {
+                el.addEventListener('mouseenter', () => cursor.classList.add('active'));
+                el.addEventListener('mouseleave', () => cursor.classList.remove('active'));
+            });
+        }
+        bindCursorHover();
+
+        // --- WebGL Setup & GLSL Port of HLSL Shader ---
+        const canvas = document.getElementById('glcanvas');
+        const gl = canvas.getContext('webgl');
+
+        function resize() {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            gl.viewport(0, 0, canvas.width, canvas.height);
+        }
+        window.addEventListener('resize', resize);
+        resize();
+
+        // Vertex Shader
+        const vsSource = `
+            attribute vec4 aVertexPosition;
+            void main() {
+                gl_Position = aVertexPosition;
+            }
+        `;
+
+        // Fragment Shader (Translated from HLSL to GLSL)
+        const fsSource = `
+            precision mediump float;
+            
+            uniform vec2 u_resolution;
+            uniform float u_time;
+            uniform vec2 u_mouse;
+            
+            // Audio uniforms
+            uniform float u_bass;
+            uniform float u_treble;
+            uniform float u_level;
+
+            void main() {
+                vec2 uv = (gl_FragCoord.xy / u_resolution.xy - 0.5) * 2.0;
+                uv.x *= u_resolution.x / u_resolution.y;
+
+                vec2 mouseOffset = (u_mouse / u_resolution.xy - 0.5) * 0.2;
+                uv += mouseOffset;
+
+                // --- Continuous Axial Tunnel Roll ---
+                float rollSpeed = u_time * 0.08;
+                mat2 roll = mat2(cos(rollSpeed), -sin(rollSpeed), sin(rollSpeed), cos(rollSpeed));
+                uv = roll * uv;
+
+                float r = length(uv);
+                float safeR = max(r, 0.001);
+                float angle = atan(uv.y, uv.x);
+
+                // --- Polygonal Prism Geometry ---
+                float sides = 6.0;
+                float segment = 6.2831853 / sides;
+
+                float facetedAngle = abs(fract(angle / segment - 0.5) - 0.5) * segment;
+
+                float wallDist = cos(facetedAngle) * safeR;
+                float depth = 1.0 / max(wallDist, 0.001);
+
+                // Speed bursts driven by heavy rhythms
+                float travelSpeed = u_time * 2.0 + pow(max(u_bass, 0.0), 2.0) * 3.0;
+                float tunnelZ = depth + travelSpeed;
+
+                // --- Wall Facet Grid & Crystal Lines ---
+                float longitudinalRays = abs(sin(facetedAngle * sides + u_time * 0.5));
+                float latitudinalRings = abs(sin(tunnelZ * 2.0));
+
+                float grid = longitudinalRays * latitudinalRings;
+                float crystalEdge = 0.02 / max(grid, 0.003);
+
+                // Spectral Prism Color Dispersion
+                vec3 prismColor;
+                prismColor.r = sin(tunnelZ * 1.5 + u_treble * 3.0) * 0.5 + 0.5;
+                prismColor.g = cos(facetedAngle * 4.0 + u_time) * 0.5 + 0.5;
+                prismColor.b = sin(tunnelZ * 2.0 + u_bass * 4.0) * 0.5 + 0.5;
+
+                // Blinding core light at the distant end of the tunnel
+                float distantLight = 0.08 / safeR;
+                vec3 coreColor = vec3(0.9, 0.4, 1.0) * distantLight * (0.8 + u_bass * 1.2);
+
+                vec3 finalColor = (prismColor * crystalEdge * (0.5 + u_level * 1.5)) + coreColor;
+
+                float borderFade = smoothstep(2.5, 0.4, r);
+                finalColor *= borderFade;
+
+                gl_FragColor = vec4(finalColor, 1.0);
+            }
+        `;
+
+        function compileShader(gl, type, source) {
+            const shader = gl.createShader(type);
+            gl.shaderSource(shader, source);
+            gl.compileShader(shader);
+            if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+                console.error(gl.getShaderInfoLog(shader));
+                gl.deleteShader(shader);
+                return null;
+            }
+            return shader;
+        }
+
+        const shaderProgram = gl.createProgram();
+        gl.attachShader(shaderProgram, compileShader(gl, gl.VERTEX_SHADER, vsSource));
+        gl.attachShader(shaderProgram, compileShader(gl, gl.FRAGMENT_SHADER, fsSource));
+        gl.linkProgram(shaderProgram);
+        gl.useProgram(shaderProgram);
+
+        // Setup fullscreen quad
+        const positions = new Float32Array([-1.0,  1.0, 1.0,  1.0, -1.0, -1.0, 1.0, -1.0]);
+        const positionBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, positionBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, positions, gl.STATIC_DRAW);
+        const positionLocation = gl.getAttribLocation(shaderProgram, "aVertexPosition");
+        gl.enableVertexAttribArray(positionLocation);
+        gl.vertexAttribPointer(positionLocation, 2, gl.FLOAT, false, 0, 0);
+
+        // Uniform locations
+        const locResolution = gl.getUniformLocation(shaderProgram, "u_resolution");
+        const locTime = gl.getUniformLocation(shaderProgram, "u_time");
+        const locMouse = gl.getUniformLocation(shaderProgram, "u_mouse");
+        const locBass = gl.getUniformLocation(shaderProgram, "u_bass");
+        const locTreble = gl.getUniformLocation(shaderProgram, "u_treble");
+        const locLevel = gl.getUniformLocation(shaderProgram, "u_level");
+
+        // --- Web Audio API Setup ---
+        let audioContext, analyser, dataArray;
+        let smoothedBass = 0, smoothedTreble = 0, smoothedLevel = 0;
+        const audioElement = new Audio();
+        const dockStatus = document.getElementById('dock-status');
+
+        // Check if index.opus exists
+        fetch('index.opus', { method: 'HEAD' })
+            .then(response => {
+                if (response.ok) {
+                    startDefaultBtn.style.display = "inline-block";
+                    bindCursorHover();
+                }
+            })
+            .catch(() => {});
+
+        function initAudio() {
+            if (!audioContext) {
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 512;
+                dataArray = new Uint8Array(analyser.frequencyBinCount);
+                
+                const source = audioContext.createMediaElementSource(audioElement);
+                source.connect(analyser);
+                analyser.connect(audioContext.destination);
+            }
+        }
+
+        // Handle Default Play Button
+        startDefaultBtn.addEventListener('click', () => {
+            initAudio();
+            audioElement.src = 'index.opus';
+            audioElement.play();
+            dockStatus.innerText = "Playing index.opus";
+        });
+
+        // Handle Custom Upload Button
+        uploadInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+
+            initAudio();
+            audioElement.src = URL.createObjectURL(file);
+            audioElement.play();
+            dockStatus.innerText = `Playing ${file.name.slice(0, 16)}...`;
+        });
+
+        // --- Render Loop ---
+        let startTime = performance.now();
+
+        function render() {
+            const currentTime = (performance.now() - startTime) / 1000.0;
+
+            if (analyser) {
+                analyser.getByteFrequencyData(dataArray);
+                
+                let bassSum = 0, trebleSum = 0, totalSum = 0;
+                const bassEnd = Math.floor(dataArray.length * 0.1); 
+                const trebleStart = Math.floor(dataArray.length * 0.6);
+
+                for(let i = 0; i < dataArray.length; i++) {
+                    const val = dataArray[i] / 255.0;
+                    totalSum += val;
+                    if (i < bassEnd) bassSum += val;
+                    if (i > trebleStart) trebleSum += val;
+                }
+
+                const currentBass = bassSum / bassEnd;
+                const currentTreble = trebleSum / (dataArray.length - trebleStart);
+                const currentLevel = totalSum / dataArray.length;
+
+                smoothedBass += (currentBass - smoothedBass) * 0.15;
+                smoothedTreble += (currentTreble - smoothedTreble) * 0.15;
+                smoothedLevel += (currentLevel - smoothedLevel) * 0.15;
+            }
+
+            gl.uniform2f(locResolution, canvas.width, canvas.height);
+            gl.uniform1f(locTime, currentTime);
+            gl.uniform2f(locMouse, mouseX, canvas.height - mouseY); 
+            gl.uniform1f(locBass, smoothedBass);
+            gl.uniform1f(locTreble, smoothedTreble);
+            gl.uniform1f(locLevel, smoothedLevel);
+
+            gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+            requestAnimationFrame(render);
+        }
+
+        requestAnimationFrame(render);
+    </script>
+</body>
+</html>
