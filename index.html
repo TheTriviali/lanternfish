@@ -15,6 +15,7 @@
             cursor: none; /* Hide default cursor */
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
             color: #fff;
+            touch-action: manipulation;
         }
 
         canvas {
@@ -45,6 +46,16 @@
             width: 14px;
             height: 14px;
             background-color: rgba(144, 64, 255, 0.45);
+        }
+
+        /* Hide custom cursor on touch devices */
+        @media (hover: none) and (pointer: coarse) {
+            #custom-cursor {
+                display: none !important;
+            }
+            body, html, .btn-link, .dock-label, .dock-btn, input[type=file] {
+                cursor: auto !important;
+            }
         }
 
         /* Compact Hero Glassmorphic Card */
@@ -203,7 +214,7 @@
         .dock-label:hover {
             color: #fff;
             text-decoration: underline;
-            text-underline-offset: 3px; /* Adds clean spacing below the text */
+            text-underline-offset: 3px;
         }
 
         .dock-label input[type=file] {
@@ -292,18 +303,22 @@
     <canvas id="glcanvas"></canvas>
 
     <script>
-        // --- Custom Cursor Logic ---
+        // --- Custom Cursor & Position Tracking ---
         const cursor = document.getElementById('custom-cursor');
         const uploadInput = document.getElementById('audio-upload');
         const startDefaultBtn = document.getElementById('start-default-btn');
+
         let mouseX = window.innerWidth / 2;
         let mouseY = window.innerHeight / 2;
+        let targetX = mouseX;
+        let targetY = mouseY;
+        let hasGyro = false;
 
         window.addEventListener('mousemove', (e) => {
-            mouseX = e.clientX;
-            mouseY = e.clientY;
-            cursor.style.left = mouseX + 'px';
-            cursor.style.top = mouseY + 'px';
+            targetX = e.clientX;
+            targetY = e.clientY;
+            cursor.style.left = e.clientX + 'px';
+            cursor.style.top = e.clientY + 'px';
         });
 
         function bindCursorHover() {
@@ -314,6 +329,81 @@
             });
         }
         bindCursorHover();
+
+        // --- Gyroscope / Device Orientation Handling ---
+        const isMobileOrTablet = () => {
+            const ua = navigator.userAgent || '';
+            const isTouch = ('ontouchstart' in window) || (navigator.maxTouchPoints > 0);
+            const isMobileUA = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
+            const isIPadOS = (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+            return isTouch && (isMobileUA || isIPadOS);
+        };
+
+        function handleOrientation(e) {
+            if (e.gamma === null || e.beta === null) return;
+            hasGyro = true;
+
+            // Determine screen orientation angle
+            let orientationAngle = 0;
+            if (window.screen && window.screen.orientation) {
+                orientationAngle = window.screen.orientation.angle || 0;
+            } else if (typeof window.orientation === 'number') {
+                orientationAngle = window.orientation;
+            }
+
+            let roll = e.gamma; // [-90, 90]
+            let pitch = e.beta; // [-180, 180]
+
+            // Adjust axes for screen orientation
+            let xTilt = roll;
+            let yTilt = pitch - 45; // 45° resting baseline angle when holding a device
+
+            if (orientationAngle === 90) {
+                xTilt = pitch - 45;
+                yTilt = -roll;
+            } else if (orientationAngle === -90 || orientationAngle === 270) {
+                xTilt = -(pitch - 45);
+                yTilt = roll;
+            } else if (orientationAngle === 180) {
+                xTilt = -roll;
+                yTilt = -(pitch - 45);
+            }
+
+            // Clamp max tilt angles to ~30 degrees in each direction
+            const maxTilt = 30;
+            const normX = Math.max(-1, Math.min(1, xTilt / maxTilt));
+            const normY = Math.max(-1, Math.min(1, yTilt / maxTilt));
+
+            // Map to virtual viewport coordinates centered on screen
+            targetX = (window.innerWidth / 2) + (normX * (window.innerWidth / 2));
+            targetY = (window.innerHeight / 2) + (normY * (window.innerHeight / 2));
+        }
+
+        function initGyroscope() {
+            if (typeof DeviceOrientationEvent === 'undefined') return;
+
+            // iOS 13+ requires explicit permission via a user gesture
+            if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                const requestIOSPermission = () => {
+                    DeviceOrientationEvent.requestPermission()
+                        .then(state => {
+                            if (state === 'granted') {
+                                window.addEventListener('deviceorientation', handleOrientation, true);
+                            }
+                        })
+                        .catch(() => {});
+                    window.removeEventListener('pointerdown', requestIOSPermission);
+                    window.removeEventListener('touchstart', requestIOSPermission);
+                };
+
+                window.addEventListener('pointerdown', requestIOSPermission, { passive: true });
+                window.addEventListener('touchstart', requestIOSPermission, { passive: true });
+            } else if (isMobileOrTablet()) {
+                // Non-iOS touch devices (Android, etc.)
+                window.addEventListener('deviceorientation', handleOrientation, true);
+            }
+        }
+        initGyroscope();
 
         // --- WebGL Setup & GLSL Port of HLSL Shader ---
         const canvas = document.getElementById('glcanvas');
@@ -491,6 +581,10 @@
 
         function render() {
             const currentTime = (performance.now() - startTime) / 1000.0;
+
+            // Smooth interpolation to target position (mouse or gyro)
+            mouseX += (targetX - mouseX) * 0.08;
+            mouseY += (targetY - mouseY) * 0.08;
 
             if (analyser) {
                 analyser.getByteFrequencyData(dataArray);
