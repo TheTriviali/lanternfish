@@ -63,6 +63,8 @@ namespace Lanternfish
         private DateTimeOffset _lastPrimarySeekAt = DateTimeOffset.MinValue;
         private DateTimeOffset _seekUiHoldUntil = DateTimeOffset.MinValue;
         private bool _isLoaded;
+        private int _presentationGeneration;
+        private bool CanPresent => _isLoaded && AppForegroundState.IsForeground;
         private bool _isUpdatingSeek;
         private bool _hasDirectionalEntry;
         private bool _modalStatePushed;
@@ -155,6 +157,7 @@ namespace Lanternfish
         {
             _isLoaded = true;
             Window.Current.CoreWindow.Activated += CoreWindow_Activated;
+            AppForegroundState.Changed += OnForegroundChanged;
             _viewModel.RefreshPlaybackSnapshot();
             ApplySurfaceState();
             RefreshPlaybackControls();
@@ -165,12 +168,15 @@ namespace Lanternfish
             RefreshArtwork();
             RefreshLyricsChrome();
             ShowPendingPlaybackFailure();
-            _progressTimer.Start();
-            StartSceneVisualizer();
+            if (CanPresent)
+            {
+                _progressTimer.Start();
+                StartSceneVisualizer();
+            }
 
             await Dispatcher.RunAsync(CoreDispatcherPriority.Low, () =>
             {
-                if (!_isLoaded) return;
+                if (!CanPresent) return;
                 // Noah, 2026-08-16: RT must be a single press away from pausing on EVERY
                 // Player entry, not two. ShortcutActivationDecider's first press only FOCUSES
                 // a target that doesn't already own focus (see its own "press once to jump,
@@ -191,6 +197,8 @@ namespace Lanternfish
         {
             _isLoaded = false;
             Window.Current.CoreWindow.Activated -= CoreWindow_Activated;
+            AppForegroundState.Changed -= OnForegroundChanged;
+            _presentationGeneration++;
             _progressTimer.Stop();
             _focusLabelTimer.Stop();
             _focusLabelFadeStoryboard?.Stop();
@@ -222,6 +230,52 @@ namespace Lanternfish
             _viewModel.ActiveLyricLineChanged -= ViewModel_ActiveLyricLineChanged;
             _viewModel.ExternalLyricsFetched -= ViewModel_ExternalLyricsFetched;
             _viewModel.Dispose();
+        }
+
+        private void OnForegroundChanged(bool foreground)
+        {
+            if (!_isLoaded) return;
+            if (!foreground)
+            {
+                _presentationGeneration++;
+                _progressTimer.Stop();
+                _idleCheckTimer.Stop();
+                _focusLabelTimer.Stop();
+                _focusLabelFadeStoryboard?.Stop();
+                _focusLabelFadeStoryboard = null;
+                CancelShortcutRecognition();
+                _viewModel.SuspendPresentation();
+                _artCancellation?.Cancel();
+                _artCancellation?.Dispose();
+                _artCancellation = null;
+                ArtImage.Source = null;
+                ArtImage.Visibility = Visibility.Collapsed;
+
+                // Retire the captured renderer, not whichever renderer happens
+                // to exist when an asynchronous scene read eventually completes.
+                _pendingSceneRequest = null;
+                var retired = _scenePresenter;
+                _scenePresenter = null;
+                retired?.Dispose();
+                FallbackVisualizerHost.Children.Clear();
+                SceneScrim.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            _viewModel.ResumePresentation();
+            RefreshPlaybackControls();
+            RefreshQueueDockChrome();
+            RefreshLikeVisual();
+            RefreshGoToArtistVisual();
+            RefreshLyricsChrome();
+            ShowPendingPlaybackFailure();
+            _progressTimer.Start();
+            if (_viewModel.SurfaceState.UiHidden)
+            {
+                _lastInputUtc = DateTimeOffset.UtcNow;
+                _idleCheckTimer.Start();
+            }
+            StartSceneVisualizer();
         }
 
         private void WindowRoot_SizeChanged(object sender, SizeChangedEventArgs e)
@@ -279,6 +333,7 @@ namespace Lanternfish
 
         private void ViewModel_PropertyChanged(object sender, PropertyChangedEventArgs e)
         {
+            if (!CanPresent) return;
             if (e.PropertyName == nameof(PlayerViewModel.IsPlaying) ||
                 e.PropertyName == nameof(PlayerViewModel.Position) ||
                 e.PropertyName == nameof(PlayerViewModel.Duration) ||
@@ -459,6 +514,7 @@ namespace Lanternfish
 
         private void ProgressTimer_Tick(object sender, object e)
         {
+            if (!CanPresent) return;
             _viewModel.RefreshPlaybackSnapshot();
             EvaluateVisualizerAutomation();
         }
@@ -516,6 +572,7 @@ namespace Lanternfish
 
         private async void RefreshArtwork()
         {
+            if (!CanPresent) return;
             _artCancellation?.Cancel();
             _artCancellation?.Dispose();
             _artCancellation = new CancellationTokenSource();
@@ -528,13 +585,16 @@ namespace Lanternfish
 
             try
             {
+                var uri = await ResolveNowPlayingArtUriAsync(track);
+                if (token.IsCancellationRequested || !CanPresent) return;
                 var bitmap = await ((App)Application.Current).ArtCache.GetAsync(
-                    await ResolveNowPlayingArtUriAsync(track),
+                    uri,
                     Core.ArtCache.NowPlayingDecodeCap,
                     track.SourceId,
                     track.Id,
                     token);
-                if (!token.IsCancellationRequested && ReferenceEquals(track, _viewModel.CurrentTrack) && bitmap != null)
+                if (!token.IsCancellationRequested && CanPresent &&
+                    ReferenceEquals(track, _viewModel.CurrentTrack) && bitmap != null)
                 {
                     ArtImage.Source = bitmap;
                     ArtImage.Visibility = Visibility.Visible;
@@ -596,6 +656,8 @@ namespace Lanternfish
 
         private async void StartSceneVisualizer()
         {
+            if (!CanPresent || _scenePresenter != null) return;
+            int generation = _presentationGeneration;
             PlayerVisualizer.VisualizerSelectionService selection;
             try
             {
@@ -603,13 +665,14 @@ namespace Lanternfish
             }
             catch (Exception ex)
             {
+                if (!CanPresent || generation != _presentationGeneration) return;
                 ShowVisualizerFallback(
                     "visualizer catalogue unavailable — " + ex.Message,
                     Core.ErrorCodes.SceneStartFailed);
                 return;
             }
 
-            if (!_isLoaded) return;
+            if (!CanPresent || generation != _presentationGeneration || _scenePresenter != null) return;
             _visualizerSelection = selection;
             RefreshVisualizerUi();
 
@@ -624,9 +687,19 @@ namespace Lanternfish
                 ? Visibility.Visible
                 : Visibility.Collapsed;
             string initialSceneId = selection.CurrentSceneId ?? string.Empty;
-            await presenter.StartAsync(initialSceneId);
+            try
+            {
+                await presenter.StartAsync(initialSceneId);
+            }
+            catch (Exception ex)
+            {
+                if (CanPresent && generation == _presentationGeneration && ReferenceEquals(_scenePresenter, presenter))
+                    ShowVisualizerFallback(ex.GetType().Name, Core.ErrorCodes.SceneStartFailed);
+                else presenter.Dispose();
+                return;
+            }
 
-            if (!_isLoaded || !ReferenceEquals(_scenePresenter, presenter))
+            if (!CanPresent || generation != _presentationGeneration || !ReferenceEquals(_scenePresenter, presenter))
             {
                 presenter.Dispose();
                 return;
@@ -641,7 +714,10 @@ namespace Lanternfish
                 foreach (var scene in selection.ManualScenes)
                 {
                     if (string.Equals(scene.SceneId, initialSceneId, StringComparison.Ordinal)) continue;
-                    if (!await presenter.LoadSceneAsync(scene.SceneId)) continue;
+                    bool loaded = await presenter.LoadSceneAsync(scene.SceneId);
+                    if (!CanPresent || generation != _presentationGeneration ||
+                        !ReferenceEquals(_scenePresenter, presenter)) return;
+                    if (!loaded) continue;
                     var repair = selection.EligibilityRepair(scene.SceneId);
                     if (repair != null)
                     {
@@ -728,7 +804,7 @@ namespace Lanternfish
         /// </summary>
         private async Task RequestSceneAsync(PlayerVisualizer.VisualizerSceneRequest? request)
         {
-            if (request == null) return;
+            if (request == null || !CanPresent) return;
             _pendingSceneRequest = request;
 
             if (_sceneSwitchPumpRunning) return;
@@ -750,7 +826,7 @@ namespace Lanternfish
                 var request = _pendingSceneRequest;
                 var selection = _visualizerSelection;
                 var presenter = _scenePresenter;
-                if (selection == null || presenter == null || !_isLoaded)
+                if (selection == null || presenter == null || !CanPresent)
                 {
                     _pendingSceneRequest = null;
                     return;
@@ -763,15 +839,17 @@ namespace Lanternfish
                 // during the wait supersede it, and skipping the intermediate scenes entirely
                 // is the point.
                 if (!ReferenceEquals(request, _pendingSceneRequest)) continue;
+                if (!CanPresent) return;
 
                 bool loaded = await presenter.LoadSceneAsync(request.SceneId);
 
-                if (!_isLoaded ||
+                if (!CanPresent ||
                     !ReferenceEquals(selection, _visualizerSelection) ||
                     !ReferenceEquals(presenter, _scenePresenter))
                 {
-                    _pendingSceneRequest = null;
-                    return;
+                    // A newer presenter may already have a pending request.
+                    if (ReferenceEquals(request, _pendingSceneRequest)) _pendingSceneRequest = null;
+                    continue;
                 }
                 if (!ReferenceEquals(request, _pendingSceneRequest)) continue;
 
@@ -2907,7 +2985,7 @@ namespace Lanternfish
             if (uiHidden)
             {
                 _lastInputUtc = DateTimeOffset.UtcNow;
-                _idleCheckTimer.Start();
+                if (CanPresent) _idleCheckTimer.Start();
             }
             else
             {
@@ -2930,6 +3008,7 @@ namespace Lanternfish
 
         private void IdleCheckTimer_Tick(object sender, object e)
         {
+            if (!CanPresent) return;
             if (_viewModel.SurfaceState.UiHidden &&
                 !_isDimmed &&
                 DateTimeOffset.UtcNow - _lastInputUtc >= IdleDimDelay)

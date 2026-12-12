@@ -25,7 +25,8 @@ namespace Lanternfish.Player
         private readonly Core.Library.PersonalLibraryService _personal;
         private readonly LyricsService _lyrics;
         private readonly CoreDispatcher _dispatcher;
-        private bool _disposed;
+        private volatile bool _disposed;
+        private volatile int _presentationGeneration;
         private bool _isApplyingVolume;
         private bool _isLiked;
         private double _volume;
@@ -257,7 +258,7 @@ namespace Lanternfish.Player
 
         public void RefreshPlaybackSnapshot()
         {
-            if (_disposed) return;
+            if (_disposed || !AppForegroundState.IsForeground) return;
 
             var session = _engine.NativePlayer.PlaybackSession;
             bool hasTrack = _engine.CurrentTrack != null;
@@ -279,6 +280,29 @@ namespace Lanternfish.Player
             // own. A line boundary is never tighter than that, and adding a second clock to
             // the Player would mean two sources of truth for "where are we".
             UpdateActiveLyricLine();
+        }
+
+        internal void SuspendPresentation()
+        {
+            _presentationGeneration++;
+            RebuildLyricLines(null);
+        }
+
+        internal void ResumePresentation()
+        {
+            if (_disposed || !AppForegroundState.IsForeground) return;
+            RefreshTrackSnapshot();
+            RebuildQueueRows();
+            RefreshPlaybackSnapshot();
+            RefreshLikeState();
+            RefreshLyricsSnapshot();
+            _volume = _engine.NativePlayer.Volume;
+            OnPropertyChanged(nameof(Volume));
+            OnPropertyChanged(nameof(VolumePercentText));
+            OnPropertyChanged(nameof(Shuffle));
+            OnPropertyChanged(nameof(Repeat));
+            OnPropertyChanged(nameof(CanLike));
+            CurrentTrackPresentationChanged?.Invoke(this, EventArgs.Empty);
         }
 
         private void OnCurrentTrackChanged(object sender, EventArgs e)
@@ -591,7 +615,8 @@ namespace Lanternfish.Player
 
         private void RunOnUi(Action action)
         {
-            if (_disposed) return;
+            if (_disposed || !AppForegroundState.IsForeground) return;
+            int generation = _presentationGeneration;
             if (_dispatcher.HasThreadAccess)
             {
                 action();
@@ -600,7 +625,8 @@ namespace Lanternfish.Player
 
             _ = _dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
             {
-                if (!_disposed) action();
+                if (!_disposed && AppForegroundState.IsForeground &&
+                    generation == _presentationGeneration) action();
             });
         }
 
