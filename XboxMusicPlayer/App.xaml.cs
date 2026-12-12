@@ -71,6 +71,8 @@ namespace Lanternfish
         /// </summary>
         internal Audio.EqSettingsService EqSettings { get; } = new();
 
+        private bool _initializationStarted;
+        private bool _navigationHandlersInstalled;
         private Task<VisualizerSelectionService>? _visualizerSelectionTask;
         private Popup? _inputGlyphPopup;
         private DispatcherTimer? _inputGlyphPopupTimer;
@@ -203,7 +205,8 @@ namespace Lanternfish
                 foreach (var source in sources)
                 {
                     await library.AddSourceAsync(source);
-                    PlaybackEngine.AddSource(source);
+                    var registered = library.TryGetSource(source.SourceId);
+                    if (registered != null) PlaybackEngine.AddSource(registered);
                 }
 
                 // Phase 7c: apply what Settings persisted (SourceRegistry.SaveAsync's own
@@ -626,6 +629,112 @@ namespace Lanternfish
             // Library.
             EnsureLibrary();
 
+            Frame? rootFrame = Window.Current.Content as Frame;
+
+            // Do not repeat app initialization when the Window already has content,
+            // just ensure that the window is active
+            if (rootFrame == null)
+            {
+                // Create a Frame to act as the navigation context and navigate to the first page
+                rootFrame = new Frame();
+
+                rootFrame.NavigationFailed += OnNavigationFailed;
+
+                if (e.PreviousExecutionState == ApplicationExecutionState.Terminated)
+                {
+                    //TODO: Load state from previously suspended application
+                }
+
+                // Place the frame in the current Window
+                Window.Current.Content = rootFrame;
+            }
+
+            EnsureNavigationHandlers();
+            EnsureProcessInitialization();
+
+            if (e.PrelaunchActivated == false)
+            {
+                if (rootFrame.Content == null)
+                {
+                    // When the navigation stack isn't restored navigate to the first page,
+                    // configuring the new page by passing required information as a navigation
+                    // parameter
+                    // Phase G - launch lands on HOME, not the album grid. Home is also the
+                    // back-stack root, which is what makes TopNavControl's pop-don't-push rule
+                    // bounded (§02) and what makes B on Home correctly do nothing.
+                    //
+                    // ⚠ Constraint Phase H inherits (§02): onboarding must finish with
+                    // Navigate(typeof(HomePage)) AND clear rootFrame.BackStack. Without the
+                    // clear, B on Home walks a brand-new user back into the welcome flow.
+                    rootFrame.Navigate(typeof(HomePage), e.Arguments);
+                }
+
+                // Ensure the current window is active
+                Window.Current.Activate();
+            }
+        }
+
+        // Activation is not process initialization. These callbacks and service
+        // loads are owned by App, not by each invocation of OnLaunched.
+        private void EnsureNavigationHandlers()
+        {
+            if (_navigationHandlersInstalled) return;
+            _navigationHandlersInstalled = true;
+            var navigation = Windows.UI.Core.SystemNavigationManager.GetForCurrentView();
+            navigation.AppViewBackButtonVisibility = Windows.UI.Core.AppViewBackButtonVisibility.Collapsed;
+            navigation.BackRequested += OnRootBackRequested;
+            Window.Current.CoreWindow.KeyDown += OnRootKeyDown;
+            SourcesRestoredChanged += OnSourcesRestoredForOnboarding;
+        }
+
+        private void OnRootBackRequested(object sender, Windows.UI.Core.BackRequestedEventArgs args)
+        {
+            if (Window.Current.Content is Frame rootFrame)
+                args.Handled = HandleBack(rootFrame);
+        }
+
+        private void OnRootKeyDown(Windows.UI.Core.CoreWindow sender, Windows.UI.Core.KeyEventArgs keyArgs)
+        {
+            var coreWindow = sender;
+            bool control = (coreWindow.GetKeyState(Windows.System.VirtualKey.Control) &
+                Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
+            bool shift = (coreWindow.GetKeyState(Windows.System.VirtualKey.Shift) &
+                Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
+            bool glyphShortcut = control && shift &&
+                (keyArgs.VirtualKey == Windows.System.VirtualKey.K ||
+                 keyArgs.VirtualKey == Windows.System.VirtualKey.X);
+            if (glyphShortcut)
+            {
+                if (IsTextFieldFocused() || ModalOverlayState.IsAnyOpen) return;
+                var mode = keyArgs.VirtualKey == Windows.System.VirtualKey.K
+                    ? InputGlyphMode.Keyboard
+                    : InputGlyphMode.Xbox;
+                InputGlyphSettings.Mode = mode;
+                ShowInputGlyphModeConfirmation(mode);
+                keyArgs.Handled = true;
+                return;
+            }
+
+            bool isEscape = keyArgs.VirtualKey == Windows.System.VirtualKey.Escape;
+            if (!isEscape && keyArgs.VirtualKey != Windows.System.VirtualKey.B) return;
+
+            // The literal "B" is a letter, so it stands down entirely for a text field -
+            // typing "b" into Search used to navigate away mid-word (a real shipped bug).
+            // ESCAPE does not stand down here anymore: it has to reach the back chain so
+            // it can cancel the very prompt that has focus. HandleBack declining is what
+            // keeps it from also leaving the page.
+            if (!isEscape && IsTextFieldFocused()) return;
+
+            if (Window.Current.Content is Frame rootFrame)
+                keyArgs.Handled = HandleBack(rootFrame, allowFramePop: !IsTextFieldFocused());
+        }
+
+        private void EnsureProcessInitialization()
+        {
+            // OnLaunched runs on the UI thread; set the guard before any async
+            // operation can synchronously publish a notification or re-enter.
+            if (_initializationStarted) return;
+            _initializationStarted = true;
             // Item 11 (see CHANGELOG.md's Phase 6.5 entry): "silent reconnect on launch." Deliberately
             // NOT awaited - SourceReconnect.TryReconnectAllAsync makes real network calls
             // (one ConnectAsync per configured server), and launch must not block on that any
@@ -646,105 +755,6 @@ namespace Lanternfish
             // default and publishes again once the real document lands. A track that opens in the
             // gap is unfiltered for a moment, which is the correct failure direction.
             _ = EqSettings.LoadAsync();
-
-            Frame? rootFrame = Window.Current.Content as Frame;
-
-            // Do not repeat app initialization when the Window already has content,
-            // just ensure that the window is active
-            if (rootFrame == null)
-            {
-                // Create a Frame to act as the navigation context and navigate to the first page
-                rootFrame = new Frame();
-
-                rootFrame.NavigationFailed += OnNavigationFailed;
-
-                if (e.PreviousExecutionState == ApplicationExecutionState.Terminated)
-                {
-                    //TODO: Load state from previously suspended application
-                }
-
-                // Place the frame in the current Window
-                Window.Current.Content = rootFrame;
-
-                // Phase 7a (see CHANGELOG.md / PHILOSOPHY.md §9.2) - B is "universal; never
-                // rebind" back navigation across AlbumPage/SearchPage/NowPlayingPage. Xbox's
-                // shell likely already raises BackRequested for gamepad B on its own, but this
-                // is the standard, harmless-if-redundant UWP nav boilerplate every multi-page
-                // Frame app needs regardless (also covers the desktop back button/Alt+Left
-                // during PC dev). AppViewBackButtonVisibility.Collapsed - a drawn back button
-                // is chrome this 10-foot UI doesn't want; B alone is the affordance (§9.2).
-                Windows.UI.Core.SystemNavigationManager.GetForCurrentView().AppViewBackButtonVisibility =
-                    Windows.UI.Core.AppViewBackButtonVisibility.Collapsed;
-                Windows.UI.Core.SystemNavigationManager.GetForCurrentView().BackRequested += (s, backArgs) =>
-                    backArgs.Handled = HandleBack(rootFrame);
-
-                // Phase H - one-shot, same as the wiring above: SourcesRestoredChanged itself
-                // only ever fires once per process (MarkSourcesRestored's own guard), but this
-                // subscription must not be registered more than once either, so it lives beside
-                // the rest of the "first activation only" setup rather than unconditionally in
-                // OnLaunchedCore's body.
-                SourcesRestoredChanged += OnSourcesRestoredForOnboarding;
-            }
-
-            if (e.PrelaunchActivated == false)
-            {
-                if (rootFrame.Content == null)
-                {
-                    // When the navigation stack isn't restored navigate to the first page,
-                    // configuring the new page by passing required information as a navigation
-                    // parameter
-                    // Phase G - launch lands on HOME, not the album grid. Home is also the
-                    // back-stack root, which is what makes TopNavControl's pop-don't-push rule
-                    // bounded (§02) and what makes B on Home correctly do nothing.
-                    //
-                    // ⚠ Constraint Phase H inherits (§02): onboarding must finish with
-                    // Navigate(typeof(HomePage)) AND clear rootFrame.BackStack. Without the
-                    // clear, B on Home walks a brand-new user back into the welcome flow.
-                    rootFrame.Navigate(typeof(HomePage), e.Arguments);
-                }
-
-                // Dev convenience: capture Escape (and, Noah's ask 2026-08-07, the literal "B"
-                // key) at the Window level (before any control's KeyDown fires) and treat them
-                // like the B button for back navigation. Harmless on Xbox; speeds up keyboard
-                // testing on desktop.
-                Window.Current.CoreWindow.KeyDown += (s, keyArgs) =>
-                {
-                    var coreWindow = Window.Current.CoreWindow;
-                    bool control = (coreWindow.GetKeyState(Windows.System.VirtualKey.Control) &
-                        Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
-                    bool shift = (coreWindow.GetKeyState(Windows.System.VirtualKey.Shift) &
-                        Windows.UI.Core.CoreVirtualKeyStates.Down) != 0;
-                    bool glyphShortcut = control && shift &&
-                        (keyArgs.VirtualKey == Windows.System.VirtualKey.K ||
-                         keyArgs.VirtualKey == Windows.System.VirtualKey.X);
-                    if (glyphShortcut)
-                    {
-                        if (IsTextFieldFocused() || ModalOverlayState.IsAnyOpen) return;
-                        var mode = keyArgs.VirtualKey == Windows.System.VirtualKey.K
-                            ? InputGlyphMode.Keyboard
-                            : InputGlyphMode.Xbox;
-                        InputGlyphSettings.Mode = mode;
-                        ShowInputGlyphModeConfirmation(mode);
-                        keyArgs.Handled = true;
-                        return;
-                    }
-
-                    bool isEscape = keyArgs.VirtualKey == Windows.System.VirtualKey.Escape;
-                    if (!isEscape && keyArgs.VirtualKey != Windows.System.VirtualKey.B) return;
-
-                    // The literal "B" is a letter, so it stands down entirely for a text field -
-                    // typing "b" into Search used to navigate away mid-word (a real shipped bug).
-                    // ESCAPE does not stand down here anymore: it has to reach the back chain so
-                    // it can cancel the very prompt that has focus. HandleBack declining is what
-                    // keeps it from also leaving the page.
-                    if (!isEscape && IsTextFieldFocused()) return;
-
-                    keyArgs.Handled = HandleBack(rootFrame, allowFramePop: !IsTextFieldFocused());
-                };
-
-                // Ensure the current window is active
-                Window.Current.Activate();
-            }
         }
 
         /// <summary>
