@@ -21,7 +21,10 @@ namespace Lanternfish.Playback
         private readonly List<Action> _trimCallbacks = new();
         private bool _subscribed;
 
-        public void RegisterTrimCallback(Action trim) => _trimCallbacks.Add(trim);
+        public void RegisterTrimCallback(Action trim)
+        {
+            lock (_trimCallbacks) _trimCallbacks.Add(trim);
+        }
 
         public void Start()
         {
@@ -57,10 +60,15 @@ namespace Lanternfish.Playback
 
         private void TrimAll()
         {
-            foreach (var trim in _trimCallbacks)
+            Action[] callbacks;
+            lock (_trimCallbacks) callbacks = _trimCallbacks.ToArray();
+            foreach (var trim in callbacks)
             {
                 try { trim(); }
-                catch { /* one misbehaving component shouldn't block the others from trimming */ }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine("[MemoryPressure] " + ex.GetType().Name);
+                }
             }
         }
 

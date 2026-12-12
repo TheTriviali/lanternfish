@@ -525,6 +525,7 @@ namespace Lanternfish
             {
                 // Close presentation admission BEFORE clearing observable catalog data.
                 AppForegroundState.Set(isForeground: false);
+                ArtCache.Trim();
                 Library?.DropMemoryIndex(suspend: true);
                 LyricsService?.EnterBackground();
             }
