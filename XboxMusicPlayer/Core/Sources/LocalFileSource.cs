@@ -8,10 +8,12 @@ using Windows.Storage;
 using Windows.Storage.AccessCache;
 using Windows.Storage.FileProperties;
 using Windows.Storage.Pickers;
+using Windows.Storage.Search;
 using Windows.Storage.Streams;
 using Lanternfish.Playback;
 using Lanternfish.Core.Models;
 using Lanternfish.Player.Logic.Lyrics;
+using Lanternfish.Player.Logic.Library;
 
 namespace Lanternfish.Core.Sources
 {
@@ -519,10 +521,8 @@ namespace Lanternfish.Core.Sources
             // file. Re-walked on every build rather than remembered: the whole point is that
             // plugging a different drive in and refreshing Just Works, and a remembered list
             // would go stale the moment the drive's contents changed.
-            foreach (var file in await ScanRemovableDevicesAsync(MaxAutoScanFiles, ct))
-            {
-                await AddToIndexAsync(index, volumes, seenPaths, file, LocalFileRef.ForPath(file.Path), ct);
-            }
+            await ScanRemovableDevicesAsync(MaxAutoScanFiles,
+                file => AddToIndexAsync(index, volumes, seenPaths, file, LocalFileRef.ForPath(file.Path), ct), ct);
 
             var representative = new Dictionary<string, LocalFileRef>(StringComparer.OrdinalIgnoreCase);
             foreach (var track in index)
@@ -635,81 +635,30 @@ namespace Lanternfish.Core.Sources
         /// inside the index build, where it belongs.
         /// </summary>
         public static async Task<bool> HasRemovableMusicAsync(CancellationToken ct = default)
-            => (await ScanRemovableDevicesAsync(1, ct)).Count > 0;
+            => await ScanRemovableDevicesAsync(1, _ => Task.CompletedTask, ct) > 0;
 
-        /// <summary>
-        /// Walks every plugged-in removable device for supported audio files.
-        ///
-        /// Returns an empty list rather than throwing when the capability isn't usable
-        /// (KnownFolders.RemovableDevices throws access-denied without the file-type
-        /// associations, and the whole property can throw on a device family that has no such
-        /// concept) - "no drive plugged in" and "can't look" degrade to the same behaviour here,
-        /// and the picker path is still there either way.
-        /// </summary>
-        private static async Task<List<StorageFile>> ScanRemovableDevicesAsync(int maxFiles, CancellationToken ct)
+        // Bound file and child-folder lists before WinRT materializes them.
+        // The original accepted-file cap and per-device depth remain unchanged.
+        private const uint AutoScanPageSize = 128;
+
+        private static async Task<int> ScanRemovableDevicesAsync(int maxFiles, Func<StorageFile, Task> visit, CancellationToken ct)
         {
-            var found = new List<StorageFile>();
-
-            IReadOnlyList<StorageFolder> devices;
-            try
-            {
-                devices = await KnownFolders.RemovableDevices.GetFoldersAsync();
-            }
-            catch
-            {
-                return found;
-            }
-
-            foreach (var device in devices)
-            {
-                ct.ThrowIfCancellationRequested();
-                if (found.Count >= maxFiles) break;
-                await WalkFolderAsync(device, 0, found, maxFiles, ct);
-            }
-            return found;
-        }
-
-        /// <summary>
-        /// Depth-first, per-folder try/catch: one unreadable directory (System Volume
-        /// Information is on every exFAT drive and is exactly this case) must cost that folder,
-        /// not the scan - the same "one bad file doesn't cost you the whole scan" rule the
-        /// per-file paths above already follow.
-        /// </summary>
-        private static async Task WalkFolderAsync(StorageFolder folder, int depth, List<StorageFile> found, int maxFiles, CancellationToken ct)
-        {
-            if (depth > MaxAutoScanDepth || found.Count >= maxFiles) return;
             ct.ThrowIfCancellationRequested();
-
-            try
-            {
-                foreach (var file in await folder.GetFilesAsync())
-                {
-                    ct.ThrowIfCancellationRequested();
-                    if (found.Count >= maxFiles) return;
-                    if (string.IsNullOrEmpty(file.Path)) continue; // unresolvable by path, so this source can't name it
-                    if (Array.IndexOf(SupportedExtensions, file.FileType.ToLowerInvariant()) < 0) continue;
-                    found.Add(file);
-                }
-            }
+            StorageFolder root;
+            try { root = KnownFolders.RemovableDevices; }
             catch
             {
                 ct.ThrowIfCancellationRequested();
-                // unreadable folder - fall through and still try its subfolders
+                return 0; // unavailable capability, or device family without removable storage
             }
 
-            try
-            {
-                foreach (var child in await folder.GetFoldersAsync())
-                {
-                    if (found.Count >= maxFiles) return;
-                    await WalkFolderAsync(child, depth + 1, found, maxFiles, ct);
-                }
-            }
-            catch
-            {
-                ct.ThrowIfCancellationRequested();
-                // same
-            }
+            return await PagedDirectoryWalk.VisitAsync<StorageFolder, StorageFile>(
+                root, maxFiles, MaxAutoScanDepth, AutoScanPageSize,
+                async (folder, offset, limit) => await folder.GetFoldersAsync(CommonFolderQuery.DefaultQuery, offset, limit),
+                async (folder, offset, limit) => await folder.GetFilesAsync(CommonFileQuery.DefaultQuery, offset, limit),
+                file => !string.IsNullOrEmpty(file.Path) &&
+                    Array.IndexOf(SupportedExtensions, file.FileType.ToLowerInvariant()) >= 0,
+                visit, ct);
         }
 
         private static readonly IDictionary<string, object> EmptyExtendedProperties = new Dictionary<string, object>();
