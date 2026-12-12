@@ -1001,9 +1001,12 @@ namespace Lanternfish.Core.Library
         /// clears XAML-bound collections. Fire-and-forget by necessity (the trim callback is
         /// a void Action); the marshalled clear runs promptly regardless.
         /// </summary>
-        public void DropMemoryIndex(bool suspend = false)
+        public void DropMemoryIndex() => DropMemoryIndex(suspend: false);
+
+        public void DropMemoryIndex(bool suspend)
         {
             int generation;
+            LocalFileSource[] localSources;
             CancellationTokenSource retired;
             lock (_lock)
             {
@@ -1022,8 +1025,11 @@ namespace Lanternfish.Core.Library
                     entry.Albums = Array.Empty<Album>();
                 }
                 _loaded = false;
+                localSources = suspend ? _entries.Select(e => e.Source).OfType<LocalFileSource>().ToArray()
+                    : Array.Empty<LocalFileSource>();
             }
 
+            foreach (var local in localSources) local.ReleaseIndex();
             try { retired.Cancel(); }
             finally { retired.Dispose(); }
 
@@ -1182,7 +1188,10 @@ namespace Lanternfish.Core.Library
         /// Callers that only ever wanted the winning Track can still get it via
         /// TrackMergeResult.Primary.
         /// </summary>
-        public async Task<IReadOnlyList<TrackMergeResult>> ResolveTracksAsync(Album album, CancellationToken ct = default)
+        public Task<IReadOnlyList<TrackMergeResult>> ResolveTracksAsync(Album album)
+            => ResolveTracksAsync(album, CancellationToken.None);
+
+        public async Task<IReadOnlyList<TrackMergeResult>> ResolveTracksAsync(Album album, CancellationToken ct)
         {
             var mergeResult = MergeProvenance.TryGetValue(album.Id, out var found)
                 ? found

@@ -9,6 +9,7 @@ using Windows.Storage.AccessCache;
 using Windows.Storage.FileProperties;
 using Windows.Storage.Pickers;
 using Windows.Storage.Streams;
+using Lanternfish.Playback;
 using Lanternfish.Core.Models;
 using Lanternfish.Player.Logic.Lyrics;
 
@@ -145,8 +146,13 @@ namespace Lanternfish.Core.Sources
         // Built once by GetOrBuildIndexAsync, reused by every other method. _indexBuildTask
         // coalesces concurrent callers onto the same in-flight build rather than each
         // kicking off its own redundant walk of the FutureAccessList.
+        private readonly object _indexLock = new();
         private List<IndexedTrack>? _index;
         private Task<List<IndexedTrack>>? _indexBuildTask;
+        private CancellationTokenSource _indexLifetime = new();
+        private int _indexGeneration;
+        // Keep only lightweight references for the foreground reachability probe.
+        private Dictionary<string, LocalFileRef>? _volumeReferences;
 
         // Item 7 (§4.6): the volume-root set as of the last successful BuildIndexAsync or
         // ProbeVolumesAsync, whichever ran more recently. Null means "never determined this
@@ -197,7 +203,7 @@ namespace Lanternfish.Core.Sources
 
         public async Task<IReadOnlyList<Album>> GetAlbumsAsync(int offset, int limit, CancellationToken ct = default)
         {
-            var index = await GetOrBuildIndexAsync();
+            var index = await GetOrBuildIndexAsync(ct);
             var albums = GroupByAlbum(index)
                 .Select(g => BuildAlbum(g.Key, g.Value))
                 .ToList();
@@ -207,7 +213,7 @@ namespace Lanternfish.Core.Sources
         public async Task<IReadOnlyList<Track>> GetAlbumTracksAsync(string albumId, CancellationToken ct = default)
         {
             var targetKey = Uri.UnescapeDataString(albumId.Substring(SourceId.Length + 1));
-            var index = await GetOrBuildIndexAsync();
+            var index = await GetOrBuildIndexAsync(ct);
 
             return index
                 .Where(t => AlbumKey(t.Properties) == targetKey)
@@ -242,7 +248,7 @@ namespace Lanternfish.Core.Sources
         /// </summary>
         public async Task<IReadOnlyList<Track>> SearchTracksAsync(string query, CancellationToken ct = default)
         {
-            var index = await GetOrBuildIndexAsync();
+            var index = await GetOrBuildIndexAsync(ct);
             if (string.IsNullOrWhiteSpace(query)) return Array.Empty<Track>();
 
             // Pattern rather than string.IsNullOrEmpty deliberately: on this target's
@@ -280,7 +286,7 @@ namespace Lanternfish.Core.Sources
         /// </summary>
         public async Task<IReadOnlyList<Track>> GetSongsAsync(int offset, int limit, CancellationToken ct = default)
         {
-            var index = await GetOrBuildIndexAsync();
+            var index = await GetOrBuildIndexAsync(ct);
             var sorted = index
                 .Select(BuildTrack)
                 .OrderBy(t => t.Title, StringComparer.OrdinalIgnoreCase)
@@ -378,19 +384,14 @@ namespace Lanternfish.Core.Sources
         /// </summary>
         public async Task ProbeVolumesAsync(CancellationToken ct = default)
         {
-            var index = _index;
-            if (index == null || index.Count == 0) return;
-
-            // One representative token per distinct volume root - first file seen on that
-            // root stands in for every other file on the same volume.
-            var representative = new Dictionary<string, IndexedTrack>(StringComparer.OrdinalIgnoreCase);
-            foreach (var t in index)
+            Dictionary<string, LocalFileRef>? representative;
+            int generation;
+            lock (_indexLock)
             {
-                if (string.IsNullOrEmpty(t.Path)) continue;
-                var root = System.IO.Path.GetPathRoot(t.Path);
-                if (string.IsNullOrEmpty(root)) continue;
-                if (!representative.ContainsKey(root)) representative[root] = t;
+                representative = _volumeReferences;
+                generation = _indexGeneration;
             }
+            if (representative == null || representative.Count == 0) return;
 
             var available = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             foreach (var kvp in representative)
@@ -401,7 +402,7 @@ namespace Lanternfish.Core.Sources
                     // Re-resolve via the token, not the cached IndexedTrack.File - the whole
                     // point is to find out whether THAT still works right now, not to trust
                     // an object we resolved possibly hours ago.
-                    await kvp.Value.Ref.ResolveAsync();
+                    await kvp.Value.ResolveAsync();
                     available.Add(kvp.Key);
                 }
                 catch
@@ -413,7 +414,9 @@ namespace Lanternfish.Core.Sources
                 }
             }
 
-            _availableVolumes = available;
+            ct.ThrowIfCancellationRequested();
+            lock (_indexLock)
+                if (generation == _indexGeneration) _availableVolumes = available;
         }
 
         /// <summary>
@@ -438,20 +441,47 @@ namespace Lanternfish.Core.Sources
         // this reason, since TrackListCache has these on disk already.
         private LocalFileRef RefFromTrackId(string trackId) => LocalFileRef.Decode(trackId.Substring(SourceId.Length + 1));
 
+        internal void ReleaseIndex() => InvalidateIndex();
+
         private void InvalidateIndex()
         {
-            _index = null;
-            _indexBuildTask = null;
+            CancellationTokenSource retired;
+            lock (_indexLock)
+            {
+                _index = null;
+                _indexBuildTask = null;
+                _indexGeneration++;
+                retired = _indexLifetime;
+                _indexLifetime = new CancellationTokenSource();
+            }
+            try { retired.Cancel(); }
+            finally { retired.Dispose(); }
         }
 
-        private Task<List<IndexedTrack>> GetOrBuildIndexAsync()
+        private async Task<List<IndexedTrack>> GetOrBuildIndexAsync(CancellationToken ct)
         {
-            if (_index != null) return Task.FromResult(_index);
-            return _indexBuildTask ??= BuildIndexAsync();
+            Task<List<IndexedTrack>> task;
+            lock (_indexLock)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (!AppForegroundState.IsForeground)
+                    throw new OperationCanceledException("Local index is not resident.");
+                if (_index != null) return _index;
+                if (_indexBuildTask == null || _indexBuildTask.IsCanceled || _indexBuildTask.IsFaulted)
+                    _indexBuildTask = BuildIndexAsync(_indexGeneration,
+                        CancellationTokenSource.CreateLinkedTokenSource(ct, _indexLifetime.Token));
+                task = _indexBuildTask;
+            }
+
+            var result = await task;
+            ct.ThrowIfCancellationRequested();
+            return result;
         }
 
-        private async Task<List<IndexedTrack>> BuildIndexAsync()
+        private async Task<List<IndexedTrack>> BuildIndexAsync(int generation, CancellationTokenSource lifetime)
         {
+            using var owner = lifetime;
+            var ct = lifetime.Token;
             var index = new List<IndexedTrack>();
 
             // Item 7 (§4.6): accumulated for free as the loops below already resolve every
@@ -469,6 +499,7 @@ namespace Lanternfish.Core.Sources
 
             foreach (var entry in StorageApplicationPermissions.FutureAccessList.Entries)
             {
+                ct.ThrowIfCancellationRequested();
                 if (!entry.Metadata.StartsWith(FutureAccessListPrefix, StringComparison.Ordinal)) continue;
 
                 StorageFile file;
@@ -481,21 +512,38 @@ namespace Lanternfish.Core.Sources
                     continue; // token stale (drive unplugged) - skip rather than take down the whole index
                 }
 
-                await AddToIndexAsync(index, volumes, seenPaths, file, LocalFileRef.ForToken(entry.Token));
+                await AddToIndexAsync(index, volumes, seenPaths, file, LocalFileRef.ForToken(entry.Token), ct);
             }
 
             // Auto-discovery, second so the dedup above is already populated with every picked
             // file. Re-walked on every build rather than remembered: the whole point is that
             // plugging a different drive in and refreshing Just Works, and a remembered list
             // would go stale the moment the drive's contents changed.
-            foreach (var file in await ScanRemovableDevicesAsync(MaxAutoScanFiles, CancellationToken.None))
+            foreach (var file in await ScanRemovableDevicesAsync(MaxAutoScanFiles, ct))
             {
-                await AddToIndexAsync(index, volumes, seenPaths, file, LocalFileRef.ForPath(file.Path));
+                await AddToIndexAsync(index, volumes, seenPaths, file, LocalFileRef.ForPath(file.Path), ct);
             }
 
-            _index = index;
-            _availableVolumes = volumes; // published last, after the index itself - see field comment
-            _indexBuildTask = null;
+            var representative = new Dictionary<string, LocalFileRef>(StringComparer.OrdinalIgnoreCase);
+            foreach (var track in index)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (string.IsNullOrEmpty(track.Path)) continue;
+                var root = System.IO.Path.GetPathRoot(track.Path);
+                if (!string.IsNullOrEmpty(root) && !representative.ContainsKey(root))
+                    representative[root] = track.Ref;
+            }
+
+            lock (_indexLock)
+            {
+                ct.ThrowIfCancellationRequested();
+                if (generation != _indexGeneration || !AppForegroundState.IsForeground)
+                    throw new OperationCanceledException("Local index was retired.");
+                _index = index;
+                _volumeReferences = representative;
+                _availableVolumes = volumes;
+                _indexBuildTask = null;
+            }
             return index;
         }
 
@@ -509,8 +557,9 @@ namespace Lanternfish.Core.Sources
             HashSet<string> volumes,
             HashSet<string> seenPaths,
             StorageFile file,
-            LocalFileRef fileRef)
+            LocalFileRef fileRef, CancellationToken ct)
         {
+            ct.ThrowIfCancellationRequested();
             // Captured and folded into `volumes` HERE, before any of the per-file
             // failures below might return past adding this file to the index. A file
             // that fails its music-property read below is still real and sitting on a
@@ -534,6 +583,8 @@ namespace Lanternfish.Core.Sources
                 return; // unreadable/corrupt file - same treatment
             }
 
+            ct.ThrowIfCancellationRequested();
+
             // Best-effort and separately caught from the await above: a file that
             // has normal tags but, for whatever reason, chokes on the raw property-system
             // query still belongs in the index - it just carries null quality hints,
@@ -549,6 +600,7 @@ namespace Lanternfish.Core.Sources
                 extended = EmptyExtendedProperties;
             }
 
+            ct.ThrowIfCancellationRequested();
             index.Add(new IndexedTrack
             {
                 Ref = fileRef,
@@ -610,6 +662,7 @@ namespace Lanternfish.Core.Sources
 
             foreach (var device in devices)
             {
+                ct.ThrowIfCancellationRequested();
                 if (found.Count >= maxFiles) break;
                 await WalkFolderAsync(device, 0, found, maxFiles, ct);
             }
@@ -631,6 +684,7 @@ namespace Lanternfish.Core.Sources
             {
                 foreach (var file in await folder.GetFilesAsync())
                 {
+                    ct.ThrowIfCancellationRequested();
                     if (found.Count >= maxFiles) return;
                     if (string.IsNullOrEmpty(file.Path)) continue; // unresolvable by path, so this source can't name it
                     if (Array.IndexOf(SupportedExtensions, file.FileType.ToLowerInvariant()) < 0) continue;
@@ -639,6 +693,7 @@ namespace Lanternfish.Core.Sources
             }
             catch
             {
+                ct.ThrowIfCancellationRequested();
                 // unreadable folder - fall through and still try its subfolders
             }
 
@@ -652,6 +707,7 @@ namespace Lanternfish.Core.Sources
             }
             catch
             {
+                ct.ThrowIfCancellationRequested();
                 // same
             }
         }
