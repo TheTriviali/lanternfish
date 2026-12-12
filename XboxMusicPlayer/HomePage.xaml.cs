@@ -185,6 +185,7 @@ namespace Lanternfish
         /// </summary>
         private void RestoreFocus()
         {
+            if (!Lanternfish.Playback.AppForegroundState.IsForeground) return;
             if (FocusHelpers.PageHasFocus(this)) return;
 
             ShelfViewModel? shelf = null;
@@ -259,6 +260,7 @@ namespace Lanternfish
 
         private void FocusContentOnEntry()
         {
+            if (!Lanternfish.Playback.AppForegroundState.IsForeground) return;
             if (_entryFocusDone) return;
 
             var focused = FocusManager.GetFocusedElement() as DependencyObject;

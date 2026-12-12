@@ -132,6 +132,14 @@ namespace Lanternfish.ViewModels
         // leave the card showing the previous album's cover. Same shape as ShelfTileViewModel's.
         private int _artGeneration;
 
+        internal void ReleasePresentation()
+        {
+            _artGeneration++;
+            Album = null;
+            ArtBitmap = null;
+            HasContent = false;
+        }
+
         private async System.Threading.Tasks.Task LoadArtAsync(Album? target)
         {
             int generation = ++_artGeneration;
