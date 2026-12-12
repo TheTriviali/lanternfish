@@ -17,28 +17,37 @@
 ## Worktree — background performance PR (2026-12-11)
 
 Branch `perf/background-playback`, based on `57983ce94864bae773ae591970175ea9d2bff4e0`.
-[Draft PR #3](https://github.com/TheTriviali/lanternfish/pull/3). The code changes are committed;
-this checkpoint is **not build- or hardware-verified**. The 0.7.0 checkpoint below describes
-the upstream baseline, not evidence for this branch.
+[Draft PR #3](https://github.com/TheTriviali/lanternfish/pull/3), a proposed contribution to D2
+and the related D1/D9 verification debt, not a shipped release or a new maintainer-approved
+roadmap sequence. The upstream 0.7.0 checkpoint below is historical baseline evidence.
 
 - Background transitions close presentation admission, cancel retired catalog/USB/art
-  operations, stop transport timers and visualizer capture, and release player renderer
-  resources and hidden Browse/Home projections.
-- Artwork loads have encoded-byte and concurrency bounds; stale results cannot re-enter
-  the active cache. Songs progress is coalesced. Queue and liked-song reconciliation reuse
-  rows; ordinary Home playback events no longer rebuild shelves.
-- Playback remains on the native MediaPlayer/MediaPlaybackList. No new dependencies,
-  schema/identity changes, stream-quality reductions, queue caps, or mandatory transcoding.
-- Four portable occurrence-matching regression tests were added and registered in the
-  explicit project file. They have not been executed: this editing environment has no
-  .NET/Windows UWP build host.
+  operations, stop transport timers and visualizer capture, and retire Player renderer resources.
+  Browse/Home preserve focusable row identity and release decoded art; ordinary rebuilds wait
+  for the restored catalog. Retaining row metadata is a deliberate tradeoff pending real memory
+  and controller evidence, not a claim of complete presentation eviction.
+- Artwork loads have provisional encoded-byte and concurrency bounds; stale results cannot
+  re-enter the active cache. Songs progress is coalesced. Queue and liked-song reconciliation
+  reuse rows; ordinary Home playback events no longer rebuild shelves.
+- Playback remains on MediaPlayer/MediaPlaybackList with the existing EQ and traversal policy.
+  No new dependencies, schema/identity changes, queue caps or forced quality reductions.
+  Native buffer defaults are unchanged.
 
-**Merge gates:** both portable test projects, Debug x64, Release x64
-`SideloadOnly` including both ILC stages, controller/focus and renderer resume checks,
-then repeated actual Xbox One S game launches and long playback across track boundaries.
-Record current and peak `MemoryManager.AppMemoryUsage` and the platform-reported limit;
-check audio continuity independently. No measured savings or confirmed crash diagnosis
-are claimed. Native buffering/retention changes require separate measured experiments.
+**Executed evidence:** on the source checkpoint `e66f36e5ed517afde93b30b72fcf0fe7509d7528`,
+both portable suites passed (75 Personal + 205 Player Logic, 280 total, zero skipped or failed)
+with .NET SDK 10.0.405 on Linux. C# 9 syntax parsing of 29 changed C# files in Debug and Release
+symbol modes and git diff whitespace checks passed. A separate production-source MusicLibrary
+harness passed four controlled scenarios, including a reproduced stale-restore probe failure
+(3/4 before, 4/4 after the fix). See [receipts and harness](https://github.com/wyattowalsh/lanternfish/tree/3470afca2e4eb6b58b5677f83ce4a70b395b8ea9/validation).
+
+**Not build-clean, render-verified, or hardware-verified.** Hosted CI's initial matrix and
+independent no-action runner probe failed before any recorded step; no Windows build result
+exists. Required: Debug x64 and Release x64 SideloadOnly with both ILC stages; real package
+activation and controller/focus, artwork and renderer restore checks; native queue/failover,
+gapless, shuffle/repeat, EQ, SMTC, source compatibility; real Xbox background-memory and audio
+continuity measurements in applicable dev/retail environments. No measured speedups, confirmed
+crash cause or Xbox One S support guarantee are claimed. Aggressive view eviction, native buffer
+tuning and changed traversal policy require separate evidence. Keep PR in draft.
 
 ### Upstream baseline notes (2026-08-17)
 
