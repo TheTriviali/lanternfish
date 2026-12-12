@@ -14,10 +14,33 @@
 
 ---
 
-## Worktree — 2026-08-17
+## Worktree — background performance PR (2026-12-11)
 
-Branch `main`. The tree is **clean except for whatever is listed under "Still uncommitted"
-below**; everything else described here is committed.
+Branch `perf/background-playback`, based on `57983ce94864bae773ae591970175ea9d2bff4e0`.
+[Draft PR #3](https://github.com/TheTriviali/lanternfish/pull/3). The code changes are committed;
+this checkpoint is **not build- or hardware-verified**. The 0.7.0 checkpoint below describes
+the upstream baseline, not evidence for this branch.
+
+- Background transitions close presentation admission, cancel retired catalog/USB/art
+  operations, stop transport timers and visualizer capture, and release player renderer
+  resources and hidden Browse/Home projections.
+- Artwork loads have encoded-byte and concurrency bounds; stale results cannot re-enter
+  the active cache. Songs progress is coalesced. Queue and liked-song reconciliation reuse
+  rows; ordinary Home playback events no longer rebuild shelves.
+- Playback remains on the native MediaPlayer/MediaPlaybackList. No new dependencies,
+  schema/identity changes, stream-quality reductions, queue caps, or mandatory transcoding.
+- Four portable occurrence-matching regression tests were added and registered in the
+  explicit project file. They have not been executed: this editing environment has no
+  .NET/Windows UWP build host.
+
+**Merge gates:** both portable test projects, Debug x64, Release x64
+`SideloadOnly` including both ILC stages, controller/focus and renderer resume checks,
+then repeated actual Xbox One S game launches and long playback across track boundaries.
+Record current and peak `MemoryManager.AppMemoryUsage` and the platform-reported limit;
+check audio continuity independently. No measured savings or confirmed crash diagnosis
+are claimed. Native buffering/retention changes require separate measured experiments.
+
+### Upstream baseline notes (2026-08-17)
 
 ⚠ **Git history was squashed to a single root commit on 2026-08-17** ahead of the first public
 push (Noah's call — it carried a LAN test-server address and credentials, scrubbed from the
