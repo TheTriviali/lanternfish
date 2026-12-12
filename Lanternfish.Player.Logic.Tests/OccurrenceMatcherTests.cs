@@ -57,6 +57,31 @@ namespace Lanternfish.Player.Logic.Tests
         }
 
         [Fact]
+        public void InterleavedDuplicatesAndRemovalsPreserveOccurrenceOrder()
+        {
+            var a = new Item();
+            var b = new Item();
+            var c = new Item();
+            var a1 = new Row(a);
+            var a2 = new Row(a);
+            var a3 = new Row(a);
+            var b1 = new Row(b);
+            var b2 = new Row(b);
+            var removed = new Row(c);
+            var result = OccurrenceMatcher.Match(new[] { a, b, b, a, a, b },
+                new[] { a1, removed, b1, a2, b2, a3 }, row => row.Item, item => new Row(item));
+            Assert.Same(a1, result[0]);
+            Assert.Same(b1, result[1]);
+            Assert.Same(b2, result[2]);
+            Assert.Same(a2, result[3]);
+            Assert.Same(a3, result[4]);
+            Assert.NotSame(b1, result[5]);
+            Assert.NotSame(b2, result[5]);
+            Assert.Same(b, result[5].Item);
+            Assert.DoesNotContain(removed, result);
+        }
+
+        [Fact]
         public void ReversingLargeQueueReusesEveryRow()
         {
             var items = Enumerable.Range(0, 10000).Select(_ => new Item()).ToArray();

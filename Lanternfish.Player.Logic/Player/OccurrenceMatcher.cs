@@ -12,19 +12,34 @@ namespace Lanternfish.Player.Logic.Player
             Func<TRow, TItem> identity, Func<TItem, TRow> create)
             where TItem : class where TRow : class
         {
-            var available = new Dictionary<TItem, Queue<TRow>>(ReferenceComparer<TItem>.Instance);
-            foreach (var row in rows)
+            var result = new List<TRow>(items.Count);
+            if (items.Count == 0) return result;
+
+            // One compact chain per reference identity. Build backwards so
+            // matching always consumes the oldest still-available occurrence.
+            // This avoids allocating one Queue and backing array per track.
+            var occurrences = new List<TRow>(rows);
+            var next = new int[occurrences.Count];
+            var heads = new Dictionary<TItem, int>(ReferenceComparer<TItem>.Instance);
+            for (int i = occurrences.Count - 1; i >= 0; i--)
             {
-                var item = identity(row);
-                if (!available.TryGetValue(item, out var occurrences))
-                    available[item] = occurrences = new Queue<TRow>();
-                occurrences.Enqueue(row);
+                var item = identity(occurrences[i]);
+                next[i] = heads.TryGetValue(item, out int head) ? head : -1;
+                heads[item] = i;
             }
 
-            var result = new List<TRow>(items.Count);
             foreach (var item in items)
-                result.Add(available.TryGetValue(item, out var occurrences) && occurrences.Count > 0
-                    ? occurrences.Dequeue() : create(item));
+            {
+                if (!heads.TryGetValue(item, out int head))
+                {
+                    result.Add(create(item));
+                    continue;
+                }
+
+                result.Add(occurrences[head]);
+                if (next[head] < 0) heads.Remove(item);
+                else heads[item] = next[head];
+            }
             return result;
         }
 
