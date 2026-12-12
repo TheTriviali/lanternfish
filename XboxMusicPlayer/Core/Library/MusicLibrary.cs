@@ -360,8 +360,7 @@ namespace Lanternfish.Core.Library
         // discipline as everything else _lock protects: never held across an await. See
         // GetOrBuildSongsAsync/InvalidateSongsCache.
         private List<Track>? _songsCache;
-        private Task<List<Track>>? _songsBuildTask;
-        private CancellationTokenSource? _songsBuildOwner;
+        private SongsBuild? _songsBuild;
         private int _songsGeneration;
 
         private LibraryRefreshState _state = LibraryRefreshState.Empty;
@@ -1025,8 +1024,8 @@ namespace Lanternfish.Core.Library
                 retired = _residencyCancellation;
                 _residencyCancellation = new CancellationTokenSource();
                 _songsCache = null;
-                _songsBuildTask = null;
-                _songsBuildOwner = null;
+                // Keep the draining build registered. The residency token below
+                // cancels it; a new generation must wait for non-cancelable I/O.
                 _songsGeneration++;
                 _mergeProvenance = EmptyProvenance;
                 foreach (var entry in _entries)
@@ -1365,35 +1364,150 @@ namespace Lanternfish.Core.Library
         public async Task<IReadOnlyList<Track>> LoadAllSongsAsync(Action<IReadOnlyList<Track>>? onProgress, CancellationToken ct = default)
             => await GetOrBuildSongsAsync(onProgress, ct).ConfigureAwait(false);
 
-        private Task<List<Track>> GetOrBuildSongsAsync(Action<IReadOnlyList<Track>>? onProgress, CancellationToken ct)
+        private async Task<List<Track>> GetOrBuildSongsAsync(Action<IReadOnlyList<Track>>? onProgress, CancellationToken ct)
         {
-            lock (_lock)
+            int residency;
+            lock (_lock) residency = _memoryGeneration;
+
+            while (true)
             {
-                if (_disposed || _indexSuspended)
-                    throw new OperationCanceledException("The library is not resident.");
-                if (_songsCache != null) return Task.FromResult(_songsCache);
-                if (_songsBuildTask != null && _songsBuildOwner != null &&
-                    !_songsBuildOwner.IsCancellationRequested) return _songsBuildTask;
-                int generation = ++_songsGeneration;
-                var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _residencyCancellation.Token);
-                _songsBuildOwner = linked;
-                // The first await may complete synchronously. Run the builder outside
-                // the lock; its finally cannot clear the task before we install it.
-                _songsBuildTask = Task.Run(async () =>
+                ct.ThrowIfCancellationRequested();
+                SongsBuild build;
+                lock (_lock)
                 {
-                    try { return await BuildSongsAsync(generation, onProgress, linked.Token).ConfigureAwait(false); }
-                    finally
+                    if (!IsCurrentResidency(residency))
+                        throw new OperationCanceledException("The library is not resident.");
+                    if (_songsCache != null) return _songsCache;
+
+                    if (_songsBuild == null)
                     {
-                        lock (_lock)
-                            if (ReferenceEquals(_songsBuildOwner, linked))
+                        var next = new SongsBuild(_songsGeneration,
+                            CancellationTokenSource.CreateLinkedTokenSource(ct, _residencyCancellation.Token));
+                        _songsBuild = next;
+                        next.Task = Task.Run(async () =>
+                        {
+                            try { return await BuildSongsAsync(next.Generation, onProgress, next.Token).ConfigureAwait(false); }
+                            finally
                             {
-                                _songsBuildTask = null;
-                                _songsBuildOwner = null;
+                                lock (_lock)
+                                    if (ReferenceEquals(_songsBuild, next)) _songsBuild = null;
+                                next.Finish();
                             }
-                        linked.Dispose();
+                        });
+                        // A caller can stop waiting before native I/O drains. Observe
+                        // any eventual fault even if no live caller remains.
+                        _ = next.Task.ContinueWith(t => { _ = t.Exception; },
+                            CancellationToken.None, TaskContinuationOptions.OnlyOnFaulted |
+                            TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
                     }
-                });
-                return _songsBuildTask;
+                    build = _songsBuild;
+                }
+
+                try
+                {
+                    var result = await WaitForSongsBuildAsync(build.Task, ct).ConfigureAwait(false);
+                    ct.ThrowIfCancellationRequested();
+                    lock (_lock)
+                    {
+                        if (!IsCurrentResidency(residency))
+                            throw new OperationCanceledException("The library is not resident.");
+                        if (build.Generation == _songsGeneration && !build.Token.IsCancellationRequested)
+                            return result;
+                    }
+                }
+                catch (OperationCanceledException)
+                {
+                    ct.ThrowIfCancellationRequested();
+                    lock (_lock)
+                    {
+                        if (!IsCurrentResidency(residency)) throw;
+                        // A joining caller can retry a retired build, but a
+                        // dispatcher shutdown or unrelated failure is not a retry.
+                        if (build.Generation == _songsGeneration &&
+                            !build.Token.IsCancellationRequested) throw;
+                    }
+                }
+
+                // Only a completed build can be replaced. Even an operation that
+                // ignores cancellation cannot overlap a newer full Songs walk.
+            }
+        }
+
+        private static async Task<List<Track>> WaitForSongsBuildAsync(Task<List<Track>> task, CancellationToken ct)
+        {
+            if (!task.IsCompleted && ct.CanBeCanceled)
+            {
+                var canceled = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+                using (ct.Register(() => canceled.TrySetResult(true)))
+                {
+                    await Task.WhenAny(task, canceled.Task).ConfigureAwait(false);
+                    ct.ThrowIfCancellationRequested();
+                }
+            }
+            return await task.ConfigureAwait(false);
+        }
+
+        private void CheckSongsBuild(int generation, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            lock (_lock)
+                if (_disposed || _indexSuspended || generation != _songsGeneration)
+                    throw new OperationCanceledException("The Songs build was retired.", ct);
+        }
+
+        private sealed class SongsBuild
+        {
+            private readonly CancellationTokenSource _owner;
+            private readonly object _lifetimeLock = new();
+            private bool _retired, _canceling, _finished;
+
+            public SongsBuild(int generation, CancellationTokenSource owner)
+            {
+                Generation = generation;
+                _owner = owner;
+                Token = owner.Token;
+            }
+
+            public int Generation { get; }
+            public CancellationToken Token { get; }
+            public Task<List<Track>> Task { get; set; } = null!;
+
+            // Do not run cancellation callbacks under MusicLibrary._lock, and do
+            // not dispose the source while another thread is calling Cancel.
+            public void Retire()
+            {
+                lock (_lifetimeLock)
+                {
+                    if (_retired || _finished) return;
+                    _retired = _canceling = true;
+                }
+
+                try { _owner.Cancel(); }
+                catch (AggregateException ex)
+                {
+                    System.Diagnostics.Debug.WriteLine("[AllSongs cancellation] " + ex.GetType().Name);
+                }
+                finally
+                {
+                    bool dispose;
+                    lock (_lifetimeLock)
+                    {
+                        _canceling = false;
+                        dispose = _finished;
+                    }
+                    if (dispose) _owner.Dispose();
+                }
+            }
+
+            public void Finish()
+            {
+                bool dispose;
+                lock (_lifetimeLock)
+                {
+                    _finished = true;
+                    dispose = !_canceling;
+                }
+                if (dispose) _owner.Dispose();
             }
         }
 
@@ -1426,7 +1540,7 @@ namespace Lanternfish.Core.Library
             IReadOnlyList<Album> albums = Array.Empty<Album>();
             await RunOnUiAsync(() =>
             {
-                ct.ThrowIfCancellationRequested();
+                CheckSongsBuild(generation, ct);
                 albums = _albums.ToList();
             }).ConfigureAwait(false);
 
@@ -1437,11 +1551,11 @@ namespace Lanternfish.Core.Library
 
             foreach (var album in albums)
             {
-                ct.ThrowIfCancellationRequested();
+                CheckSongsBuild(generation, ct);
                 try
                 {
                     var resolved = await ResolveTracksAsync(album, ct).ConfigureAwait(false);
-                    ct.ThrowIfCancellationRequested();
+                    CheckSongsBuild(generation, ct);
                     foreach (var slot in resolved) songs.Add(slot.Primary);
                 }
                 catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -1457,7 +1571,7 @@ namespace Lanternfish.Core.Library
                     System.Diagnostics.Debug.WriteLine($"[AllSongs] {album.Id} FAILED: {ex.Message}");
                 }
 
-                ct.ThrowIfCancellationRequested();
+                CheckSongsBuild(generation, ct);
                 if (onProgress == null) continue;
                 if (everPublished && progressStopwatch!.ElapsedMilliseconds - lastPublishMs < 1000) continue;
                 everPublished = true;
@@ -1468,18 +1582,16 @@ namespace Lanternfish.Core.Library
                 // and have to re-shuffle them into title order once the build finishes.
                 var snapshot = new List<Track>(songs);
                 snapshot.Sort(CompareSongs);
+                CheckSongsBuild(generation, ct);
                 onProgress(snapshot);
             }
 
-            ct.ThrowIfCancellationRequested();
+            CheckSongsBuild(generation, ct);
             songs.Sort(CompareSongs);
 
             lock (_lock)
             {
-                // Superseded by an invalidation while this build was running - discard rather
-                // than resurrect stale data (see this parameter's own doc comment above).
-                ct.ThrowIfCancellationRequested();
-                if (generation != _songsGeneration) return songs;
+                CheckSongsBuild(generation, ct);
                 _songsCache = songs;
             }
             return songs;
@@ -1491,18 +1603,19 @@ namespace Lanternfish.Core.Library
         /// projection (Artists grouping, jump bar) from outliving the album data it was built
         /// from. Bumps _songsGeneration so an already-in-flight build finishing AFTER this call
         /// discards its result instead of overwriting fresher state (see BuildSongsAsync's
-        /// generation parameter) - it's simply left to finish and be ignored rather than
-        /// cancelled, since there's no CancellationTokenSource here to cancel it with.
+        /// generation parameter). Cancel obsolete work but retain its owner until the
+        /// current operation drains, so repeated catalog publications cannot overlap walks.
         /// </summary>
         private void InvalidateSongsCache()
         {
+            SongsBuild? retired;
             lock (_lock)
             {
                 _songsCache = null;
-                _songsBuildTask = null;
-                _songsBuildOwner = null;
                 _songsGeneration++;
+                retired = _songsBuild;
             }
+            retired?.Retire();
         }
 
         // --- track search fan-out (Phase E1, design/ui-plan-search-e1.md) ---
