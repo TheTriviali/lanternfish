@@ -1038,12 +1038,9 @@ namespace Lanternfish.Playback
             // RemoveAt's own doc comment: MoveNext() alone silently no-ops on the last item
             // with no auto-repeat configured, which would leave the now-dead item current.
             if (!StillCurrent()) return;
-            if (index < _queueTracks.Count - 1 || _playbackList.AutoRepeatEnabled)
-                _playbackList.MoveNext();
-            else if (_playbackList.ShuffleEnabled && index > 0)
-                _playbackList.MovePrevious();
-            else
-                _player.Pause(); // do not bounce between two exhausted tail entries
+            if (index < _queueTracks.Count - 1) _playbackList.MoveNext();
+            else if (index > 0) _playbackList.MovePrevious();
+            else _player.Pause();
         }
 
         public void Dispose()
