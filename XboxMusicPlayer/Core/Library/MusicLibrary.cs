@@ -1078,9 +1078,24 @@ namespace Lanternfish.Core.Library
         /// </summary>
         public async Task OnLeavingBackgroundAsync(CancellationToken ct = default)
         {
-            lock (_lock) _indexSuspended = false;
+            int generation;
+            CancellationTokenSource owner;
+            lock (_lock)
+            {
+                if (_disposed) return;
+                _indexSuspended = false;
+                generation = _memoryGeneration;
+                owner = CancellationTokenSource.CreateLinkedTokenSource(ct, _residencyCancellation.Token);
+            }
+
+            // One lifetime for the whole restoration, including the delayed volume
+            // probes and optional refresh. A later foreground event cannot make an
+            // earlier restoration eligible again.
+            using var lifetime = owner;
+            ct = lifetime.Token;
             await EnsureLoadedAsync(ct).ConfigureAwait(false);
-            if (_indexSuspended) return;
+            ct.ThrowIfCancellationRequested();
+            if (!IsCurrentResidency(generation)) return;
 
             IVolumeAwareSource[] volumeAware;
             lock (_lock) volumeAware = _volumeAwareSources.Values.ToArray();
@@ -1092,6 +1107,8 @@ namespace Lanternfish.Core.Library
                 try
                 {
                     await source.ProbeVolumesAsync(ct).ConfigureAwait(false);
+                    ct.ThrowIfCancellationRequested();
+                    if (!IsCurrentResidency(generation)) return;
                     anyProbed = true;
                 }
                 catch (OperationCanceledException)
@@ -1110,10 +1127,16 @@ namespace Lanternfish.Core.Library
             // (RefreshStaleAsync below is a no-op when nothing's actually stale).
             if (anyProbed)
             {
-                await RunOnUiAsync(() => ApplyMerged(BuildMerged())).ConfigureAwait(false);
+                await RunOnUiAsync(() =>
+                {
+                    if (!ct.IsCancellationRequested && IsCurrentResidency(generation))
+                        ApplyMerged(BuildMerged());
+                }).ConfigureAwait(false);
             }
 
-            await RefreshStaleAsync(ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
+            if (IsCurrentResidency(generation))
+                await RefreshStaleAsync(ct).ConfigureAwait(false);
         }
 
         // --- merge configuration ---
