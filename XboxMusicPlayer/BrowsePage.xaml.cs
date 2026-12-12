@@ -11,6 +11,7 @@ using Lanternfish.Core;
 using Lanternfish.Core.Library;
 using Lanternfish.Core.Models;
 using Lanternfish.ViewModels;
+using Lanternfish.Playback;
 
 namespace Lanternfish
 {
@@ -138,14 +139,14 @@ namespace Lanternfish
 
         private void DisplayedAlbums_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
         {
-            if (ViewModel.IsArtists) return;
+            if (!AppForegroundState.IsForeground || ViewModel.IsArtists) return;
             Core.FocusHelpers.EnsureListFocus(this, AlbumGridView);
             FocusContentOnEntry();
         }
 
         private void DisplayedArtists_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
         {
-            if (!ViewModel.IsArtists) return;
+            if (!AppForegroundState.IsForeground || !ViewModel.IsArtists) return;
             Core.FocusHelpers.EnsureListFocus(this, ArtistGridView);
             FocusContentOnEntry();
         }

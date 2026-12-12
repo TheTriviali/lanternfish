@@ -360,6 +360,7 @@ namespace Lanternfish.Core.Library
         // GetOrBuildSongsAsync/InvalidateSongsCache.
         private List<Track>? _songsCache;
         private Task<List<Track>>? _songsBuildTask;
+        private CancellationTokenSource? _songsBuildOwner;
         private int _songsGeneration;
 
         private LibraryRefreshState _state = LibraryRefreshState.Empty;
@@ -1017,6 +1018,7 @@ namespace Lanternfish.Core.Library
                 _residencyCancellation = new CancellationTokenSource();
                 _songsCache = null;
                 _songsBuildTask = null;
+                _songsBuildOwner = null;
                 _songsGeneration++;
                 _mergeProvenance = EmptyProvenance;
                 foreach (var entry in _entries)
@@ -1339,9 +1341,11 @@ namespace Lanternfish.Core.Library
                 if (_disposed || _indexSuspended)
                     throw new OperationCanceledException("The library is not resident.");
                 if (_songsCache != null) return Task.FromResult(_songsCache);
-                if (_songsBuildTask != null) return _songsBuildTask;
-                int generation = _songsGeneration;
+                if (_songsBuildTask != null && _songsBuildOwner != null &&
+                    !_songsBuildOwner.IsCancellationRequested) return _songsBuildTask;
+                int generation = ++_songsGeneration;
                 var linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _residencyCancellation.Token);
+                _songsBuildOwner = linked;
                 // The first await may complete synchronously. Run the builder outside
                 // the lock; its finally cannot clear the task before we install it.
                 _songsBuildTask = Task.Run(async () =>
@@ -1350,7 +1354,11 @@ namespace Lanternfish.Core.Library
                     finally
                     {
                         lock (_lock)
-                            if (generation == _songsGeneration) _songsBuildTask = null;
+                            if (ReferenceEquals(_songsBuildOwner, linked))
+                            {
+                                _songsBuildTask = null;
+                                _songsBuildOwner = null;
+                            }
                         linked.Dispose();
                     }
                 });
@@ -1461,6 +1469,7 @@ namespace Lanternfish.Core.Library
             {
                 _songsCache = null;
                 _songsBuildTask = null;
+                _songsBuildOwner = null;
                 _songsGeneration++;
             }
         }

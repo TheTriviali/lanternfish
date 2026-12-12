@@ -4,7 +4,9 @@ using System.Collections.ObjectModel;
 using System.Collections.Specialized;
 using System.ComponentModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
+using Lanternfish.Playback;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
@@ -104,7 +106,7 @@ namespace Lanternfish.ViewModels
         // Null in a headless host, which that method handles explicitly.
         private readonly CoreDispatcher? _dispatcher;
         private bool _rebuildQueued;
-        private bool _disposed;
+        private volatile bool _disposed;
 
         // Jump bar's "you are here" marker - see StepLetter/JumpToEntry. Reset to null
         // whenever JumpBarEntries is rebuilt (RebuildJumpBar), since the old instance it
@@ -148,6 +150,7 @@ namespace Lanternfish.ViewModels
                 RefreshSourceGatedSurfaces();
             }
 
+            AppForegroundState.Changed += OnForegroundChanged;
             Rebuild();
         }
 
@@ -220,7 +223,11 @@ namespace Lanternfish.ViewModels
         [ObservableProperty]
         private string? songsErrorText;
 
-        private bool _songsLoadInFlight;
+        private volatile CancellationTokenSource? _songsLoad;
+        private bool _songsDirty;
+        private readonly object _songsProgressLock = new();
+        private (CancellationTokenSource Owner, IReadOnlyList<Track> Songs)? _pendingSongs;
+        private bool _songsProgressQueued;
 
         /// <summary>
         /// Browse's one and only content selector. See <see cref="BrowseCategory"/>'s header -
@@ -378,6 +385,7 @@ namespace Lanternfish.ViewModels
             // §07 - Browse remembers its last subcategory, so returning from an album lands where
             // you were and a relaunch does too.
             Core.BrowseStateSettings.LastCategory = value;
+            if (value != BrowseCategory.Songs) CancelSongsLoad();
 
             RaiseCategoryDependentProperties();
             // Full rebuild, not just the jump bar: Rebuild() only refreshes the ACTIVE category's
@@ -453,7 +461,7 @@ namespace Lanternfish.ViewModels
 
         private void QueueRebuild()
         {
-            if (_rebuildQueued || _disposed) return;
+            if (_rebuildQueued || _disposed || !AppForegroundState.IsForeground) return;
 
             // No dispatcher means no XAML host (the headless verification harness) - there
             // is nothing to coalesce against and no frames to protect, so stay synchronous.
@@ -467,7 +475,7 @@ namespace Lanternfish.ViewModels
             _ = _dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
             {
                 _rebuildQueued = false;
-                if (_disposed) return; // page navigated away mid-crawl - see Dispose
+                if (_disposed || !AppForegroundState.IsForeground) return;
                 Rebuild();
             });
         }
@@ -553,6 +561,7 @@ namespace Lanternfish.ViewModels
         /// </summary>
         private void Rebuild()
         {
+            if (_disposed || !AppForegroundState.IsForeground) return;
             // Liked Songs and Playlists have no album-derived projection at all - their
             // collections come from PersonalLibraryService and are maintained by
             // MyMusicViewModel's own subscriptions, so a library crawl publishing albums is
@@ -569,88 +578,136 @@ namespace Lanternfish.ViewModels
             RebuildJumpBar();
         }
 
-        /// <summary>
-        /// R2, extended 2026-08-16 with render feedback (Noah: "I'd prefer if songs appeared as
-        /// they loaded and a smaller toast-style element let the user know the status" - the
-        /// original version blocked the whole view behind a centered ProgressRing until every
-        /// album's tracks had resolved). Loads/refreshes the Songs subcategory from
-        /// MusicLibrary.LoadAllSongsAsync, which streams throttled progress publishes rather than
-        /// one result at the end - see that method's own header for the cadence and ordering
-        /// guarantee. Each publish reconciles DisplayedSongs in place (never Clear(), same
-        /// discipline as every other background-driven rebuild here) so rows appear as they
-        /// resolve, growing at their real final position rather than needing a re-shuffle once
-        /// the build finishes.
-        ///
-        /// _songsLoadInFlight is a skip, not a queue: a coalesced QueueRebuild landing while a
-        /// load is already running just no-ops here, because the NEXT QueueRebuild (crawl
-        /// publishes keep coming during an active crawl) will call this again once the flag
-        /// clears and pick up whatever changed meanwhile - no missed update, just no pile-up of
-        /// concurrent LoadAllSongsAsync calls against the same cache.
-        ///
-        /// IsSongsLoading now covers the WHOLE load, first-ever or background - unlike the
-        /// deleted blocking-spinner version, there is no reason to hide it during a background
-        /// refresh: the toast is small and the list underneath it never goes blank.
-        /// </summary>
+        // A page owns its song projection. Only the latest progress snapshot may
+        // be queued on the dispatcher, and retired work cannot repopulate it.
         private async Task LoadSongsAsync()
         {
-            if (_songsLoadInFlight) return;
-            _songsLoadInFlight = true;
+            if (_disposed || !AppForegroundState.IsForeground || Category != BrowseCategory.Songs) return;
+            if (_songsLoad != null)
+            {
+                _songsDirty = true;
+                return;
+            }
+
+            var owner = new CancellationTokenSource();
+            _songsLoad = owner;
+            _songsDirty = false;
             IsSongsLoading = true;
             SongsLoadStatusText = DisplayedSongs.Count == 0 ? "Loading songs…" : "Refreshing songs…";
             try
             {
-                IReadOnlyList<Track> songs;
-                try
-                {
-                    songs = await _library.LoadAllSongsAsync(OnSongsProgress);
-                }
-                catch (Exception ex)
-                {
-                    if (_disposed) return;
-                    SongsErrorText = Core.ErrorCodes.Annotate($"Couldn't load songs: {ex.Message}", Core.ErrorCodes.TrackListLoadFailed);
-                    return;
-                }
-
-                if (_disposed) return; // page navigated away while this was in flight
+                var songs = await _library.LoadAllSongsAsync(snapshot => OnSongsProgress(owner, snapshot), owner.Token);
+                if (!OwnsSongsLoad(owner)) return;
+                ClearPendingSongs(owner);
                 ReconcileSongs(DisplayedSongs, songs);
                 ApplyNowPlayingToSongs();
-                if (Category == BrowseCategory.Songs) RebuildJumpBar();
+                RebuildJumpBar();
                 SongsErrorText = songs.Count == 0 ? "No songs found." : null;
+            }
+            catch (OperationCanceledException)
+            {
+                // Navigation, backgrounding, or a retired index is not a load error.
+            }
+            catch (Exception ex)
+            {
+                if (OwnsSongsLoad(owner))
+                    SongsErrorText = Core.ErrorCodes.Annotate($"Couldn't load songs: {ex.Message}", Core.ErrorCodes.TrackListLoadFailed);
             }
             finally
             {
-                IsSongsLoading = false;
-                _songsLoadInFlight = false;
+                ClearPendingSongs(owner);
+                if (ReferenceEquals(_songsLoad, owner))
+                {
+                    _songsLoad = null;
+                    IsSongsLoading = false;
+                    bool refresh = _songsDirty;
+                    _songsDirty = false;
+                    if (refresh && !_disposed && AppForegroundState.IsForeground &&
+                        Category == BrowseCategory.Songs) _ = LoadSongsAsync();
+                }
+                owner.Dispose();
             }
         }
 
-        /// <summary>
-        /// MusicLibrary.LoadAllSongsAsync's progress callback - fires on whatever thread pool
-        /// thread the build happens to be running on (its own internal awaits are
-        /// ConfigureAwait(false)), so this hops back to the UI thread before touching
-        /// DisplayedSongs, the same marshalling discipline MusicLibrary itself documents for its
-        /// own bound collections.
-        /// </summary>
-        private void OnSongsProgress(IReadOnlyList<Track> songsSoFar)
+        private bool OwnsSongsLoad(CancellationTokenSource owner)
+            => !_disposed && AppForegroundState.IsForeground &&
+                ReferenceEquals(_songsLoad, owner) && !owner.IsCancellationRequested;
+
+        private void ClearPendingSongs(CancellationTokenSource owner)
         {
-            if (_disposed) return;
+            lock (_songsProgressLock)
+                if (_pendingSongs.HasValue && ReferenceEquals(_pendingSongs.Value.Owner, owner))
+                    _pendingSongs = null;
+        }
+
+        private void CancelSongsLoad()
+        {
+            var owner = _songsLoad;
+            _songsLoad = null;
+            _songsDirty = false;
+            if (owner != null)
+            {
+                ClearPendingSongs(owner);
+                owner.Cancel();
+            }
+            IsSongsLoading = false;
+        }
+
+        private void OnSongsProgress(CancellationTokenSource owner, IReadOnlyList<Track> songsSoFar)
+        {
+            if (!OwnsSongsLoad(owner)) return;
             if (_dispatcher == null || _dispatcher.HasThreadAccess)
             {
-                ApplySongsProgress(songsSoFar);
+                ApplySongsProgress(owner, songsSoFar);
+                return;
             }
-            else
+
+            lock (_songsProgressLock)
             {
-                _ = _dispatcher.RunAsync(CoreDispatcherPriority.Normal, () => ApplySongsProgress(songsSoFar));
+                if (!OwnsSongsLoad(owner)) return;
+                _pendingSongs = (owner, songsSoFar);
+                if (_songsProgressQueued) return;
+                _songsProgressQueued = true;
             }
+
+            _ = _dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            {
+                (CancellationTokenSource Owner, IReadOnlyList<Track> Songs)? pending;
+                lock (_songsProgressLock)
+                {
+                    pending = _pendingSongs;
+                    _pendingSongs = null;
+                    _songsProgressQueued = false;
+                }
+                if (pending.HasValue) ApplySongsProgress(pending.Value.Owner, pending.Value.Songs);
+            });
         }
 
-        private void ApplySongsProgress(IReadOnlyList<Track> songsSoFar)
+        private void ApplySongsProgress(CancellationTokenSource owner, IReadOnlyList<Track> songsSoFar)
         {
-            if (_disposed) return; // may have been disposed while this was queued on the dispatcher
+            if (!OwnsSongsLoad(owner)) return;
             ReconcileSongs(DisplayedSongs, songsSoFar);
             ApplyNowPlayingToSongs();
-            if (Category == BrowseCategory.Songs) RebuildJumpBar();
+            RebuildJumpBar();
             SongsLoadStatusText = $"Loading songs — {songsSoFar.Count:N0} so far…";
+        }
+
+        private void OnForegroundChanged(bool foreground)
+        {
+            if (_disposed) return;
+            if (foreground)
+            {
+                QueueRebuild();
+                return;
+            }
+
+            CancelSongsLoad();
+            // These projections are reconstructible. Release decoded art explicitly
+            // before dropping even the inactive category's wrappers.
+            foreach (var tile in DisplayedAlbums) tile.ReleaseArt();
+            DisplayedAlbums.Clear();
+            DisplayedArtists.Clear();
+            DisplayedSongs.Clear();
         }
 
         /// <summary>
@@ -663,6 +720,7 @@ namespace Lanternfish.ViewModels
         /// </summary>
         private void ApplyNowPlayingToSongs()
         {
+            if (_disposed || !AppForegroundState.IsForeground || Category != BrowseCategory.Songs) return;
             string? currentId = _engine?.CurrentTrack?.Id;
             foreach (var row in DisplayedSongs) row.IsPlaying = currentId != null && row.Track.Id == currentId;
         }
@@ -1045,6 +1103,8 @@ namespace Lanternfish.ViewModels
         public void Dispose()
         {
             _disposed = true; // a rebuild may already be queued on the dispatcher - see QueueRebuild
+            AppForegroundState.Changed -= OnForegroundChanged;
+            CancelSongsLoad();
             ((INotifyCollectionChanged)_library.Albums).CollectionChanged -= OnAlbumsChanged;
             ((INotifyCollectionChanged)_library.Sources).CollectionChanged -= OnSourcesChanged;
             _library.PropertyChanged -= OnLibraryPropertyChanged;
