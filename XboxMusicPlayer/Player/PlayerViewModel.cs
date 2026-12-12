@@ -541,68 +541,46 @@ namespace Lanternfish.Player
         {
             var tracks = _engine.Queue;
             int currentIndex = _engine.CurrentIndex;
-            var target = new List<QueueRowViewModel>(tracks.Count);
-            for (int i = 0; i < tracks.Count; i++)
+            // Ordinary track transitions only change the markers. Avoid building a
+            // second queue or searching for rows when its shape is unchanged.
+            bool unchanged = QueueRows.Count == tracks.Count;
+            for (int k = 0; unchanged && k < tracks.Count; k++)
+                unchanged = ReferenceEquals(QueueRows[k].Track, tracks[k]);
+
+            if (!unchanged)
             {
-                var track = tracks[i];
-                // ⚠ Reuse each existing row AT MOST ONCE. The same Track instance can legally
-                // sit in the queue twice - "Add to queue" on the same song twice hands back
-                // the same cached object, and duplicate playlist entries are legal - and
-                // matching purely by reference then put ONE row view-model at two positions.
-                // ReconcileQueueRows resolves a duplicate as a Move rather than an Insert, so
-                // the second position stole the first one's row and the list came out short.
-                var row = FindQueueRow(track, target) ?? new QueueRowViewModel(track);
-                row.IsPast = i < currentIndex;
-                row.IsNowPlaying = i == currentIndex;
-                target.Add(row);
+                var target = OccurrenceMatcher.Match(tracks, QueueRows,
+                    row => row.Track, track => new QueueRowViewModel(track));
+                ReconcileQueueRows(target);
             }
 
-            ReconcileQueueRows(target);
+            for (int k = 0; k < QueueRows.Count; k++)
+            {
+                var row = QueueRows[k];
+                row.IsPast = k < currentIndex;
+                row.IsNowPlaying = k == currentIndex;
+            }
+
             Set(ref _queueCountText,
                 tracks.Count == 1 ? "1 track" : tracks.Count + " tracks",
                 nameof(QueueCountText));
         }
 
-        /// <summary>
-        /// The existing row for <paramref name="track"/> that has not already been claimed by
-        /// an earlier position in this rebuild, or null to build a fresh one.
-        /// </summary>
-        private QueueRowViewModel? FindQueueRow(Track track, IReadOnlyList<QueueRowViewModel> claimed)
-        {
-            foreach (var row in QueueRows)
-            {
-                if (!ReferenceEquals(row.Track, track)) continue;
-                if (ContainsReference(claimed, row)) continue;
-                return row;
-            }
-            return null;
-        }
-
         private void ReconcileQueueRows(IReadOnlyList<QueueRowViewModel> target)
         {
+            var retained = new HashSet<QueueRowViewModel>(target);
             for (int i = QueueRows.Count - 1; i >= 0; i--)
             {
-                if (!ContainsReference(target, QueueRows[i])) QueueRows.RemoveAt(i);
+                if (!retained.Contains(QueueRows[i])) QueueRows.RemoveAt(i);
             }
 
+            var existing = new HashSet<QueueRowViewModel>(QueueRows);
             for (int i = 0; i < target.Count; i++)
             {
                 if (i < QueueRows.Count && ReferenceEquals(QueueRows[i], target[i])) continue;
-                int existingIndex = QueueRows.IndexOf(target[i]);
-                if (existingIndex >= 0) QueueRows.Move(existingIndex, i);
+                if (existing.Contains(target[i])) QueueRows.Move(QueueRows.IndexOf(target[i]), i);
                 else QueueRows.Insert(i, target[i]);
             }
-        }
-
-        private static bool ContainsReference(
-            IReadOnlyList<QueueRowViewModel> rows,
-            QueueRowViewModel candidate)
-        {
-            for (int i = 0; i < rows.Count; i++)
-            {
-                if (ReferenceEquals(rows[i], candidate)) return true;
-            }
-            return false;
         }
 
         private void SetSurfaceState(PlayerSurfaceState state)

@@ -35,6 +35,7 @@
     <Compile Include="Player\PlayerSurfaceReducer.cs" />
     <Compile Include="Player\PlayerSurfaceState.cs" />
     <Compile Include="Player\QueueActionAvailability.cs" />
+    <Compile Include="Player\OccurrenceMatcher.cs" />
     <Compile Include="Player\QuickAdd.cs" />
     <Compile Include="Visualizer\NoRepeatShuffleBag.cs" />
     <Compile Include="Visualizer\SectionChangeDetector.cs" />
