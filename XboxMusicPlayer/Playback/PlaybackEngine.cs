@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Windows.Media;
@@ -76,7 +77,7 @@ namespace Lanternfish.Playback
     {
         private readonly MediaPlayer _player = new();
         private readonly MediaPlaybackList _playbackList = new();
-        private readonly Dictionary<string, IMusicSource> _sourcesById;
+        private readonly ConcurrentDictionary<string, IMusicSource> _sourcesById;
 
         // Phase 7b - kept in lockstep with _playbackList.Items (same successful-resolve
         // filter, same order, see SetQueueAsync) so CurrentTrack can recover the actual Track
@@ -101,14 +102,16 @@ namespace Lanternfish.Playback
         /// <summary>The live queue, in play order - read-only view of _queueTracks for the Now Playing queue panel (2026-08-05). Same identity/order guarantee the field header above already documents.</summary>
         public IReadOnlyList<Track> Queue => _queueTracks;
 
-        /// <summary>
-        /// Always recomputed from the live list rather than cached - a cached index would
-        /// go stale the moment RemoveAt/Move mutate _playbackList.Items out from under it
-        /// (see RemoveAt's own comment for a concrete case where the naive cached version
-        /// breaks). Queue sizes are nowhere near library scale, so a linear IndexOf here
-        /// isn't the O(n²) trap bug #3 in HANDOFF.md is about.
-        /// </summary>
-        public int CurrentIndex => _playbackList.CurrentItem != null ? _playbackList.Items.IndexOf(_playbackList.CurrentItem) : -1;
+        /// <summary>Use the native list's current index; no scan on transport polling.</summary>
+        public int CurrentIndex
+        {
+            get
+            {
+                if (_playbackList.CurrentItem == null) return -1;
+                uint index = _playbackList.CurrentItemIndex;
+                return index < (uint)_playbackList.Items.Count ? (int)index : -1;
+            }
+        }
 
         /// <summary>Fired after RemoveAt/Move/SetQueueAsync change the queue's contents or order - the queue panel's own resync signal, separate from CurrentTrackChanged (which fires for a track advance that doesn't change the queue's shape at all).</summary>
         public event EventHandler? QueueChanged;
@@ -128,7 +131,7 @@ namespace Lanternfish.Playback
 
         public PlaybackEngine(IEnumerable<IMusicSource> sources)
         {
-            _sourcesById = new Dictionary<string, IMusicSource>();
+            _sourcesById = new ConcurrentDictionary<string, IMusicSource>(StringComparer.Ordinal);
             foreach (var s in sources) _sourcesById[s.SourceId] = s;
 
             _player.AutoPlay = true;
@@ -950,6 +953,17 @@ namespace Lanternfish.Playback
         /// </summary>
         private async void OnMediaFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args)
         {
+            // The native callback is async void: exceptions must not escape the
+            // event handler and terminate background playback's process.
+            try { await HandleMediaFailedAsync(args); }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("[Playback failover] " + ex.GetType().Name);
+            }
+        }
+
+        private async Task HandleMediaFailedAsync(MediaPlayerFailedEventArgs args)
+        {
             // Captured FIRST and unconditionally: every early return below used to throw this
             // away, including the "index < 0" one that fires when the very first item of a fresh
             // queue fails to open - which is the most common real case and was the least
@@ -957,8 +971,10 @@ namespace Lanternfish.Playback
             string failure = DescribeMediaFailure(args);
             LastMediaFailure = failure;
 
+            var failedItem = _playbackList.CurrentItem;
             int index = CurrentIndex;
-            if (index < 0 || index >= _queueCandidates.Count)
+            if (failedItem == null || index < 0 || index >= _queueCandidates.Count ||
+                index >= _queueTracks.Count)
             {
                 PlaybackError?.Invoke(this, new PlaybackErrorEventArgs { Track = CurrentTrack, MediaFailure = failure });
                 return;
@@ -966,6 +982,13 @@ namespace Lanternfish.Playback
 
             var failedTrack = _queueTracks[index];
             var fullCandidates = _queueCandidates[index];
+
+            // A provider resolve can outlive a skip, a reorder, or a replaced
+            // queue. Never apply the result to an unrelated occurrence.
+            bool StillCurrent() => CurrentIndex == index &&
+                Equals(_playbackList.CurrentItem, failedItem) &&
+                index < _queueTracks.Count && index < _queueCandidates.Count &&
+                ReferenceEquals(_queueTracks[index], failedTrack);
 
             // Everything up to and including the currently-playing candidate has already
             // been tried (either at build time, or by a previous call to this handler) -
@@ -995,6 +1018,7 @@ namespace Lanternfish.Playback
 
                 var result = await TrackFailoverResolver.ResolveAsync(candidateRefs, reference => BuildItemForReferenceAsync(reference, candidatesByReference));
 
+                if (!StillCurrent()) return;
                 if (result.Succeeded && result.Value != null)
                 {
                     _playbackList.Items[index] = result.Value;
@@ -1013,14 +1037,19 @@ namespace Lanternfish.Playback
             // Every candidate exhausted - skip the track. Same direction-picking as
             // RemoveAt's own doc comment: MoveNext() alone silently no-ops on the last item
             // with no auto-repeat configured, which would leave the now-dead item current.
-            if (index < _queueTracks.Count - 1) _playbackList.MoveNext();
-            else if (index > 0) _playbackList.MovePrevious();
-            else _player.Pause();
+            if (!StillCurrent()) return;
+            if (index < _queueTracks.Count - 1 || _playbackList.AutoRepeatEnabled)
+                _playbackList.MoveNext();
+            else if (_playbackList.ShuffleEnabled && index > 0)
+                _playbackList.MovePrevious();
+            else
+                _player.Pause(); // do not bounce between two exhausted tail entries
         }
 
         public void Dispose()
         {
             _player.MediaFailed -= OnMediaFailed;
+            _playbackList.CurrentItemChanged -= OnCurrentItemChanged;
             _player.Dispose();
         }
     }
