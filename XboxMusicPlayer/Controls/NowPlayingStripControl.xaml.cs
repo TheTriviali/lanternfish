@@ -2,6 +2,7 @@ using System;
 using Windows.Media.Playback;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
+using Lanternfish.Playback;
 
 namespace Lanternfish.Controls
 {
@@ -10,20 +11,40 @@ namespace Lanternfish.Controls
     {
         private readonly DispatcherTimer _timer = new() { Interval = TimeSpan.FromMilliseconds(500) };
 
+        private bool _isLoaded;
+
         public NowPlayingStripControl()
         {
             this.InitializeComponent();
             _timer.Tick += (_, __) => Refresh();
             this.Loaded += (_, __) =>
             {
-                Refresh(); // don't wait 500ms for the first paint on a fresh page navigation
-                _timer.Start();
+                _isLoaded = true;
+                AppForegroundState.Changed += OnForegroundChanged;
+                OnForegroundChanged(AppForegroundState.IsForeground);
             };
-            this.Unloaded += (_, __) => _timer.Stop();
+            this.Unloaded += (_, __) =>
+            {
+                _isLoaded = false;
+                AppForegroundState.Changed -= OnForegroundChanged;
+                _timer.Stop();
+            };
+        }
+
+        private void OnForegroundChanged(bool foreground)
+        {
+            if (!foreground || !_isLoaded)
+            {
+                _timer.Stop();
+                return;
+            }
+            Refresh();
+            _timer.Start();
         }
 
         private void Refresh()
         {
+            if (!_isLoaded || !AppForegroundState.IsForeground) return;
             var player = ((App)Application.Current).PlaybackEngine.NativePlayer;
             var item = (player.Source as MediaPlaybackList)?.CurrentItem;
             if (item == null)
