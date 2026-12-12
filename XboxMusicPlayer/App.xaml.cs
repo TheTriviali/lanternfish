@@ -168,7 +168,8 @@ namespace Lanternfish
         {
             if (Library != null) return;
             var library = new MusicLibrary(new CoreDispatcherUiScheduler(Window.Current.Dispatcher), new LibraryIndexSnapshotStore());
-            MemoryPressure.RegisterTrimCallback(library.DropMemoryIndex); // item 10's other half - see the class's own header
+            // Background entry owns destructive index eviction. Foreground memory
+            // warnings must not clear a live, focusable library.
             Library = library;
             var lyrics = new LyricsService(PlaybackEngine, library, new LyricsCache(), new LrcLibLyricsProvider());
             MemoryPressure.RegisterTrimCallback(lyrics.TrimMemoryAndCancel);
@@ -524,7 +525,7 @@ namespace Lanternfish
             {
                 // Close presentation admission BEFORE clearing observable catalog data.
                 AppForegroundState.Set(isForeground: false);
-                Library?.DropMemoryIndex();
+                Library?.DropMemoryIndex(suspend: true);
                 LyricsService?.EnterBackground();
             }
             finally
