@@ -1,4 +1,6 @@
 using System;
+using System.Diagnostics;
+using System.Threading;
 
 namespace Lanternfish.Playback
 {
@@ -20,15 +22,24 @@ namespace Lanternfish.Playback
     /// </summary>
     public static class AppForegroundState
     {
-        public static bool IsForeground { get; private set; } = true;
+        private static int _foreground = 1;
+        public static bool IsForeground => Volatile.Read(ref _foreground) != 0;
 
         public static event Action<bool>? Changed;
 
         public static void Set(bool isForeground)
         {
-            if (IsForeground == isForeground) return;
-            IsForeground = isForeground;
-            Changed?.Invoke(isForeground);
+            if (Interlocked.Exchange(ref _foreground, isForeground ? 1 : 0) == (isForeground ? 1 : 0)) return;
+
+            // Called by the app lifecycle on the UI thread. One failing presentation
+            // observer must not prevent the other observers from stopping their work.
+            var handlers = Changed;
+            if (handlers == null) return;
+            foreach (Action<bool> handler in handlers.GetInvocationList())
+            {
+                try { handler(isForeground); }
+                catch (Exception ex) { Debug.WriteLine("[Foreground] " + ex); }
+            }
         }
     }
 }

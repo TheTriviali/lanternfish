@@ -46,8 +46,8 @@ namespace Lanternfish.Core.Library
             // caller's await. Routing it through the TCS gives the caller the exception it
             // would have gotten had the work run inline - which is what the try/catch in
             // MusicLibrary.RefreshSourceAsync is written to expect.
-            var completion = new TaskCompletionSource<bool>();
-            await _dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
+            var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+            bool accepted = await _dispatcher.TryRunAsync(CoreDispatcherPriority.Normal, () =>
             {
                 try
                 {
@@ -59,6 +59,7 @@ namespace Lanternfish.Core.Library
                     completion.SetException(ex);
                 }
             });
+            if (!accepted) throw new OperationCanceledException("The UI dispatcher is unavailable.");
             await completion.Task;
         }
     }

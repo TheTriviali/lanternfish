@@ -520,14 +520,17 @@ namespace Lanternfish
         private void App_EnteredBackground(object sender, EnteredBackgroundEventArgs e)
         {
             var deferral = e.GetDeferral();
-            Library?.DropMemoryIndex();
-            LyricsService?.EnterBackground();
-            // Phase 7b (PHILOSOPHY.md §6.1) - the explicit render-loop stop this section's own
-            // comment (above) used to only assume Loaded/Unloaded handled. AppForegroundState
-            // is what every SpectrumVisualizerControl instance actually gates its
-            // CompositionTarget.Rendering subscription on now.
-            AppForegroundState.Set(isForeground: false);
-            deferral.Complete();
+            try
+            {
+                // Close presentation admission BEFORE clearing observable catalog data.
+                AppForegroundState.Set(isForeground: false);
+                Library?.DropMemoryIndex();
+                LyricsService?.EnterBackground();
+            }
+            finally
+            {
+                deferral.Complete();
+            }
         }
 
         /// <summary>
@@ -549,10 +552,16 @@ namespace Lanternfish
         private void App_LeavingBackground(object sender, LeavingBackgroundEventArgs e)
         {
             var deferral = e.GetDeferral();
-            _ = RunLeavingBackgroundRefreshAsync(); // fire-and-forget - see summary above
-            LyricsService?.LeaveBackground();
-            AppForegroundState.Set(isForeground: true); // Phase 7b (§6.1) - resume render loops
-            deferral.Complete();
+            try
+            {
+                AppForegroundState.Set(isForeground: true);
+                LyricsService?.LeaveBackground();
+                _ = RunLeavingBackgroundRefreshAsync();
+            }
+            finally
+            {
+                deferral.Complete();
+            }
         }
 
         private async Task RunLeavingBackgroundRefreshAsync()
