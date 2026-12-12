@@ -31,6 +31,9 @@ namespace Lanternfish.Playback
         {
             if (Interlocked.Exchange(ref _foreground, isForeground ? 1 : 0) == (isForeground ? 1 : 0)) return;
 
+            // Leave the effect installed so resuming does not renegotiate playback.
+            TrivialiVisualizerEffect.SampleBus.SetCaptureEnabled(isForeground);
+
             // Called by the app lifecycle on the UI thread. One failing presentation
             // observer must not prevent the other observers from stopping their work.
             var handlers = Changed;

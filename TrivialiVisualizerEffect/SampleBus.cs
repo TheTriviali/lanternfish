@@ -34,6 +34,14 @@ namespace TrivialiVisualizerEffect
         private static long _formatOwner;   // id of the effect instance whose format is published; 0 = none
         private static long _nextOwnerId;
 
+        // Visibility is published by the app; the audio callback reads this before
+        // touching the frame. Do not reset format or ring ownership on this transition.
+        private static int _captureEnabled = 1;
+        internal static bool CaptureEnabled => Volatile.Read(ref _captureEnabled) != 0;
+
+        public static void SetCaptureEnabled(bool enabled)
+            => Volatile.Write(ref _captureEnabled, enabled ? 1 : 0);
+
         /// <summary>0 until an effect instance is active; poll this before trusting FillLatest.</summary>
         public static int SampleRateHz => Volatile.Read(ref _sampleRateHz);
 
