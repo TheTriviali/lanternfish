@@ -570,11 +570,15 @@ namespace Lanternfish.Core.Library
         public async Task EnsureLoadedAsync(CancellationToken ct = default)
         {
             int generation;
+            CancellationTokenSource owner;
             lock (_lock)
             {
                 if (_disposed || _indexSuspended) return;
                 generation = _memoryGeneration;
+                owner = CancellationTokenSource.CreateLinkedTokenSource(ct, _residencyCancellation.Token);
             }
+            using var lifetime = owner;
+            ct = lifetime.Token;
             await _loadGate.WaitAsync(ct).ConfigureAwait(false);
             try
             {
@@ -1931,7 +1935,8 @@ namespace Lanternfish.Core.Library
             }
             _residencyCancellation.Cancel();
             _residencyCancellation.Dispose();
-            _loadGate.Dispose();
+            // A canceled in-flight loader still owns a final Release; keep the
+            // managed gate alive until those tasks and this library are collectible.
         }
 
         /// <summary>One registered source: the source itself, its bound status, its current album list, and its in-flight crawl.</summary>

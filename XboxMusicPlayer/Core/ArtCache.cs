@@ -503,7 +503,9 @@ namespace Lanternfish.Core
             }
             catch
             {
-                // Best-effort: a write failure just means this art re-downloads next time.
+                // A partial write or interrupted sweep may have changed file count.
+                // Recount before the next write rather than retaining a stale estimate.
+                _diskEntryCount = null;
             }
             finally
             {
@@ -663,19 +665,24 @@ namespace Lanternfish.Core
             {
                 // ResponseHeadersRead prevents HttpClient from buffering an
                 // arbitrarily large response before we can enforce our byte limit.
-                using var resp = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, ct);
+                // HttpClient.Timeout covers only the headers in this mode. Keep
+                // the same finite deadline across the streamed body as well.
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                if (_http.Timeout != Timeout.InfiniteTimeSpan) deadline.CancelAfter(_http.Timeout);
+                var downloadToken = deadline.Token;
+                using var resp = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, downloadToken);
                 if (!resp.IsSuccessStatusCode || resp.Content.Headers.ContentLength > MaxEncodedBytes) return null;
                 using var input = await resp.Content.ReadAsStreamAsync();
                 using var output = new MemoryStream();
                 var chunk = new byte[32 * 1024];
                 while (true)
                 {
-                    int count = await input.ReadAsync(chunk, 0, chunk.Length, ct);
+                    int count = await input.ReadAsync(chunk, 0, chunk.Length, downloadToken);
                     if (count == 0) break;
                     if (output.Length + count > MaxEncodedBytes) return null;
                     output.Write(chunk, 0, count);
                 }
-                ct.ThrowIfCancellationRequested();
+                downloadToken.ThrowIfCancellationRequested();
                 return output.Length == 0 ? null : output.ToArray();
             }
             catch

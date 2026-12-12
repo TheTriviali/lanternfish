@@ -340,6 +340,7 @@ namespace Lanternfish.ViewModels
             // exempt from its own exclusion.
             if (_discoverKey != null && albumsByKey.TryGetValue(_discoverKey, out var held))
             {
+                HasContent = true;
                 Album = held;
                 Title = held.Title;
                 Subtitle = DescribeAlbum(held);
