@@ -4,6 +4,7 @@ using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Media.Animation;
 using Lanternfish.Core.Models;
+using Lanternfish.Playback;
 
 namespace Lanternfish.Controls
 {
@@ -22,6 +23,8 @@ namespace Lanternfish.Controls
         public AmbientArtBedControl()
         {
             this.InitializeComponent();
+            Loaded += OnLoaded;
+            Unloaded += OnUnloaded;
 
             // ⚠ FOUND ON A REAL RENDER, not by reading the code. The bed's Image is scaled 1.3x
             // about its centre so the soft edges of the upscale fall outside the frame - but a
@@ -42,6 +45,9 @@ namespace Lanternfish.Controls
         // doesn't re-fetch and re-crossfade. Home rebuilds about once a second for the length of
         // a crawl; without this the bed would flicker for the whole of it.
         private string? _currentKey;
+        private Album? _album;
+        private bool _isLoaded;
+        private Storyboard? _fadeStoryboard;
 
         // Guards against an out-of-order finish: two SetAlbum calls in flight, the first one
         // slower, would otherwise leave the bed showing the older album.
@@ -53,6 +59,44 @@ namespace Lanternfish.Controls
         /// </summary>
         public void SetAlbum(Album? album)
         {
+            _album = album;
+            RefreshAlbum();
+        }
+
+        private void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            if (_isLoaded) return;
+            _isLoaded = true;
+            AppForegroundState.Changed += OnForegroundChanged;
+            RefreshAlbum();
+        }
+
+        private void OnUnloaded(object sender, RoutedEventArgs e)
+        {
+            _isLoaded = false;
+            AppForegroundState.Changed -= OnForegroundChanged;
+            ReleaseBitmap();
+        }
+
+        private void OnForegroundChanged(bool foreground)
+        {
+            if (foreground) RefreshAlbum();
+            else ReleaseBitmap();
+        }
+
+        private void ReleaseBitmap()
+        {
+            _generation++;
+            _currentKey = null;
+            _fadeStoryboard?.Stop();
+            _fadeStoryboard = null;
+            BedImage.Source = null;
+        }
+
+        private void RefreshAlbum()
+        {
+            if (!_isLoaded || !AppForegroundState.IsForeground) return;
+            var album = _album;
             string? key = album == null ? null : album.SourceId + "" + album.Id;
             if (string.Equals(key, _currentKey, StringComparison.Ordinal)) return;
             _currentKey = key;
@@ -60,6 +104,8 @@ namespace Lanternfish.Controls
             int generation = ++_generation;
             if (album?.ArtUri == null)
             {
+                _fadeStoryboard?.Stop();
+                _fadeStoryboard = null;
                 BedImage.Source = null;
                 return;
             }
@@ -72,7 +118,7 @@ namespace Lanternfish.Controls
             {
                 var artCache = ((App)Application.Current).ArtCache;
                 var bitmap = await artCache.GetAsync(album.ArtUri, BedDecodeCap, album.SourceId, album.Id);
-                if (generation != _generation) return; // superseded while we were waiting
+                if (generation != _generation || !_isLoaded || !AppForegroundState.IsForeground) return;
 
                 BedImage.Source = bitmap;
                 if (bitmap != null) FadeIn();
@@ -104,9 +150,10 @@ namespace Lanternfish.Controls
             Storyboard.SetTarget(fade, BedImage);
             Storyboard.SetTargetProperty(fade, "Opacity");
 
-            var storyboard = new Storyboard();
-            storyboard.Children.Add(fade);
-            storyboard.Begin();
+            _fadeStoryboard?.Stop();
+            _fadeStoryboard = new Storyboard();
+            _fadeStoryboard.Children.Add(fade);
+            _fadeStoryboard.Begin();
         }
     }
 }

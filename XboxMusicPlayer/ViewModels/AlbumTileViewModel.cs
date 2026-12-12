@@ -34,6 +34,7 @@ namespace Lanternfish.ViewModels
         // tile has since been recycled or rebound, so a late reply can never assign a
         // bitmap onto a tile that no longer wants one.
         private bool _isRealized;
+        private bool _artSuspended;
         private bool _loadInFlight;
         private int _artGeneration;
 
@@ -60,7 +61,8 @@ namespace Lanternfish.ViewModels
         public void EnsureArtLoaded()
         {
             _isRealized = true;
-            if (ArtBitmap != null || _loadInFlight) return;
+            if (_artSuspended || !Lanternfish.Playback.AppForegroundState.IsForeground ||
+                ArtBitmap != null || _loadInFlight) return;
             _ = LoadArtAsync();
         }
 
@@ -73,6 +75,23 @@ namespace Lanternfish.ViewModels
         public void ReleaseArt()
         {
             _isRealized = false;
+            DropBitmap();
+        }
+
+        internal void SuspendArt()
+        {
+            _artSuspended = true;
+            DropBitmap();
+        }
+
+        internal void ResumeArt()
+        {
+            _artSuspended = false;
+            if (_isRealized) EnsureArtLoaded();
+        }
+
+        private void DropBitmap()
+        {
             _artGeneration++;   // any in-flight load is now stale
             _loadInFlight = false;
             ArtBitmap = null;
@@ -101,7 +120,7 @@ namespace Lanternfish.ViewModels
             _artGeneration++;
             _loadInFlight = false;
             ArtBitmap = null;
-            if (_isRealized) _ = LoadArtAsync();
+            if (!_artSuspended && Lanternfish.Playback.AppForegroundState.IsForeground && _isRealized) _ = LoadArtAsync();
         }
 
         private async Task LoadArtAsync()

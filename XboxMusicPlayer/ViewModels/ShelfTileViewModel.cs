@@ -100,6 +100,7 @@ namespace Lanternfish.ViewModels
         // hangs off container realization, not construction, and _artGeneration invalidates an
         // in-flight load whose tile has since been recycled or rebound.
         private bool _isRealized;
+        private bool _artSuspended;
         private bool _loadInFlight;
         private int _artGeneration;
 
@@ -222,19 +223,37 @@ namespace Lanternfish.ViewModels
             _artGeneration++;
             _loadInFlight = false;
             ArtBitmap = null;
-            if (_isRealized && Album != null) _ = LoadArtAsync();
+            if (!_artSuspended && Lanternfish.Playback.AppForegroundState.IsForeground && _isRealized && Album != null) _ = LoadArtAsync();
         }
 
         public void EnsureArtLoaded()
         {
             _isRealized = true;
-            if (Album == null || ArtBitmap != null || _loadInFlight) return;
+            if (_artSuspended || !Lanternfish.Playback.AppForegroundState.IsForeground ||
+                Album == null || ArtBitmap != null || _loadInFlight) return;
             _ = LoadArtAsync();
         }
 
         public void ReleaseArt()
         {
             _isRealized = false;
+            DropBitmap();
+        }
+
+        internal void SuspendArt()
+        {
+            _artSuspended = true;
+            DropBitmap();
+        }
+
+        internal void ResumeArt()
+        {
+            _artSuspended = false;
+            if (_isRealized) EnsureArtLoaded();
+        }
+
+        private void DropBitmap()
+        {
             _artGeneration++;
             _loadInFlight = false;
             ArtBitmap = null;

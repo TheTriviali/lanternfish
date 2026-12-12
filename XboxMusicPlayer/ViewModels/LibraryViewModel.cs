@@ -7,6 +7,7 @@ using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using Lanternfish.Playback;
+using Lanternfish.Player.Logic.Player;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Windows.UI.Core;
 using Windows.UI.Xaml;
@@ -107,6 +108,7 @@ namespace Lanternfish.ViewModels
         private readonly CoreDispatcher? _dispatcher;
         private bool _rebuildQueued;
         private volatile bool _disposed;
+        private readonly CatalogPresentationGate _catalogGate = new();
 
         // Jump bar's "you are here" marker - see StepLetter/JumpToEntry. Reset to null
         // whenever JumpBarEntries is rebuilt (RebuildJumpBar), since the old instance it
@@ -461,7 +463,7 @@ namespace Lanternfish.ViewModels
 
         private void QueueRebuild()
         {
-            if (_rebuildQueued || _disposed || !AppForegroundState.IsForeground) return;
+            if (_rebuildQueued || _disposed || !_catalogGate.CanRefresh(AppForegroundState.IsForeground)) return;
 
             // No dispatcher means no XAML host (the headless verification harness) - there
             // is nothing to coalesce against and no frames to protect, so stay synchronous.
@@ -475,7 +477,7 @@ namespace Lanternfish.ViewModels
             _ = _dispatcher.RunAsync(CoreDispatcherPriority.Normal, () =>
             {
                 _rebuildQueued = false;
-                if (_disposed || !AppForegroundState.IsForeground) return;
+                if (_disposed || !_catalogGate.CanRefresh(AppForegroundState.IsForeground)) return;
                 Rebuild();
             });
         }
@@ -528,6 +530,7 @@ namespace Lanternfish.ViewModels
 
         private void OnLibraryPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == nameof(MusicLibrary.IsIndexResident)) TryResumeCatalog();
             if (e.PropertyName == nameof(MusicLibrary.State))
             {
                 OnPropertyChanged(nameof(State));
@@ -561,7 +564,7 @@ namespace Lanternfish.ViewModels
         /// </summary>
         private void Rebuild()
         {
-            if (_disposed || !AppForegroundState.IsForeground) return;
+            if (_disposed || !_catalogGate.CanRefresh(AppForegroundState.IsForeground)) return;
             // Liked Songs and Playlists have no album-derived projection at all - their
             // collections come from PersonalLibraryService and are maintained by
             // MyMusicViewModel's own subscriptions, so a library crawl publishing albums is
@@ -582,7 +585,7 @@ namespace Lanternfish.ViewModels
         // be queued on the dispatcher, and retired work cannot repopulate it.
         private async Task LoadSongsAsync()
         {
-            if (_disposed || !AppForegroundState.IsForeground || Category != BrowseCategory.Songs) return;
+            if (_disposed || !_catalogGate.CanRefresh(AppForegroundState.IsForeground) || Category != BrowseCategory.Songs) return;
             if (_songsLoad != null)
             {
                 _songsDirty = true;
@@ -697,17 +700,22 @@ namespace Lanternfish.ViewModels
             if (_disposed) return;
             if (foreground)
             {
-                QueueRebuild();
+                TryResumeCatalog();
                 return;
             }
 
+            _catalogGate.Suspend();
             CancelSongsLoad();
-            // These projections are reconstructible. Release decoded art explicitly
-            // before dropping even the inactive category's wrappers.
-            foreach (var tile in DisplayedAlbums) tile.ReleaseArt();
-            DisplayedAlbums.Clear();
-            DisplayedArtists.Clear();
-            DisplayedSongs.Clear();
+            // Keep the lightweight row identities and their realized containers.
+            // Release decoded art without resetting the focusable collection.
+            foreach (var tile in DisplayedAlbums) tile.SuspendArt();
+        }
+
+        private void TryResumeCatalog()
+        {
+            if (_disposed || !_catalogGate.TryResume(AppForegroundState.IsForeground, _library.IsIndexResident)) return;
+            Rebuild();
+            foreach (var tile in DisplayedAlbums) tile.ResumeArt();
         }
 
         /// <summary>

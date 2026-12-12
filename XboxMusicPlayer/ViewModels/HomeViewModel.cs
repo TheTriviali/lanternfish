@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Lanternfish.Playback;
+using Lanternfish.Player.Logic.Player;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Collections.Specialized;
@@ -45,6 +46,7 @@ namespace Lanternfish.ViewModels
         private int _fullRebuildRequested;
         private volatile bool _disposed;
         private Dictionary<string, Album>? _albumsByKey;
+        private readonly CatalogPresentationGate _catalogGate = new();
 
         /// <summary>
         /// ⚠ LOAD-BEARING (§04, "the randomness has to be frozen"). The "From your library"
@@ -202,13 +204,14 @@ namespace Lanternfish.ViewModels
 
         private void OnShelvesChanged(object? sender, EventArgs e)
         {
-            if (_disposed || !AppForegroundState.IsForeground) return;
+            if (_disposed || !_catalogGate.CanRefresh(AppForegroundState.IsForeground)) return;
             RebuildShelfList();
             Rebuild();
         }
 
         private void OnLibraryPropertyChanged(object? sender, PropertyChangedEventArgs e)
         {
+            if (e.PropertyName == nameof(MusicLibrary.IsIndexResident)) TryResumeCatalog();
             if (e.PropertyName == nameof(MusicLibrary.RefreshProgressText)) OnPropertyChanged(nameof(RefreshProgressText));
 
             // State is what gates the frozen sample: it may only be drawn once the library has
@@ -223,7 +226,7 @@ namespace Lanternfish.ViewModels
 
         private void QueueRebuild(bool cardOnly = false)
         {
-            if (_disposed || !AppForegroundState.IsForeground) return;
+            if (_disposed || !_catalogGate.CanRefresh(AppForegroundState.IsForeground)) return;
             if (!cardOnly) Interlocked.Exchange(ref _fullRebuildRequested, 1);
             if (_dispatcher == null)
             {
@@ -239,7 +242,7 @@ namespace Lanternfish.ViewModels
         {
             Interlocked.Exchange(ref _rebuildQueued, 0);
             bool full = Interlocked.Exchange(ref _fullRebuildRequested, 0) != 0;
-            if (_disposed || !AppForegroundState.IsForeground) return;
+            if (_disposed || !_catalogGate.CanRefresh(AppForegroundState.IsForeground)) return;
             if (full || _albumsByKey == null) Rebuild();
             else RefreshFeatureCard(_albumsByKey);
         }
@@ -249,19 +252,25 @@ namespace Lanternfish.ViewModels
             if (_disposed) return;
             if (foreground)
             {
-                RebuildShelfList();
-                QueueRebuild();
+                TryResumeCatalog();
                 return;
             }
 
+            _catalogGate.Suspend();
             _albumsByKey = null;
             foreach (var shelf in Shelves)
-            {
-                foreach (var tile in shelf.Tiles) tile.ReleaseArt();
-                ShelfTileReconciler.Reconcile(shelf.Tiles, Array.Empty<ShelfTileViewModel>());
-                shelf.IsVisible = false;
-            }
-            FeatureCard.ReleasePresentation();
+                foreach (var tile in shelf.Tiles) tile.SuspendArt();
+            FeatureCard.SuspendArt();
+        }
+
+        private void TryResumeCatalog()
+        {
+            if (_disposed || !_catalogGate.TryResume(AppForegroundState.IsForeground, _library.IsIndexResident)) return;
+            RebuildShelfList();
+            Rebuild();
+            foreach (var shelf in Shelves)
+                foreach (var tile in shelf.Tiles) tile.ResumeArt();
+            FeatureCard.ResumeArt();
         }
 
         // --- shelf list (the persisted layout) ---
@@ -332,7 +341,7 @@ namespace Lanternfish.ViewModels
 
         private void Rebuild()
         {
-            if (_disposed || !AppForegroundState.IsForeground) return;
+            if (_disposed || !_catalogGate.CanRefresh(AppForegroundState.IsForeground)) return;
             // One O(n) pass to index the merged library by its stable merged key. Every shelf
             // that has to turn a stored key back into a live album - Recently played, Liked
             // songs, the frozen random sample - shares this one dictionary rather than each

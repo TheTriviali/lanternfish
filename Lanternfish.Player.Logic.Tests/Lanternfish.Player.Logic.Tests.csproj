@@ -39,6 +39,7 @@
     <Compile Include="QuickAddResolverTests.cs" />
     <Compile Include="QueueActionAvailabilityTests.cs" />
     <Compile Include="OccurrenceMatcherTests.cs" />
+    <Compile Include="CatalogPresentationGateTests.cs" />
   </ItemGroup>
 
 </Project>

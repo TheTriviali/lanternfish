@@ -333,6 +333,7 @@ namespace Lanternfish.Core.Library
         // (EnsureLoadedAsync) - two different synchronization primitives, so volatile is
         // what actually guarantees the drop is visible to the next load attempt.
         private volatile bool _loaded;
+        public bool IsIndexResident => _loaded && !_indexSuspended;
         private bool _disposed;
         // All residency commits are checked under _lock. A background transition
         // invalidates loads already past their first await, not only active crawls.
@@ -633,16 +634,19 @@ namespace Lanternfish.Core.Library
                     }).ConfigureAwait(false);
                 }
 
-                lock (_lock)
-                {
-                    if (!IsCurrentResidency(generation)) return;
-                    _loaded = true;
-                }
                 await RunOnUiAsync(() =>
                 {
                     if (!IsCurrentResidency(generation)) return;
                     ApplyMerged(BuildMerged());
                     UpdateDerivedState();
+                    lock (_lock)
+                    {
+                        if (!IsCurrentResidency(generation)) return;
+                        _loaded = true;
+                    }
+                    // Publish readiness only after the UI-facing catalog has been restored.
+                    // This also covers a valid empty catalog (no CollectionChanged event).
+                    PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(IsIndexResident)));
                 }).ConfigureAwait(false);
             }
             finally
