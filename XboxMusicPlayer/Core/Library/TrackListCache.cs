@@ -138,11 +138,15 @@ namespace Lanternfish.Core.Library
         {
             try
             {
+                ct.ThrowIfCancellationRequested();
                 var folder = await GetFolderAsync();
+                ct.ThrowIfCancellationRequested();
                 string fileName = FileName(sourceId, albumId);
                 if (!(await folder.TryGetItemAsync(fileName) is StorageFile file)) return null;
 
+                ct.ThrowIfCancellationRequested();
                 var buffer = await FileIO.ReadBufferAsync(file);
+                ct.ThrowIfCancellationRequested();
                 var raw = new byte[buffer.Length];
                 using (var reader = DataReader.FromBuffer(buffer)) reader.ReadBytes(raw);
 
@@ -167,15 +171,22 @@ namespace Lanternfish.Core.Library
                 {
                     foreach (var el in tracksEl.EnumerateArray())
                     {
+                        ct.ThrowIfCancellationRequested();
                         var track = ReadTrack(el);
                         if (track != null) tracks.Add(track); // skip just this row, not the whole cache entry - see ReadTrack
                     }
                 }
 
+                ct.ThrowIfCancellationRequested();
                 return tracks;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
             }
             catch
             {
+                ct.ThrowIfCancellationRequested();
                 return null; // any parse/read failure = treat as never-cached; the caller just re-fetches from the source
             }
         }
@@ -192,8 +203,6 @@ namespace Lanternfish.Core.Library
                 ct.ThrowIfCancellationRequested();
 
                 var folder = await GetFolderAsync();
-                var file = await folder.CreateFileAsync(FileName(sourceId, albumId), CreationCollisionOption.ReplaceExisting);
-
                 using var ms = new MemoryStream();
                 using (var writer = new Utf8JsonWriter(ms))
                 {
@@ -203,13 +212,26 @@ namespace Lanternfish.Core.Library
                     writer.WriteString("albumId", albumId);
                     writer.WriteString("generatedAtUtc", DateTimeOffset.UtcNow.ToString("O", CultureInfo.InvariantCulture));
                     writer.WriteStartArray("tracks");
-                    foreach (var track in tracks) WriteTrack(writer, track);
+                    foreach (var track in tracks)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        WriteTrack(writer, track);
+                    }
                     writer.WriteEndArray();
                     writer.WriteEndObject();
                 }
 
+                ct.ThrowIfCancellationRequested();
+                // Once the destination is created, finish its write; cancellation must
+                // not deliberately leave a truncated cache entry.
+                var file = await folder.CreateFileAsync(FileName(sourceId, albumId), CreationCollisionOption.ReplaceExisting);
                 await FileIO.WriteBytesAsync(file, ms.ToArray());
-                await EvictIfOverCapAsync(folder);
+                ct.ThrowIfCancellationRequested();
+                await EvictIfOverCapAsync(folder, ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                throw;
             }
             catch
             {
@@ -266,14 +288,17 @@ namespace Lanternfish.Core.Library
         /// track, and an album still being opened regularly just never needs a fresh write in
         /// the first place.
         /// </summary>
-        private static async Task EvictIfOverCapAsync(StorageFolder folder)
+        private static async Task EvictIfOverCapAsync(StorageFolder folder, CancellationToken ct)
         {
+            ct.ThrowIfCancellationRequested();
             var files = await folder.GetFilesAsync();
+            ct.ThrowIfCancellationRequested();
             if (files.Count <= DiskCacheMaxEntries) return;
 
             var withDates = new List<(StorageFile File, DateTimeOffset Modified)>(files.Count);
             foreach (var file in files)
             {
+                ct.ThrowIfCancellationRequested();
                 try
                 {
                     var props = await file.GetBasicPropertiesAsync();
@@ -290,6 +315,7 @@ namespace Lanternfish.Core.Library
             int toDelete = withDates.Count - targetCount;
             for (int i = 0; i < toDelete; i++)
             {
+                ct.ThrowIfCancellationRequested();
                 try
                 {
                     await withDates[i].File.DeleteAsync();
@@ -499,10 +525,13 @@ namespace Lanternfish.Core.Library
         private static async Task<IReadOnlyList<Track>> GetOrFetchAsync(IMusicSource source, Album album, CancellationToken ct)
         {
             var cached = await LoadAsync(source.SourceId, album.Id, ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
             if (cached != null) return cached;
 
             var fetched = await source.GetAlbumTracksAsync(album.Id, ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
             await SaveAsync(source.SourceId, album.Id, fetched, ct).ConfigureAwait(false);
+            ct.ThrowIfCancellationRequested();
             return fetched;
         }
     }
