@@ -18,36 +18,46 @@
 
 Branch `perf/background-playback`, based on `57983ce94864bae773ae591970175ea9d2bff4e0`.
 [Draft PR #3](https://github.com/TheTriviali/lanternfish/pull/3), a proposed contribution to D2
-and the related D1/D9 verification debt, not a shipped release or a new maintainer-approved
+and related D1/D9 verification debt, not a shipped release or a new maintainer-approved
 roadmap sequence. The upstream 0.7.0 checkpoint below is historical baseline evidence.
 
 - Background transitions close presentation admission, cancel retired catalog/USB/art
   operations, stop transport timers and visualizer capture, and retire Player renderer resources.
   Browse/Home preserve focusable row identity and release decoded art; ordinary rebuilds wait
   for the restored catalog. Retaining row metadata is a deliberate tradeoff pending real memory
-  and controller evidence, not a claim of complete presentation eviction.
-- Artwork loads have provisional encoded-byte and concurrency bounds; stale results cannot
-  re-enter the active cache. Songs progress is coalesced. Queue and liked-song reconciliation
-  reuse rows; ordinary Home playback events no longer rebuild shelves.
-- Playback remains on MediaPlayer/MediaPlaybackList with the existing EQ and traversal policy.
-  No new dependencies, schema/identity changes, queue caps or forced quality reductions.
-  Native buffer defaults are unchanged.
+  and controller evidence.
+- Artwork loads have provisional encoded-byte and concurrency bounds. Songs builds have a
+  single draining owner, cancellation-aware waiters, generation checks and coalesced progress.
+  Removable storage uses bounded pages and incremental indexing, retaining the existing
+  accepted-file and depth limits. Application activation no longer repeats process initialization
+  or global navigation registration.
+- Queue reconciliation reuses exact row occurrences with compact indexed chains; ordinary
+  playback changes avoid Home shelf rebuilds. MediaPlayer/MediaPlaybackList, EQ and traversal
+  policy are preserved. No new dependencies, schema/identity changes, queue caps or forced
+  quality reductions. Native buffer defaults are unchanged.
 
-**Executed evidence:** on the source checkpoint `e66f36e5ed517afde93b30b72fcf0fe7509d7528`,
-both portable suites passed (75 Personal + 205 Player Logic, 280 total, zero skipped or failed)
-with .NET SDK 10.0.405 on Linux. C# 9 syntax parsing of 29 changed C# files in Debug and Release
-symbol modes and git diff whitespace checks passed. A separate production-source MusicLibrary
-harness passed four controlled scenarios, including a reproduced stale-restore probe failure
-(3/4 before, 4/4 after the fix). See [receipts and harness](https://github.com/wyattowalsh/lanternfish/tree/3470afca2e4eb6b58b5677f83ce4a70b395b8ea9/validation).
+**Executed evidence** at source checkpoint `75c989c33ada85e6b543263dbb23f1c887a71089`:
+287/287 portable tests (75 Personal + 212 Player Logic), zero failed/skipped; production-source
+catalog harness 8/8, including reproduced cancellation/invalidation failures corrected and
+240 scenario executions in 30 consecutive expanded-harness runs before final checkout validation.
+Git diff whitespace checks passed. Real C# 9 reference-assembly compilation of all 137 app and
+five effect project sources passed for baseline and candidate in both Debug and Release symbol
+modes, including effect winmdobj compilation and the actual MVVM source generator; compiler
+warning-message sets are unchanged. XAML fields were synthesized declarations, not compiled XAML.
+Twelve Linux microbenchmark cases verified queue target-selection identity; the compact matcher
+reduces reordered-case allocations versus the preceding PR matcher. Duplicate-heavy 10k-row
+selection traded some measured CPU time for allocation savings; reordered cases can still
+allocate more than upstream. These are not device or full-reconciliation measurements.
+[Reproducible scripts and receipts](https://github.com/wyattowalsh/lanternfish/tree/b6f1463d7406f2e8163e9c0ed1169c130e44789f/validation/followup).
 
-**Not build-clean, render-verified, or hardware-verified.** Hosted CI's initial matrix and
-independent no-action runner probe failed before any recorded step; no Windows build result
-exists. Required: Debug x64 and Release x64 SideloadOnly with both ILC stages; real package
-activation and controller/focus, artwork and renderer restore checks; native queue/failover,
-gapless, shuffle/repeat, EQ, SMTC, source compatibility; real Xbox background-memory and audio
-continuity measurements in applicable dev/retail environments. No measured speedups, confirmed
-crash cause or Xbox One S support guarantee are claimed. Aggressive view eviction, native buffer
-tuning and changed traversal policy require separate evidence. Keep PR in draft.
+**Not build-clean, render-verified, or hardware-verified.** Hosted CI's matrix and independent
+no-action runner probe failed before recorded steps; no native Windows build result exists.
+Required: Windows Debug x64 and Release x64 SideloadOnly with both ILC stages; package activation
+and controller/focus, artwork and renderer restore checks; native queue/failover, gapless,
+shuffle/repeat, EQ, SMTC and source compatibility; real Xbox background-memory and audio
+continuity measurements in applicable dev/retail environments. No confirmed crash cause,
+console speedup or Xbox One S support guarantee is claimed. Aggressive view eviction, native
+buffer tuning and changed traversal policy require separate evidence. Keep PR in draft.
 
 ### Upstream baseline notes (2026-08-17)
 
