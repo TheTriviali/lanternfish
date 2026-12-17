@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Windows.UI.Xaml.Media.Imaging;
@@ -53,14 +54,8 @@ namespace Lanternfish.ViewModels
     /// ArtistPage's grid is genuinely the same tile type/art-loading discipline, not a
     /// parallel implementation.
     ///
-    /// Deliberately NOT live/re-subscribed to MusicLibrary, unlike LibraryViewModel - this is
-    /// a point-in-time snapshot of what the caller already had in memory, same relationship
-    /// AlbumPage's own Album nav parameter has to the merged grid it came from. A re-merge
-    /// landing while this page is open would need a second, bigger design decision (does the
-    /// artist's own identity/membership change under you mid-browse?) that Phase C doesn't
-    /// need to answer - and because nothing here subscribes to the app-lifetime MusicLibrary
-    /// singleton's events, there's also no leak to guard against (CLAUDE.md's "must
-    /// unsubscribe" rule doesn't apply - there's nothing to unsubscribe from).
+    /// Artist membership is a point-in-time snapshot. Catalog readiness only gates
+    /// resuming interrupted work. A re-merge must not change membership mid-browse.
     ///
     /// Extended 2026-08-16 (Noah - "we need to make [Artist] good and finished") with a hero
     /// art thumbnail, an album sort mode, and a lazily-loaded Tracks body. Two things on the
@@ -83,7 +78,11 @@ namespace Lanternfish.ViewModels
         private readonly MusicLibrary _library;
         private readonly List<Album> _sortedAlphabetical;
         private readonly List<Album> _sortedRecentlyAdded;
-        private bool _tracksRequested;
+        private readonly CatalogViewLifetime _lifetime;
+        private int _nextAlbum;
+        private string? _lastTrackError;
+        private bool _infoLoaded;
+        private Uri? _photoUri;
 
         public string ArtistName { get; }
         public string Monogram { get; }
@@ -175,20 +174,34 @@ namespace Lanternfish.ViewModels
             RebuildFacts();
             HeroAlbum = _sortedAlphabetical.FirstOrDefault();
             ApplySortMode();
+            _lifetime = new CatalogViewLifetime(library, Suspend, Resume);
+        }
+
+        private void Suspend()
+        {
+            ArtBitmap = null;
+            ArtistPhoto = null;
+            IsTracksLoading = false;
+            foreach (var tile in Albums) tile.SuspendArt();
+        }
+
+        private void Resume()
+        {
+            _ = LoadArtAsync();
+            _ = LoadArtistInfoAsync();
+            foreach (var tile in Albums) tile.ResumeArt();
+            TryLoadTracks();
         }
 
         partial void OnSortModeChanged(AlbumSortMode value) => ApplySortMode();
 
-        partial void OnSubcategoryChanged(ArtistSubcategory value)
+        partial void OnSubcategoryChanged(ArtistSubcategory value) => TryLoadTracks();
+
+        private void TryLoadTracks()
         {
-            // Lazy: an artist page opened just to glance at the album grid never pays the
-            // N-album track resolve below. Requested once - switching back and forth doesn't
-            // re-fetch (same "loaded snapshot" relationship the constructor already documents).
-            if (value == ArtistSubcategory.Tracks && !_tracksRequested)
-            {
-                _tracksRequested = true;
-                _ = LoadTracksAsync();
-            }
+            if (!_lifetime.IsActive || Subcategory != ArtistSubcategory.Tracks || IsTracksLoading) return;
+            if (_nextAlbum < _sortedAlphabetical.Count) _ = LoadTracksAsync(_lifetime.Token);
+            else if (Tracks.Count == 0 && TracksErrorText == null) TracksErrorText = "No tracks found.";
         }
 
         private void ApplySortMode()
@@ -233,11 +246,13 @@ namespace Lanternfish.ViewModels
         /// </summary>
         public async Task LoadArtAsync()
         {
-            if (HeroAlbum == null) return;
+            var ct = _lifetime.Token;
+            if (ct.IsCancellationRequested || HeroAlbum == null) return;
             try
             {
                 var artCache = ((App)Windows.UI.Xaml.Application.Current).ArtCache;
-                ArtBitmap = await artCache.GetAsync(HeroAlbum.ArtUri, Core.ArtCache.NowPlayingDecodeCap, HeroAlbum.SourceId, HeroAlbum.Id);
+                var bitmap = await artCache.GetAsync(HeroAlbum.ArtUri, Core.ArtCache.NowPlayingDecodeCap, HeroAlbum.SourceId, HeroAlbum.Id, ct);
+                if (!ct.IsCancellationRequested) ArtBitmap = bitmap;
             }
             catch
             {
@@ -258,29 +273,28 @@ namespace Lanternfish.ViewModels
         /// </summary>
         public async Task LoadArtistInfoAsync()
         {
+            var ct = _lifetime.Token;
+            if (ct.IsCancellationRequested) return;
             try
             {
-                var info = await _library.GetArtistInfoAsync(
-                    ArtistName,
-                    Artist.SourceIds,
-                    Core.ArtCache.NowPlayingDecodeCap).ConfigureAwait(true);
+                if (!_infoLoaded)
+                {
+                    var info = await _library.GetArtistInfoAsync(ArtistName, Artist.SourceIds, Core.ArtCache.NowPlayingDecodeCap, ct);
+                    if (ct.IsCancellationRequested) return;
+                    _infoLoaded = true;
+                    if (info == null) return;
 
-                if (info == null) return;
+                    BiographyText = info.Biography ?? string.Empty;
+                    GenresText = info.Genres.Count > 0 ? string.Join(" · ", info.Genres) : string.Empty;
+                    HasArtistInfo = !string.IsNullOrWhiteSpace(BiographyText) || !string.IsNullOrWhiteSpace(GenresText);
+                    _photoUri = info.ImageUri;
+                }
 
-                // ?? string.Empty on both: these bind straight to TextBlocks, and a null string
-                // marshalled into WinRT throws rather than blanking (CLAUDE.md).
-                BiographyText = info.Biography ?? string.Empty;
-                GenresText = info.Genres.Count > 0 ? string.Join(" · ", info.Genres) : string.Empty;
-                HasArtistInfo = !string.IsNullOrWhiteSpace(BiographyText) || !string.IsNullOrWhiteSpace(GenresText);
-
-                if (info.ImageUri != null)
+                if (_photoUri != null)
                 {
                     var artCache = ((App)Windows.UI.Xaml.Application.Current).ArtCache;
-                    ArtistPhoto = await artCache.GetAsync(
-                        info.ImageUri,
-                        Core.ArtCache.NowPlayingDecodeCap,
-                        Artist.SourceIds.Count > 0 ? Artist.SourceIds[0] : ArtistName,
-                        "artist:" + Artist.ArtistKey);
+                    var photo = await artCache.GetAsync(_photoUri, Core.ArtCache.NowPlayingDecodeCap, PhotoSourceId, PhotoItemId, ct);
+                    if (!ct.IsCancellationRequested) ArtistPhoto = photo;
                 }
             }
             catch
@@ -288,6 +302,9 @@ namespace Lanternfish.ViewModels
                 // Decoration only - the hero cover and monogram already cover this page.
             }
         }
+
+        internal string PhotoSourceId => Artist.SourceIds.Count > 0 ? Artist.SourceIds[0] : ArtistName;
+        internal string PhotoItemId => "artist:" + Artist.ArtistKey;
 
         /// <summary>
         /// Flattens every album's resolved tracks (MusicLibrary.ResolveTracksAsync - the same
@@ -297,55 +314,50 @@ namespace Lanternfish.ViewModels
         /// Albums tab uses. A per-album failure is annotated inline rather than failing the
         /// whole list - one bad source shouldn't hide every other album's tracks.
         /// </summary>
-        private async Task LoadTracksAsync()
+        private async Task LoadTracksAsync(CancellationToken ct)
         {
             IsTracksLoading = true;
             try
             {
-                bool anySucceeded = false;
-                string? lastError = null;
-                foreach (var album in _sortedAlphabetical)
+                // Commit an album at a time. An interrupted request leaves its cursor in
+                // place, even if the old source finishes after its replacement.
+                while (_nextAlbum < _sortedAlphabetical.Count)
                 {
+                    if (ct.IsCancellationRequested || Subcategory != ArtistSubcategory.Tracks) return;
+                    var album = _sortedAlphabetical[_nextAlbum];
                     IReadOnlyList<TrackMergeResult> resolved;
                     try
                     {
-                        resolved = await _library.ResolveTracksAsync(album);
+                        resolved = await _library.ResolveTracksAsync(album, ct);
                     }
                     catch (Exception ex)
                     {
-                        lastError = ex.Message;
+                        if (ct.IsCancellationRequested) return;
+                        _lastTrackError = ex.Message;
+                        _nextAlbum++;
                         continue;
                     }
 
+                    if (ct.IsCancellationRequested) return;
                     bool first = true;
                     foreach (var slot in resolved)
                     {
                         Tracks.Add(new ArtistTrackRowViewModel(new TrackRowViewModel(slot, startsDisc: false), first, album.Title));
                         first = false;
                     }
-                    if (resolved.Count > 0) anySucceeded = true;
+                    _nextAlbum++;
                 }
 
-                if (!anySucceeded && lastError != null)
-                    TracksErrorText = Core.ErrorCodes.Annotate($"Couldn't load tracks: {lastError}", Core.ErrorCodes.TrackListLoadFailed);
-                else if (Tracks.Count == 0)
-                    TracksErrorText = "No tracks found.";
+                if (Tracks.Count == 0)
+                    TracksErrorText = _lastTrackError == null ? "No tracks found."
+                        : Core.ErrorCodes.Annotate($"Couldn't load tracks: {_lastTrackError}", Core.ErrorCodes.TrackListLoadFailed);
             }
             finally
             {
-                IsTracksLoading = false;
+                if (!ct.IsCancellationRequested) IsTracksLoading = false;
             }
         }
 
-        /// <summary>
-        /// Dropping decoded bitmaps promptly rather than waiting for the whole object graph to
-        /// be collected - same reasoning AlbumViewModel's own Dispose documents. Nothing here
-        /// subscribes to app-lifetime events (see this class's own header), so this is the only
-        /// real teardown work.
-        /// </summary>
-        public void Dispose()
-        {
-            foreach (var tile in Albums) tile.ReleaseArt();
-        }
+        public void Dispose() => _lifetime.Dispose();
     }
 }

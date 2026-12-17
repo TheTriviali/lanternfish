@@ -18,7 +18,7 @@
                 <Grid.ColumnDefinitions><ColumnDefinition Width="188"/><ColumnDefinition Width="28"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
 
                 <!-- Same monogram -> cover -> photo layering ArtistPage's hero slot uses (R4) -
-                     both bitmaps arrive already decoded via ArtistInfoRequest, see its header. -->
+                     ArtistInfoRequest can reuse the displayed images or read from cache. -->
                 <Border Width="188" Height="188" Background="{StaticResource TvTileBgBrush}" CornerRadius="5" VerticalAlignment="Center">
                     <Grid>
                         <TextBlock x:Name="MonogramText" FontSize="42" FontWeight="SemiBold" Foreground="#4DEAF2ED"

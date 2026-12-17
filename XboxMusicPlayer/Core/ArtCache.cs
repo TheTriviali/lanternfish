@@ -265,8 +265,8 @@ namespace Lanternfish.Core
         /// doesn't pay disk I/O twice. artUri is deliberately not a parameter: the whole point
         /// is this never downloads, so there is nothing to fetch a miss with.
         /// </summary>
-        public Task<BitmapImage?> TryGetCachedAsync(int maxDimension, string sourceId, string itemId)
-            => GetCoreAsync(null, maxDimension, sourceId, itemId, true, CancellationToken.None);
+        public Task<BitmapImage?> TryGetCachedAsync(int maxDimension, string sourceId, string itemId, CancellationToken ct = default)
+            => GetCoreAsync(null, maxDimension, sourceId, itemId, true, ct);
 
         private async Task<BitmapImage?> DecodeRemoteAsync(Uri artUri, int maxDimension, string sourceId, string itemId, CancellationToken ct)
         {

@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.Threading;
 using System.Threading.Tasks;
 using Windows.System;
 using Windows.UI.Xaml;
@@ -22,16 +23,18 @@ namespace Lanternfish
     {
         private TrackInfoRequest? _request;
 
-        // Guards an out-of-order finish the same way FeatureCardViewModel's own _artGeneration
-        // does - not actually reachable today (NavigationCacheMode is the default Disabled, so
-        // this page instance never sees a second OnNavigatedTo), but cheap insurance against
-        // that assumption changing later rather than a correctness property of today's code.
-        private int _artGeneration;
+        private CatalogViewLifetime? _lifetime;
 
         public TrackInfoPage()
         {
             InitializeComponent();
             KeyDown += TrackInfoPage_KeyDown;
+            Loaded += (_, __) =>
+            {
+                _lifetime = new CatalogViewLifetime(((App)Application.Current).Library, ReleaseArt, ResumeArt);
+                ResumeArt();
+            };
+            Unloaded += (_, __) => _lifetime?.Dispose();
         }
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
@@ -48,7 +51,6 @@ namespace Lanternfish
         {
             Track track = request.Primary;
             MonogramText.Text = Monogram(track.Title);
-            _ = LoadArtAsync(request);
             TitleText.Text = EmptyFallback(track.Title, "Unknown track");
             ArtistAlbumText.Text = JoinKnown(track.Artist, track.Album, " — ");
             FactsPanel.Children.Clear();
@@ -86,6 +88,18 @@ namespace Lanternfish
             }
         }
 
+        private void ReleaseArt()
+        {
+            ArtImage.Visibility = Visibility.Collapsed;
+            ArtImage.Source = null;
+        }
+
+        private void ResumeArt()
+        {
+            if (_request != null && _lifetime != null && _lifetime.IsActive)
+                _ = LoadArtAsync(_request, _lifetime.Token);
+        }
+
         /// <summary>
         /// Fills ArtImage from whatever is ALREADY on disk/in memory - never a network GET.
         /// A cache-hit Track's ArtUri is null by design (see Core/Library/TrackListCache.cs's
@@ -101,20 +115,17 @@ namespace Lanternfish
         /// commonly the FIRST view of a track, so the memory tier is often empty) and over an
         /// accepted fetch (N7's no-fetch rule for this page stands).
         /// </summary>
-        private async Task LoadArtAsync(TrackInfoRequest request)
+        private async Task LoadArtAsync(TrackInfoRequest request, CancellationToken ct)
         {
-            int generation = ++_artGeneration;
-            ArtImage.Visibility = Visibility.Collapsed;
-            ArtImage.Source = null;
-
             if (Application.Current is not App app) return;
             Track track = request.Primary;
 
             try
             {
-                BitmapImage? bitmap = await app.ArtCache.TryGetCachedAsync(Core.ArtCache.NowPlayingDecodeCap, track.SourceId, track.Id);
-                bitmap ??= await TryAlbumArtAsync(app, track);
-                if (generation != _artGeneration) return;
+                BitmapImage? bitmap = await app.ArtCache.TryGetCachedAsync(Core.ArtCache.NowPlayingDecodeCap, track.SourceId, track.Id, ct);
+                if (ct.IsCancellationRequested) return;
+                bitmap ??= await TryAlbumArtAsync(app, track, ct);
+                if (ct.IsCancellationRequested || !ReferenceEquals(_request, request)) return;
                 if (bitmap != null)
                 {
                     ArtImage.Source = bitmap;
@@ -127,13 +138,13 @@ namespace Lanternfish
             }
         }
 
-        private static async Task<BitmapImage?> TryAlbumArtAsync(App app, Track track)
+        private static async Task<BitmapImage?> TryAlbumArtAsync(App app, Track track, CancellationToken ct)
         {
             var library = app.Library;
             if (library == null) return null;
             var album = TrackNavigationTargets.FindAlbum(library, track.Album, track.Artist);
             if (album == null) return null;
-            return await app.ArtCache.TryGetCachedAsync(Core.ArtCache.GridDecodeCap, album.SourceId, album.Id);
+            return await app.ArtCache.TryGetCachedAsync(Core.ArtCache.GridDecodeCap, album.SourceId, album.Id, ct);
         }
 
         private void TrackInfoPage_KeyDown(object sender, KeyRoutedEventArgs e)

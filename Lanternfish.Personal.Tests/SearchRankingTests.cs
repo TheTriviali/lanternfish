@@ -50,6 +50,18 @@ namespace Lanternfish.Personal.Tests
         }
 
         [Fact]
+        public void TwoFieldAlbumMatch_AgreesWithGeneralRankingForEveryTierPair()
+        {
+            string?[] candidates = { null, "", "Tool", "Toolbox", "Sharpest Tool", "Retooled", "Unrelated" };
+            foreach (var first in candidates)
+            foreach (var second in candidates)
+            {
+                var expected = SearchRanking.BestMatch("tool", new[] { first, second });
+                Assert.Equal(expected, SearchRanking.BestMatch("tool", first, second));
+            }
+        }
+
+        [Fact]
         public void BestMatch_TakesStrongestAcrossCandidates()
         {
             // Title is only a substring, but the artist is exact - the row is worth Exact.

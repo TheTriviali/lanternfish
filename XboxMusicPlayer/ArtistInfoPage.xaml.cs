@@ -1,3 +1,6 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Windows.System;
 using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
@@ -14,16 +17,26 @@ namespace Lanternfish
     /// </summary>
     public sealed partial class ArtistInfoPage : Page
     {
+        private ArtistInfoRequest? _request;
+        private CatalogViewLifetime? _lifetime;
+
         public ArtistInfoPage()
         {
             InitializeComponent();
             KeyDown += ArtistInfoPage_KeyDown;
+            Loaded += (_, __) =>
+            {
+                _lifetime = new CatalogViewLifetime(null, ReleaseArt, ResumeArt);
+                ResumeArt();
+            };
+            Unloaded += (_, __) => _lifetime?.Dispose();
         }
 
         protected override void OnNavigatedTo(NavigationEventArgs e)
         {
             base.OnNavigatedTo(e);
-            if (e.Parameter is ArtistInfoRequest request) Populate(request);
+            _request = e.Parameter as ArtistInfoRequest;
+            if (_request != null) Populate(_request);
             BiographyScroller.Focus(FocusState.Programmatic);
         }
 
@@ -33,19 +46,6 @@ namespace Lanternfish
             NameText.Text = string.IsNullOrWhiteSpace(request.ArtistName) ? "Unknown artist" : request.ArtistName;
             FactsTextBlock.Text = request.FactsText ?? string.Empty;
 
-            // Same monogram -> cover -> photo layering as ArtistPage's own hero slot (R4) -
-            // last non-null wins, so a local-only artist still shows its album cover.
-            if (request.ArtBitmap != null)
-            {
-                ArtImage.Source = request.ArtBitmap;
-                ArtImage.Visibility = Visibility.Visible;
-            }
-            if (request.ArtistPhoto != null)
-            {
-                PhotoImage.Source = request.ArtistPhoto;
-                PhotoImage.Visibility = Visibility.Visible;
-            }
-
             bool hasGenres = !string.IsNullOrWhiteSpace(request.GenresText);
             GenresTextBlock.Text = request.GenresText ?? string.Empty;
             GenresTextBlock.Visibility = hasGenres ? Visibility.Visible : Visibility.Collapsed;
@@ -54,6 +54,34 @@ namespace Lanternfish
             BiographyTextBlock.Text = request.BiographyText ?? string.Empty;
             BiographyScroller.Visibility = hasBio ? Visibility.Visible : Visibility.Collapsed;
             NoBioText.Visibility = hasBio ? Visibility.Collapsed : Visibility.Visible;
+        }
+
+        private void ReleaseArt()
+        {
+            ArtImage.Source = PhotoImage.Source = null;
+            ArtImage.Visibility = PhotoImage.Visibility = Visibility.Collapsed;
+        }
+
+        private void ResumeArt()
+        {
+            if (_lifetime == null || !_lifetime.IsActive || _request == null) return;
+            if (_request.Cover != null) _ = LoadArtAsync(ArtImage, _request.Cover, _lifetime.Token);
+            if (_request.Photo != null) _ = LoadArtAsync(PhotoImage, _request.Photo, _lifetime.Token);
+        }
+
+        private static async Task LoadArtAsync(Image image, ArtistInfoRequest.CachedArt art, CancellationToken ct)
+        {
+            try
+            {
+                var bitmap = await art.ReadAsync(((App)Application.Current).ArtCache, ct);
+                if (ct.IsCancellationRequested || bitmap == null) return;
+                image.Source = bitmap;
+                image.Visibility = Visibility.Visible;
+            }
+            catch (Exception)
+            {
+                // The monogram and text remain usable on a failed cache read.
+            }
         }
 
         private void ArtistInfoPage_KeyDown(object sender, KeyRoutedEventArgs e)

@@ -1066,14 +1066,8 @@ namespace Lanternfish.Core.Library
         /// availability (item 7, §4.6), then refresh only the sources that are actually stale
         /// (§5.5). Reload first so browsing is instant even while the rest runs.
         ///
-        /// The volume re-probe is deliberately its own step, not folded into RefreshStaleAsync
-        /// - a local drive's presence and a server's staleness are independent facts, and
-        /// LocalFileSource's cached index does NOT get invalidated by backgrounding (only
-        /// ConnectAsync/PickFilesAsync do), so nothing else in this class would ever notice
-        /// "he unplugged the USB stick while a game was running" without an explicit call
-        /// here. Cheap either way: at most a handful of awaits total, one per distinct volume
-        /// across every volume-aware source, and a no-op per source until that source's index
-        /// has been built at least once this session.
+        /// The volume re-probe is separate from server freshness. Local sources release
+        /// their file index on suspension but retain volume references for this check.
         /// </summary>
         public async Task OnLeavingBackgroundAsync(CancellationToken ct = default)
         {
@@ -1621,7 +1615,8 @@ namespace Lanternfish.Core.Library
         // --- track search fan-out (Phase E1, design/ui-plan-search-e1.md) ---
 
         /// <summary>
-        /// Starts a track search on every ENABLED source and hands back one handle per source,
+        /// Starts a track search on enabled sources, optionally restricted to the sources
+        /// still outstanding after a background interruption. Returns one handle per source,
         /// each carrying its own in-flight Task. Deliberately does NOT await them: the caller
         /// (SearchViewModel) owns the §3 timing policy - render when all have answered or 800ms
         /// elapses, whichever is first, then let stragglers append without re-ranking. A method
@@ -1635,15 +1630,22 @@ namespace Lanternfish.Core.Library
         /// Failures are captured per source, never thrown: one dead NAS must not blank a
         /// search whose album/artist/playlist sections are local and perfectly good.
         /// </summary>
-        public IReadOnlyList<SourceTrackSearch> BeginTrackSearch(string query, CancellationToken ct = default)
+        public IReadOnlyList<SourceTrackSearch> BeginTrackSearch(string query, CancellationToken ct = default,
+            ISet<string>? sourceIds = null)
         {
+            ct.ThrowIfCancellationRequested();
             SourceEntry[] entries;
-            lock (_lock) entries = _entries.ToArray();
+            lock (_lock)
+            {
+                if (_disposed || _indexSuspended) return Array.Empty<SourceTrackSearch>();
+                entries = _entries.ToArray();
+            }
 
             var handles = new List<SourceTrackSearch>(entries.Length);
             foreach (var entry in entries)
             {
-                if (!entry.IsEnabled) continue;
+                if (!entry.IsEnabled || (sourceIds != null && !sourceIds.Contains(entry.Status.SourceId))) continue;
+                ct.ThrowIfCancellationRequested();
                 handles.Add(new SourceTrackSearch(entry.Status.SourceId, entry.Status.DisplayName,
                     RunOneAsync(entry.Source, query, ct)));
             }
@@ -1664,7 +1666,7 @@ namespace Lanternfish.Core.Library
                         $"[E1 search] {source.SourceId} ok {started.ElapsedMilliseconds}ms {tracks?.Count ?? 0} tracks");
                     return new SourceTrackSearchOutcome(tracks ?? Array.Empty<Track>(), null, started.ElapsedMilliseconds);
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (token.IsCancellationRequested)
                 {
                     throw; // a superseded query, not a failure - must not surface as an error row
                 }
