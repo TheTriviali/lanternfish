@@ -16,48 +16,41 @@
 
 ## Worktree for the background playback PR (2026-12-17)
 
-[Draft PR #3](https://github.com/TheTriviali/lanternfish/pull/3) on
-`perf/background-playback` is based on `57983ce94864bae773ae591970175ea9d2bff4e0`.
-It contributes to D2 and related D1/D9 verification. The upstream 0.7.0 checkpoint
-below remains historical. Keep the PR in draft pending native and device evidence.
+[Draft PR #3](https://github.com/TheTriviali/lanternfish/pull/3) targets D2 and related D1/D9
+checks on base `57983ce94864bae773ae591970175ea9d2bff4e0`. The 0.7.0 notes below are historical.
 
-- Hiding the app stops presentation timers and sample capture, retires renderer resources
-  and releases decoded art. Home, Browse, album, artist and search views preserve focusable
-  rows. Catalog-dependent work resumes after restoration. An interrupted artist scan resumes
-  at its unfinished album. Partial searches retry only outstanding sources.
-- Artwork reads and concurrency are bounded. Catalog crawls retire outside the registry lock.
-  Cancellation callback failures are contained. Songs builds drain before replacement and
-  coalesce progress. USB indexing uses bounded pages, managed tag snapshots and keyed groups.
-  Stale volume probes cannot supersede newer successful observations.
-- Queue rows reuse exact occurrences. Replacement and disposal invalidate delayed playback
-  requests. A successful sole primary binding skips both the candidate map and item lookup.
-  MediaPlayer, full-length MediaPlaybackList, traversal, native buffers, EQ, source identities
-  and quality policy remain in place. No new shipping dependencies or schema changes.
+- Hiding stops visual work and sample capture, releases decoded art and retires catalog,
+  search and USB work. Browse detaches collapsed Albums, Artists and Songs projections.
+  The selected collection survives. Reopening an evicted tab costs a rebuild. Existing
+  Songs rows wait for a full refresh and retain identity by source, ID and occurrence.
+- Queue binders resolve ranked candidates directly and belong to individual occurrences.
+  Moving an item preserves its request. Removal, replacement or disposal retires it.
+  MediaPlayer, full native queue, traversal, EQ, buffering, quality and persisted data remain.
+- Debug emits event-driven `[BackgroundMemory]` samples at launch, background transitions,
+  limit changes and pressure. Correlate usage, incoming limits and previous execution state
+  with platform diagnostics. The managed Release assembly contains no trace calls.
 
-**Verified at published source** `5fe703f6a661f6a9bcf886f6973950b44a8cad4a`,
-tree `e4ffef493ef8ab3689f20cb801b87ba50289cdec`. Release portable tests passed 290/290
-(76 Personal and 214 Player Logic) with zero skips. Source-linked scenarios passed 44/44
-(18 view/cancellation, 10 playback, eight catalog, six USB and two probe races).
-The 30 new scenarios passed 6/30 at the preceding PR head `d769210`. The same candidate tree
-passed five repeated view runs and 25 playback and probe runs each. All six managed C# 9
-reference checks passed across Debug and Release symbols with unchanged warning messages.
-They cover 138 app and five effect sources with the real MVVM generator and synthetic XAML fields.
+**Verified application source** `67b4b2c5975fd094b1987c0d3907907409911a03`,
+tree `ee250fa7067c7c79e94e1de02766f7570ab7573a`. Release portable suites passed 290/290
+(76 Personal, 214 Player Logic, zero skips). Source-linked scenarios passed 75/75.
+The 31 new cases passed 6/31 on `fa769d3`. All six C# 9 reference checks passed with
+matching warning messages and counts, real MVVM generation and synthetic XAML fields.
 
-Synthetic 20,000-album searches allocated a median 10,106,136 → 1,112,160 temporary bytes.
-For 1,000 successful single-source bindings the median was 1,056,000 → 352,000 bytes.
-These measure managed allocation on the test thread. Retained memory, real audio, WinRT
-and console performance remain unmeasured. Earlier USB and queue results and tradeoffs
-apply at their respective source revisions.
-[Current evidence and device plan](https://github.com/wyattowalsh/lanternfish/tree/577f8d441e163b4309d04cec2d38253ed321cf1d/validation/presentation-followup) ·
-[USB indexing](https://github.com/wyattowalsh/lanternfish/tree/979be34ead9dc955c0e9cf22ff906c2fec873bb0/validation/usb-followup) ·
+In a managed fixture, 20,002 inactive Browse rows remained reachable after hiding on
+`fa769d3`, zero on this revision. Median test-thread allocations for a cached 20,000-song
+return fell from 6,007,064 to 3,696 bytes. For 1,000 two-candidate binds the median fell
+from 1,016,000 to 144,000 bytes. These results cannot establish Xbox memory use or stability.
+[Receipts and device plan](https://github.com/wyattowalsh/lanternfish/tree/2831400cb753c40aaa6c7997c7ec45938e31eae0/validation/retention-followup) ·
+[Earlier presentation tests](https://github.com/wyattowalsh/lanternfish/tree/577f8d441e163b4309d04cec2d38253ed321cf1d/validation/presentation-followup) ·
+[USB](https://github.com/wyattowalsh/lanternfish/tree/979be34ead9dc955c0e9cf22ff906c2fec873bb0/validation/usb-followup) ·
 [Catalog and queue](https://github.com/wyattowalsh/lanternfish/tree/b6f1463d7406f2e8163e9c0ed1169c130e44789f/validation/followup).
 
-**Still unverified.** Hosted validation never reached a build step. Windows Debug x64
-and Release x64 SideloadOnly with both ILC stages, packaging, activation and onboarding,
-XAML rendering, controller focus, artwork and renderer restoration, USB drive changes,
-native queue edits, failover, gapless, EQ, SMTC, shuffle and repeat need integration tests.
-Compare memory usage, reported limits, exit diagnostics and audio continuity while gaming
-on Xbox One S. The cause of the reported closure and device support remain unconfirmed.
+**Keep draft.** Hosted validation never reached a build. Windows Debug x64 and Release
+x64 SideloadOnly still need compiled XAML, WinMD export, native C++, both ILC stages,
+packaging and deployment. Verify activation, onboarding, controller focus, artwork,
+renderer restore, USB changes, mixed queues, failover, gapless, shuffle, repeat, EQ and
+SMTC. The Xbox One S exit needs reproduction during gameplay. Its cause and support
+for that device remain unconfirmed.
 
 ### Upstream baseline notes (2026-08-17)
 
