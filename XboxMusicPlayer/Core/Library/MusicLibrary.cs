@@ -1502,11 +1502,13 @@ namespace Lanternfish.Core.Library
             }
         }
 
-        /// <summary>Shared final-order comparer - Title first (the displayed collation), Id tiebreak, same discipline as SortForDisplay and the collation LocalFileSource/MediaBrowserSourceBase's own GetSongsAsync fast paths use (see ISongEnumerationSource's header on why the paths must agree).</summary>
+        /// <summary>Shared final-order comparer - Title first (the displayed collation), Id and source tiebreaks, same discipline as SortForDisplay and the collation LocalFileSource/MediaBrowserSourceBase's own GetSongsAsync fast paths use (see ISongEnumerationSource's header on why the paths must agree).</summary>
         private static int CompareSongs(Track a, Track b)
         {
             int byTitle = string.Compare(a.Title, b.Title, StringComparison.OrdinalIgnoreCase);
-            return byTitle != 0 ? byTitle : string.CompareOrdinal(a.Id, b.Id);
+            if (byTitle != 0) return byTitle;
+            int byId = string.CompareOrdinal(a.Id, b.Id);
+            return byId != 0 ? byId : string.CompareOrdinal(a.SourceId, b.SourceId);
         }
 
         /// <param name="generation">
