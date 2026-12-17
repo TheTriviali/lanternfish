@@ -25,26 +25,33 @@ namespace Lanternfish.ViewModels
         /// name is the first un-normalized Artist string encountered, so casing and punctuation
         /// look natural rather than normalized.
         /// </summary>
-        public static Dictionary<string, ArtistSummary> BuildAll(IEnumerable<Album> albums)
+        public static Dictionary<string, ArtistSummary> BuildAll(IEnumerable<Album> albums, Func<string, bool>? include = null)
         {
-            var byKey = new Dictionary<string, List<Album>>(StringComparer.Ordinal);
-            var displayNames = new Dictionary<string, string>(StringComparer.Ordinal);
-
+            // Normalize each distinct spelling once. Remember excluded keys too, so an
+            // alias cannot change the first display name or drop albums from a match.
+            // Both maps are local to this pass and retain no catalog across suspension.
+            var byName = new Dictionary<string, List<Album>?>(StringComparer.Ordinal);
+            var byKey = new Dictionary<string, List<Album>?>(StringComparer.Ordinal);
             foreach (var album in albums)
             {
-                string key = AlbumKey.ForArtist(album.Artist);
-                if (!byKey.TryGetValue(key, out var list))
+                var name = album.Artist ?? string.Empty;
+                if (!byName.TryGetValue(name, out var list))
                 {
-                    list = new List<Album>();
-                    byKey[key] = list;
-                    displayNames[key] = string.IsNullOrWhiteSpace(album.Artist) ? "(Unknown Artist)" : album.Artist;
+                    var key = AlbumKey.ForArtist(name);
+                    if (!byKey.TryGetValue(key, out list))
+                    {
+                        list = include == null || include(DisplayName(album)) ? new List<Album>() : null;
+                        byKey.Add(key, list);
+                    }
+                    byName.Add(name, list);
                 }
-                list.Add(album);
+                list?.Add(album);
             }
 
-            var result = new Dictionary<string, ArtistSummary>(byKey.Count, StringComparer.Ordinal);
+            var result = new Dictionary<string, ArtistSummary>(include == null ? byKey.Count : 0, StringComparer.Ordinal);
             foreach (var pair in byKey)
             {
+                if (pair.Value == null) continue;
                 var sourceIds = new List<string>();
                 var seen = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var album in pair.Value)
@@ -52,18 +59,26 @@ namespace Lanternfish.ViewModels
                     // Sources is always populated by MusicLibrary.BuildMerged (Track.cs's own
                     // header) - the SourceId fallback only guards a per-source Album that
                     // reached here before any merge pass has run.
-                    IReadOnlyList<string> albumSources = album.Sources.Count > 0
-                        ? album.Sources
-                        : new[] { album.SourceId };
-                    foreach (var src in albumSources)
+                    if (album.Sources.Count == 0)
                     {
-                        if (seen.Add(src)) sourceIds.Add(src);
+                        if (seen.Add(album.SourceId)) sourceIds.Add(album.SourceId);
+                    }
+                    else
+                    {
+                        for (int i = 0; i < album.Sources.Count; i++)
+                        {
+                            var source = album.Sources[i];
+                            if (seen.Add(source)) sourceIds.Add(source);
+                        }
                     }
                 }
-                result[pair.Key] = new ArtistSummary(pair.Key, displayNames[pair.Key], pair.Value, sourceIds);
+                result[pair.Key] = new ArtistSummary(pair.Key, DisplayName(pair.Value[0]), pair.Value, sourceIds);
             }
 
             return result;
         }
+
+        private static string DisplayName(Album album)
+            => string.IsNullOrWhiteSpace(album.Artist) ? "(Unknown Artist)" : album.Artist;
     }
 }

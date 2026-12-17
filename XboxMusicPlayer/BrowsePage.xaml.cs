@@ -11,6 +11,7 @@ using Lanternfish.Core;
 using Lanternfish.Core.Library;
 using Lanternfish.Core.Models;
 using Lanternfish.ViewModels;
+using Lanternfish.Playback;
 
 namespace Lanternfish
 {
@@ -65,23 +66,11 @@ namespace Lanternfish
             // timer, see this page's XAML for the <controls:NowPlayingStripControl/> usage.)
             this.Loaded += (_, __) => AmbientVisualizer.IsHighFrameRate = Core.AmbientVisualizerSettings.HighFrameRate;
 
-            // Controller-flakiness investigation (2026-08-07) - see FocusHelpers' own header.
-            // The grid is very often still empty when Loaded fires (a crawl publishing its
-            // first page takes real time), so checking once on Loaded isn't enough - re-check
-            // every time the displayed list actually changes shape. Phase C: both grids need
-            // this now, not just Albums - whichever is the active mode's grid at the time.
-            this.Loaded += (_, __) => Core.FocusHelpers.EnsureListFocus(this, ActiveGrid);
-
-            // Land on the CONTENT, not on the nav row (Noah, 2026-08-08: "when opening the
-            // browse tab maybe land on the topmost actual element to save time"). This is a
-            // separate call from EnsureListFocus above and not a replacement for it - see
-            // FocusHelpers.FocusContentOnEntry's header for why that one can never do this job:
-            // the nav row is the first tab stop, so the page always technically "has focus" by
-            // the time either runs. Re-run from the same collection-changed handlers, because
-            // the grid is usually still empty at Loaded.
-            this.Loaded += (_, __) => FocusContentOnEntry();
-            ViewModel.DisplayedAlbums.CollectionChanged += DisplayedAlbums_CollectionChanged;
-            ViewModel.DisplayedArtists.CollectionChanged += DisplayedArtists_CollectionChanged;
+            // Check at entry and after each active catalog projection is populated.
+            // Per-row collection events would post many redundant focus requests
+            // before the first layout pass and would miss a recreated inactive tab.
+            this.Loaded += (_, __) => EnsureContentFocus();
+            ViewModel.CatalogRowsRebuilt += OnCatalogRowsRebuilt;
 
             // Same line SettingsPage already has, and the fix for the 4GB+ memory climb Noah
             // hit adding his Subsonic server: BrowsePage is rebuilt on EVERY navigation back to
@@ -91,8 +80,7 @@ namespace Lanternfish
             // decoded BitmapImage per album in the whole library - stayed reachable forever.
             this.Unloaded += (_, __) =>
             {
-                ViewModel.DisplayedAlbums.CollectionChanged -= DisplayedAlbums_CollectionChanged;
-                ViewModel.DisplayedArtists.CollectionChanged -= DisplayedArtists_CollectionChanged;
+                ViewModel.CatalogRowsRebuilt -= OnCatalogRowsRebuilt;
                 JumpBar.LetterActivated -= JumpBar_LetterActivated;
                 ViewModel.PropertyChanged -= ViewModel_PropertyChanged;
                 ViewModel.Dispose();
@@ -136,17 +124,12 @@ namespace Lanternfish
 
         private PersonalLibraryService Personal => ((App)Application.Current).PersonalLibrary;
 
-        private void DisplayedAlbums_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
-        {
-            if (ViewModel.IsArtists) return;
-            Core.FocusHelpers.EnsureListFocus(this, AlbumGridView);
-            FocusContentOnEntry();
-        }
+        private void OnCatalogRowsRebuilt(object? sender, EventArgs e) => EnsureContentFocus();
 
-        private void DisplayedArtists_CollectionChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e)
+        private void EnsureContentFocus()
         {
-            if (!ViewModel.IsArtists) return;
-            Core.FocusHelpers.EnsureListFocus(this, ArtistGridView);
+            if (!AppForegroundState.IsForeground) return;
+            Core.FocusHelpers.EnsureListFocus(this, ActiveGrid);
             FocusContentOnEntry();
         }
 

@@ -38,6 +38,10 @@
     <Compile Include="FineSeekModelTests.cs" />
     <Compile Include="QuickAddResolverTests.cs" />
     <Compile Include="QueueActionAvailabilityTests.cs" />
+    <Compile Include="OccurrenceMatcherTests.cs" />
+    <Compile Include="CancellationCleanupTests.cs" />
+    <Compile Include="CatalogPresentationGateTests.cs" />
+    <Compile Include="PagedDirectoryWalkTests.cs" />
   </ItemGroup>
 
 </Project>

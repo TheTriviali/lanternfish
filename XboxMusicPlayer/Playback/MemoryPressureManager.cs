@@ -5,23 +5,19 @@ using Windows.System;
 namespace Lanternfish.Playback
 {
     /// <summary>
-    /// Central place to react to Xbox's background memory ceiling. On Xbox specifically,
-    /// AppMemoryLimitChanging fires just before the app's memory budget changes - e.g. when
-    /// the app moves to the background and the limit drops from 1024MB to 128MB - and this
-    /// is the most important event to handle to avoid the platform suspending or
-    /// terminating the app outright.
-    ///
-    /// Usage: every component that holds a cache it can afford to lose (art bitmaps, full
-    /// library index, waveform/analysis buffers - NOT the active playback queue) registers
-    /// a trim callback here. When the limit drops, everyone trims immediately rather than
-    /// each component independently guessing when to be defensive.
+    /// Trim expendable caches when the platform lowers the app's memory budget
+    /// or reports pressure. The incoming limit can vary by device and app state.
+    /// The active playback queue is never a trim target.
     /// </summary>
     public sealed class MemoryPressureManager : IDisposable
     {
         private readonly List<Action> _trimCallbacks = new();
         private bool _subscribed;
 
-        public void RegisterTrimCallback(Action trim) => _trimCallbacks.Add(trim);
+        public void RegisterTrimCallback(Action trim)
+        {
+            lock (_trimCallbacks) _trimCallbacks.Add(trim);
+        }
 
         public void Start()
         {
@@ -31,36 +27,48 @@ namespace Lanternfish.Playback
             _subscribed = true;
         }
 
+        // Event-driven developer diagnostics only. Sampling must never prevent
+        // trimming, and no media details or identifiers belong in these records.
+        [System.Diagnostics.Conditional("DEBUG")]
+        internal static void TraceUsage(string stage)
+        {
+            try
+            {
+                System.Diagnostics.Debug.WriteLine(
+                    $"[BackgroundMemory] utc={DateTimeOffset.UtcNow:O} {stage} " +
+                    $"used={MemoryManager.AppMemoryUsage} limit={MemoryManager.AppMemoryUsageLimit} " +
+                    $"level={MemoryManager.AppMemoryUsageLevel}");
+            }
+            catch (Exception) { } // Memory reporting is optional during teardown.
+        }
+
         private void OnLimitChanging(object? sender, AppMemoryUsageLimitChangingEventArgs e)
         {
-            // e.NewLimit is the incoming ceiling in bytes. Don't wait to see if you'll
-            // exceed it - on Xbox the drop to 128MB is drastic enough that "wait and see"
-            // risks losing the race against the platform's own suspension logic.
-            var droppingHard = e.NewLimit < e.OldLimit;
-            if (droppingHard)
-            {
-                TrimAll();
-            }
+            TraceUsage($"limit-changing old={e.OldLimit} incoming={e.NewLimit}");
+            if (e.NewLimit < e.OldLimit) TrimAll();
         }
 
         private void OnUsageIncreased(object? sender, object e)
         {
-            // Early warning signal even outside a limit transition (e.g. art cache grew
-            // too aggressively while still in the foreground's 1024MB budget). Treat this
-            // as "start being conservative," not necessarily "trim everything now."
-            if (MemoryManager.AppMemoryUsageLevel == AppMemoryUsageLevel.High ||
-                MemoryManager.AppMemoryUsageLevel == AppMemoryUsageLevel.OverLimit)
+            var level = MemoryManager.AppMemoryUsageLevel;
+            if (level == AppMemoryUsageLevel.High || level == AppMemoryUsageLevel.OverLimit)
             {
+                TraceUsage("pressure");
                 TrimAll();
             }
         }
 
         private void TrimAll()
         {
-            foreach (var trim in _trimCallbacks)
+            Action[] callbacks;
+            lock (_trimCallbacks) callbacks = _trimCallbacks.ToArray();
+            foreach (var trim in callbacks)
             {
                 try { trim(); }
-                catch { /* one misbehaving component shouldn't block the others from trimming */ }
+                catch (Exception ex)
+                {
+                    System.Diagnostics.Debug.WriteLine("[MemoryPressure] " + ex.GetType().Name);
+                }
             }
         }
 

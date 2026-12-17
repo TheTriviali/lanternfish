@@ -7,6 +7,7 @@ using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media.Imaging;
+using Lanternfish.Player.Logic.Player;
 using Lanternfish.Core.Models;
 using Lanternfish.Playback;
 
@@ -23,7 +24,10 @@ namespace Lanternfish.Controls
         private DateTimeOffset _seekUiHoldUntil = DateTimeOffset.MinValue;
         private DateTimeOffset _lastSeekAt = DateTimeOffset.MinValue;
         private bool _isUpdatingSeek;
-        private bool _isLoaded;
+        private volatile bool _isLoaded;
+        private volatile int _presentationGeneration;
+        private Track? _artTrack;
+        private bool CanPresent => _isLoaded && AppForegroundState.IsForeground;
 
         private static readonly TimeSpan SeekRepeatInterval = TimeSpan.FromMilliseconds(100);
         private static readonly TimeSpan SeekUiHold = TimeSpan.FromMilliseconds(750);
@@ -36,7 +40,7 @@ namespace Lanternfish.Controls
         public HomePlayerDockControl()
         {
             InitializeComponent();
-            _timer.Tick += (_, __) => Refresh();
+            _timer.Tick += (_, __) => { if (CanPresent) RefreshProgress(); };
             Loaded += OnLoaded;
             Unloaded += OnUnloaded;
         }
@@ -50,22 +54,43 @@ namespace Lanternfish.Controls
             Engine.PlayModeChanged += Engine_PlayModeChanged;
             Engine.NativePlayer.PlaybackSession.PlaybackStateChanged += PlaybackSession_PlaybackStateChanged;
             ((App)Application.Current).PersonalLibrary.Changed += PersonalLibrary_Changed;
-            Refresh();
-            _ = RefreshVisualizerTitleAsync();
-            _timer.Start();
+            AppForegroundState.Changed += OnForegroundChanged;
+            OnForegroundChanged(AppForegroundState.IsForeground);
         }
 
         private void OnUnloaded(object sender, RoutedEventArgs e)
         {
             _isLoaded = false;
-            _timer.Stop();
+            AppForegroundState.Changed -= OnForegroundChanged;
+            StopPresentation();
             Engine.CurrentTrackChanged -= Engine_CurrentTrackChanged;
             Engine.PlayModeChanged -= Engine_PlayModeChanged;
             Engine.NativePlayer.PlaybackSession.PlaybackStateChanged -= PlaybackSession_PlaybackStateChanged;
             ((App)Application.Current).PersonalLibrary.Changed -= PersonalLibrary_Changed;
-            _artCancellation?.Cancel();
-            _artCancellation?.Dispose();
+        }
+
+        private void OnForegroundChanged(bool foreground)
+        {
+            if (!foreground)
+            {
+                StopPresentation();
+                return;
+            }
+            if (!CanPresent) return;
+            Refresh();
+            _ = RefreshVisualizerTitleAsync();
+            _timer.Start();
+        }
+
+        private void StopPresentation()
+        {
+            _presentationGeneration++;
+            _timer.Stop();
+            CancellationCleanup.CancelAndDispose(_artCancellation);
             _artCancellation = null;
+            _artTrack = null;
+            ArtImage.Source = null;
+            ArtImage.Visibility = Visibility.Collapsed;
         }
 
         // Playback callbacks are not documented as UI-thread callbacks. Marshal every event
@@ -77,11 +102,17 @@ namespace Lanternfish.Controls
 
         private void RunOnUi(Action action)
         {
-            _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () => action());
+            if (!CanPresent) return;
+            int generation = _presentationGeneration;
+            _ = Dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
+            {
+                if (CanPresent && generation == _presentationGeneration) action();
+            });
         }
 
         private void Refresh()
         {
+            if (!CanPresent) return;
             var track = Engine.CurrentTrack;
             TitleText.Text = track == null || string.IsNullOrWhiteSpace(track.Title) ? "Nothing playing" : track.Title;
             LyricsEntryText.Text = track == null ? "Pick an album to get started" : "Open lyrics in Player";
@@ -90,7 +121,11 @@ namespace Lanternfish.Controls
             RefreshPlayPause();
             RefreshLikeState();
             RefreshProgress();
-            _ = RefreshArtAsync(track);
+            if (!ReferenceEquals(_artTrack, track))
+            {
+                _artTrack = track;
+                _ = RefreshArtAsync(track);
+            }
         }
 
         private void RefreshLikeState()
@@ -111,11 +146,14 @@ namespace Lanternfish.Controls
 
         private async Task RefreshVisualizerTitleAsync()
         {
+            if (!CanPresent) return;
+            int generation = _presentationGeneration;
             VisualizerTitleText.Text = "Current visualizer";
             string selectedId = Lanternfish.Visualizer.VisualizerPreference.Get();
             try
             {
                 var scenes = await Lanternfish.Visualizer.VisualizerSceneCatalog.LoadAsync();
+                if (!CanPresent || generation != _presentationGeneration) return;
                 foreach (var scene in scenes)
                 {
                     if (!string.Equals(scene.SceneId, selectedId, StringComparison.Ordinal)) continue;
@@ -176,8 +214,7 @@ namespace Lanternfish.Controls
 
         private async Task RefreshArtAsync(Track? track)
         {
-            _artCancellation?.Cancel();
-            _artCancellation?.Dispose();
+            CancellationCleanup.CancelAndDispose(_artCancellation);
             _artCancellation = new CancellationTokenSource();
             var token = _artCancellation.Token;
 
@@ -191,9 +228,11 @@ namespace Lanternfish.Controls
                 var uri = source == null
                     ? track.ArtUri
                     : await source.ResolveArtUriAsync(track, Core.ArtCache.GridDecodeCap) ?? track.ArtUri;
+                if (token.IsCancellationRequested || !CanPresent) return;
                 var bitmap = await ((App)Application.Current).ArtCache.GetAsync(
                     uri, Core.ArtCache.GridDecodeCap, track.SourceId, track.Id, token);
-                if (!token.IsCancellationRequested && ReferenceEquals(track, Engine.CurrentTrack) && bitmap != null)
+                if (!token.IsCancellationRequested && CanPresent &&
+                    ReferenceEquals(track, Engine.CurrentTrack) && bitmap != null)
                 {
                     ArtImage.Source = bitmap;
                     ArtImage.Visibility = Visibility.Visible;

@@ -99,6 +99,10 @@ namespace TrivialiVisualizerEffect
         // safe here) instead of doing I/O on this thread.
         public unsafe void ProcessFrame(ProcessAudioFrameContext context)
         {
+            // Pass-through effect: hidden visualizers need neither a frame mapping
+            // nor a mono mixdown. The audio itself is unchanged.
+            if (!SampleBus.CaptureEnabled) return;
+
             try
             {
                 AudioFrame frame = context.InputFrame;

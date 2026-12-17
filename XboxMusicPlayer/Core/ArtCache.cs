@@ -1,15 +1,18 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
+using Windows.Graphics.Imaging;
 using Windows.Storage;
 using Windows.Storage.AccessCache;
 using Windows.Storage.FileProperties;
 using Windows.Storage.Streams;
 using Windows.UI.Xaml.Media.Imaging;
+using Lanternfish.Player.Logic.Player;
 using Lanternfish.Playback;
 
 namespace Lanternfish.Core
@@ -111,6 +114,23 @@ namespace Lanternfish.Core
         private readonly Dictionary<string, LinkedListNode<string>> _lruNodes = new();
         private readonly Dictionary<string, (BitmapImage Bitmap, long ApproxBytes)> _memory = new();
         private long _memoryBytes;
+        private readonly object _memoryLock = new();
+        private long _generation;
+        private CancellationTokenSource _residencyCancellation = new();
+
+        // Bound the complete load (including disk hits and decode), not just HTTP.
+        // A per-identity slot lets concurrent callers reuse the first successful
+        // decode while preserving each caller's own cancellation.
+        private const int MaxConcurrentLoads = 3;
+        private const int MaxEncodedBytes = 8 * 1024 * 1024;
+        private readonly SemaphoreSlim _loadGate = new(MaxConcurrentLoads, MaxConcurrentLoads);
+        private readonly SemaphoreSlim _diskWriteGate = new(1, 1);
+        private sealed class LoadSlot
+        {
+            public readonly SemaphoreSlim Gate = new(1, 1);
+            public int Users;
+        }
+        private readonly Dictionary<string, LoadSlot> _loadSlots = new();
 
         // Disk-tier entry count, tracked in memory instead of re-listing the folder on
         // every write (see EvictDiskIfOverCapAsync's own header for why that used to be
@@ -121,25 +141,6 @@ namespace Lanternfish.Core
         // above), so a plain nullable long and bool are fine here too - no lock needed.
         private long? _diskEntryCount;
         private bool _evictionInProgress;
-
-        // Caps how many art downloads are in flight at once. Before this, every art load
-        // fired its own GET the instant it was asked for, with nothing anywhere in the app
-        // bounding the total - a 4,288-album Emby crawl (2026-08-05) therefore opened
-        // thousands of concurrent connections against a home-bandwidth server. That is the
-        // measured cause of the 1,535 zero-byte files found in this cache: connections that
-        // returned a 200 and then truncated, which DownloadAsync now also rejects
-        // defensively. Six is chosen to sit near a browser's classic per-host limit - high
-        // enough that art still fills in faster than a person can scan a grid, low enough
-        // that each connection gets real bandwidth instead of thousands splitting it into
-        // uselessly thin, timeout-prone slices.
-        //
-        // This bounds CONCURRENCY, not TOTAL WORK. Nothing here stops all 4,288 downloads
-        // from eventually completing, because AlbumTileViewModel starts a load in its
-        // constructor for every album in the library rather than only for on-screen tiles -
-        // see HANDOFF.md's large-library entry. Fixing that is a separate change; this one
-        // is about not melting the connection.
-        private const int MaxConcurrentDownloads = 6;
-        private readonly SemaphoreSlim _downloadGate = new(MaxConcurrentDownloads, MaxConcurrentDownloads);
 
         public ArtCache(HttpClient? httpClient = null)
         {
@@ -154,29 +155,99 @@ namespace Lanternfish.Core
         /// this is - the STABLE cache key (see class header). artUri is only ever used to
         /// actually fetch the bytes (network GET or local-thumbnail token), never as a key.
         /// </summary>
-        public async Task<BitmapImage?> GetAsync(Uri? artUri, int maxDimension, string sourceId, string itemId, CancellationToken ct = default)
-        {
-            if (artUri == null) return null;
+        public Task<BitmapImage?> GetAsync(Uri? artUri, int maxDimension, string sourceId, string itemId, CancellationToken ct = default)
+            => artUri == null
+                ? Task.FromResult<BitmapImage?>(null)
+                : GetCoreAsync(artUri, maxDimension, sourceId, itemId, false, ct);
 
-            string memKey = BuildIdentityKey(sourceId, itemId, maxDimension);
-            if (_memory.TryGetValue(memKey, out var hit))
+        private async Task<BitmapImage?> GetCoreAsync(Uri? artUri, int maxDimension, string sourceId,
+            string itemId, bool cacheOnly, CancellationToken ct)
+        {
+            if (!AppForegroundState.IsForeground || ct.IsCancellationRequested || maxDimension <= 0) return null;
+
+            string key = BuildIdentityKey(sourceId, itemId, maxDimension);
+            // Cache-only callers must not wait for a slow remote request.
+            string slotKey = cacheOnly ? "cached/" + key : "load/" + key;
+            LoadSlot slot;
+            long generation;
+            CancellationTokenSource linked;
+            lock (_memoryLock)
             {
-                Touch(memKey);
-                return hit.Bitmap;
+                if (!AppForegroundState.IsForeground || ct.IsCancellationRequested) return null;
+                if (_memory.TryGetValue(key, out var hit))
+                {
+                    Touch(key);
+                    return hit.Bitmap;
+                }
+                generation = _generation;
+                linked = CancellationTokenSource.CreateLinkedTokenSource(ct, _residencyCancellation.Token);
+                if (!_loadSlots.TryGetValue(slotKey, out var existing))
+                {
+                    existing = new LoadSlot();
+                    _loadSlots.Add(slotKey, existing);
+                }
+                slot = existing;
+                slot.Users++;
             }
 
-            // Local embedded art skips the disk/download tiers entirely - the source file
-            // is already sitting on disk, so caching a second raw copy of its embedded
-            // picture would just be wasted space for zero benefit (nothing to amortize;
-            // there's no network round-trip to save).
-            var bitmap = IsLocalThumbnailUri(artUri)
-                ? await DecodeLocalThumbnailAsync(artUri, maxDimension)
-                : await DecodeRemoteAsync(artUri, maxDimension, sourceId, itemId, ct);
-            if (bitmap == null) return null;
+            var token = linked.Token;
+            bool slotHeld = false, loadHeld = false;
+            try
+            {
+                await slot.Gate.WaitAsync(token);
+                slotHeld = true;
+                if (!IsEligible(generation, token)) return null;
+                lock (_memoryLock)
+                {
+                    if (_memory.TryGetValue(key, out var hit))
+                    {
+                        Touch(key);
+                        return hit.Bitmap;
+                    }
+                }
 
-            StoreInMemory(memKey, bitmap, maxDimension);
-            return bitmap;
+                await _loadGate.WaitAsync(token);
+                loadHeld = true;
+                if (!IsEligible(generation, token)) return null;
+                BitmapImage? bitmap;
+                if (cacheOnly)
+                {
+                    var raw = await ReadDiskAsync(sourceId, itemId, maxDimension, token);
+                    bitmap = raw == null || !IsEligible(generation, token)
+                        ? null : await DecodeCappedAsync(raw, maxDimension, token);
+                }
+                else if (IsLocalThumbnailUri(artUri!))
+                    bitmap = await DecodeLocalThumbnailAsync(artUri!, maxDimension, token);
+                else
+                    bitmap = await DecodeRemoteAsync(artUri!, maxDimension, sourceId, itemId, token);
+
+                if (bitmap == null || !IsEligible(generation, token)) return null;
+                StoreInMemory(key, bitmap, maxDimension, generation, token);
+                return IsEligible(generation, token) ? bitmap : null;
+            }
+            catch (OperationCanceledException)
+            {
+                return null;
+            }
+            finally
+            {
+                if (loadHeld) _loadGate.Release();
+                if (slotHeld) slot.Gate.Release();
+                linked.Dispose();
+                lock (_memoryLock)
+                {
+                    if (--slot.Users == 0)
+                    {
+                        _loadSlots.Remove(slotKey);
+                        slot.Gate.Dispose();
+                    }
+                }
+            }
         }
+
+        private bool IsEligible(long generation, CancellationToken ct)
+            => !ct.IsCancellationRequested && AppForegroundState.IsForeground &&
+                generation == Interlocked.Read(ref _generation);
 
         // Length-prefixes each field before joining so two different (sourceId, itemId)
         // pairs can never concatenate to the same string - e.g. sourceId="a"+itemId="b1"
@@ -195,35 +266,28 @@ namespace Lanternfish.Core
         /// doesn't pay disk I/O twice. artUri is deliberately not a parameter: the whole point
         /// is this never downloads, so there is nothing to fetch a miss with.
         /// </summary>
-        public async Task<BitmapImage?> TryGetCachedAsync(int maxDimension, string sourceId, string itemId)
-        {
-            string memKey = BuildIdentityKey(sourceId, itemId, maxDimension);
-            if (_memory.TryGetValue(memKey, out var hit))
-            {
-                Touch(memKey);
-                return hit.Bitmap;
-            }
-
-            byte[]? raw = await ReadDiskAsync(sourceId, itemId, maxDimension);
-            if (raw == null) return null;
-
-            var bitmap = await DecodeCappedAsync(raw, maxDimension);
-            if (bitmap == null) return null;
-
-            StoreInMemory(memKey, bitmap, maxDimension);
-            return bitmap;
-        }
+        public Task<BitmapImage?> TryGetCachedAsync(int maxDimension, string sourceId, string itemId, CancellationToken ct = default)
+            => GetCoreAsync(null, maxDimension, sourceId, itemId, true, ct);
 
         private async Task<BitmapImage?> DecodeRemoteAsync(Uri artUri, int maxDimension, string sourceId, string itemId, CancellationToken ct)
         {
-            byte[]? raw = await ReadDiskAsync(sourceId, itemId, maxDimension);
-            if (raw == null)
+            byte[]? raw = await ReadDiskAsync(sourceId, itemId, maxDimension, ct);
+            ct.ThrowIfCancellationRequested();
+            if (raw != null)
             {
-                raw = await DownloadAsync(artUri, ct);
-                if (raw == null) return null;
-                await WriteDiskAsync(sourceId, itemId, maxDimension, raw);
+                var cached = await DecodeCappedAsync(raw, maxDimension, ct);
+                if (cached != null) return cached;
             }
-            return await DecodeCappedAsync(raw, maxDimension);
+
+            // A nonempty but corrupt file is not a permanent hit. Download once,
+            // and only replace the disposable cache after a successful decode.
+            ct.ThrowIfCancellationRequested();
+            raw = await DownloadAsync(artUri, ct);
+            if (raw == null) return null;
+            var bitmap = await DecodeCappedAsync(raw, maxDimension, ct);
+            if (bitmap == null) return null;
+            await WriteDiskAsync(sourceId, itemId, maxDimension, raw, ct);
+            return bitmap;
         }
 
         // GetThumbnailAsync(ThumbnailMode.MusicView, ...) taps the same Windows shell
@@ -232,25 +296,22 @@ namespace Lanternfish.Core
         // Absent embedded art, Windows can hand back a generic placeholder glyph instead of
         // failing outright, so Type/Size are checked explicitly rather than treating "got a
         // thumbnail object back" as "found real art."
-        private static async Task<BitmapImage?> DecodeLocalThumbnailAsync(Uri artUri, int maxDimension)
+        private static async Task<BitmapImage?> DecodeLocalThumbnailAsync(Uri artUri, int maxDimension, CancellationToken ct)
         {
             try
             {
                 var fileRef = LocalFileRef.Decode(Uri.UnescapeDataString(artUri.AbsolutePath.TrimStart('/')));
+                ct.ThrowIfCancellationRequested();
                 var file = await fileRef.ResolveAsync();
-                var thumbnail = await file.GetThumbnailAsync(ThumbnailMode.MusicView, (uint)maxDimension);
+                ct.ThrowIfCancellationRequested();
+                using var thumbnail = await file.GetThumbnailAsync(ThumbnailMode.MusicView, (uint)maxDimension);
                 if (thumbnail == null || thumbnail.Type != ThumbnailType.Image || thumbnail.Size == 0)
                 {
                     return null; // no embedded art - not an error, just nothing to show
                 }
 
-                var bitmap = new BitmapImage
-                {
-                    DecodePixelType = DecodePixelType.Physical,
-                    DecodePixelWidth = maxDimension,
-                };
-                await bitmap.SetSourceAsync(thumbnail);
-                return bitmap;
+                ct.ThrowIfCancellationRequested();
+                return await DecodeStreamAsync(thumbnail, maxDimension, ct);
             }
             catch
             {
@@ -260,19 +321,22 @@ namespace Lanternfish.Core
 
         // --- memory tier (LRU by approximate decoded byte size) ---
 
-        private void StoreInMemory(string key, BitmapImage bitmap, int maxDimension)
+        private void StoreInMemory(string key, BitmapImage bitmap, int maxDimension, long generation, CancellationToken ct)
         {
-            // RGBA estimate at the cap - actual dimensions may be smaller for non-square
-            // art (only the width is capped; see DecodeCappedAsync), so this slightly
-            // overestimates. Fine for a trim budget - exactness isn't the point.
-            long approxBytes = (long)maxDimension * maxDimension * 4;
-            _memory[key] = (bitmap, approxBytes);
-            _memoryBytes += approxBytes;
-            Touch(key);
-
-            while (_memoryBytes > MemoryBudgetBytes && _lruOrder.Last != null)
+            // Estimate decoded RGBA payload, not native decoder or GPU overhead.
+            long approxBytes = bitmap.PixelWidth > 0 && bitmap.PixelHeight > 0
+                ? (long)bitmap.PixelWidth * bitmap.PixelHeight * 4
+                : (long)maxDimension * maxDimension * 4;
+            lock (_memoryLock)
             {
-                EvictOldest();
+                if (!IsEligible(generation, ct)) return;
+                if (_memory.TryGetValue(key, out var previous))
+                    _memoryBytes -= previous.ApproxBytes;
+                _memory[key] = (bitmap, approxBytes);
+                _memoryBytes += approxBytes;
+                Touch(key);
+                while (_memoryBytes > MemoryBudgetBytes && _lruOrder.Last != null)
+                    EvictOldest();
             }
         }
 
@@ -301,12 +365,26 @@ namespace Lanternfish.Core
         /// trims aren't worth the bookkeeping, and everything here is one disk read plus
         /// one decode away from being rebuilt.
         /// </summary>
-        private void Trim()
+        internal void Trim()
         {
-            _memory.Clear();
-            _lruNodes.Clear();
-            _lruOrder.Clear();
-            _memoryBytes = 0;
+            CancellationTokenSource? retired = null;
+            lock (_memoryLock)
+            {
+                _memory.Clear();
+                _lruNodes.Clear();
+                _lruOrder.Clear();
+                _memoryBytes = 0;
+                if (!AppForegroundState.IsForeground)
+                {
+                    Interlocked.Increment(ref _generation);
+                    retired = _residencyCancellation;
+                    _residencyCancellation = new CancellationTokenSource();
+                }
+            }
+
+            // MemoryManager may call this from another thread. No XAML mutations
+            // are performed here, and cancellation never runs under the cache lock.
+            CancellationCleanup.CancelAndDispose(retired);
         }
 
         // --- disk tier (raw bytes, one file per (sourceId, itemId, cap)) ---
@@ -324,7 +402,7 @@ namespace Lanternfish.Core
         private static readonly string[] KnownImageExtensions = { ".jpg", ".png", ".webp", ".gif" };
         private const string UnknownImageExtension = ".art";
 
-        private async Task<byte[]?> ReadDiskAsync(string sourceId, string itemId, int maxDimension)
+        private async Task<byte[]?> ReadDiskAsync(string sourceId, string itemId, int maxDimension, CancellationToken ct)
         {
             try
             {
@@ -334,6 +412,7 @@ namespace Lanternfish.Core
                 StorageFile? file = null;
                 foreach (var ext in KnownImageExtensions)
                 {
+                    ct.ThrowIfCancellationRequested();
                     if (await folder.TryGetItemAsync(baseName + ext) is StorageFile candidate)
                     {
                         file = candidate;
@@ -343,27 +422,27 @@ namespace Lanternfish.Core
                 file ??= await folder.TryGetItemAsync(baseName + UnknownImageExtension) as StorageFile;
                 if (file == null) return null;
 
-                var buffer = await FileIO.ReadBufferAsync(file);
-                if (buffer.Length == 0)
+                ct.ThrowIfCancellationRequested();
+                // Check the opened stream, then bound the actual read too.
+                // FileIO.ReadBufferAsync reads the whole file, so a size check on
+                // earlier file properties did not bound allocation if it grew.
+                using var stream = await file.OpenReadAsync();
+                ct.ThrowIfCancellationRequested();
+                ulong size = stream.Size;
+                if (size == 0 || size > MaxEncodedBytes) return null;
+                using var reader = new DataReader(stream.GetInputStreamAt(0))
                 {
-                    // A zero-byte file is a torn write, not a real cached image - a process
-                    // killed (or crashed, or lost power) between CreateFileAsync's implicit
-                    // truncate and WriteBytesAsync actually landing bytes. Without this
-                    // check it would count as a permanent cache HIT that decodes to nothing
-                    // forever (DecodeCappedAsync's own catch swallows the failure and
-                    // returns null, same as "no art"), since ReadDiskAsync never runs again
-                    // for an identity once a file exists under its name. Found for real
-                    // 2026-08-05 testing against watch.dember.net after several forced-kill
-                    // relaunches left hundreds of empty files behind. Delete it so the next
-                    // GetAsync call for this identity re-downloads instead of re-reading the
-                    // same corpse; best-effort like every other disk op in this class.
-                    await TryDeleteAsync(folder, file.Name);
-                    if (_diskEntryCount.HasValue) _diskEntryCount--;
-                    return null;
-                }
+                    InputStreamOptions = InputStreamOptions.None,
+                };
+                uint loaded = await reader.LoadAsync((uint)size);
+                ct.ThrowIfCancellationRequested();
+                if (loaded != size || stream.Size != size) return null;
 
-                var raw = new byte[buffer.Length];
-                using var reader = DataReader.FromBuffer(buffer);
+                // Read-only cache lookups must not delete a zero-byte/torn file:
+                // a concurrent writer may be between create and write. A miss
+                // already triggers a fresh download on the normal load path.
+                // Keep disk entry-count changes owned by the serialized writers.
+                var raw = new byte[loaded];
                 reader.ReadBytes(raw);
                 return raw;
             }
@@ -373,12 +452,15 @@ namespace Lanternfish.Core
             }
         }
 
-        private async Task WriteDiskAsync(string sourceId, string itemId, int maxDimension, byte[] raw)
+        private async Task WriteDiskAsync(string sourceId, string itemId, int maxDimension, byte[] raw, CancellationToken ct)
         {
+            await _diskWriteGate.WaitAsync(ct);
             try
             {
+                ct.ThrowIfCancellationRequested();
                 var folder = await GetCacheFolderAsync();
                 await EnsureDiskEntryCountAsync(folder);
+                ct.ThrowIfCancellationRequested();
 
                 string baseName = DiskFileNameBase(sourceId, itemId, maxDimension);
                 string ext = DetectImageExtension(raw);
@@ -403,15 +485,22 @@ namespace Lanternfish.Core
                 // ever re-listing the folder (see that field's own comment).
                 bool alreadyExisted = await folder.TryGetItemAsync(baseName + ext) is StorageFile;
 
+                ct.ThrowIfCancellationRequested();
                 var file = await folder.CreateFileAsync(baseName + ext, CreationCollisionOption.ReplaceExisting);
                 await FileIO.WriteBytesAsync(file, raw);
 
                 _diskEntryCount = (_diskEntryCount ?? 0) - staleDeleted + (alreadyExisted ? 0 : 1);
-                await EvictDiskIfOverCapAsync(folder);
+                if (!ct.IsCancellationRequested) await EvictDiskIfOverCapAsync(folder, ct);
             }
             catch
             {
-                // Best-effort: a write failure just means this art re-downloads next time.
+                // A partial write or interrupted sweep may have changed file count.
+                // Recount before the next write rather than retaining a stale estimate.
+                _diskEntryCount = null;
+            }
+            finally
+            {
+                _diskWriteGate.Release();
             }
         }
 
@@ -504,7 +593,7 @@ namespace Lanternfish.Core
         /// (it's about to bring the count back down anyway) rather than starting a
         /// redundant second full listing.
         /// </summary>
-        private async Task EvictDiskIfOverCapAsync(StorageFolder folder)
+        private async Task EvictDiskIfOverCapAsync(StorageFolder folder, CancellationToken ct)
         {
             if (_diskEntryCount is not { } count || count <= DiskCacheMaxEntries) return;
             if (_evictionInProgress) return;
@@ -521,6 +610,7 @@ namespace Lanternfish.Core
                 var withDates = new List<(StorageFile File, DateTimeOffset Modified)>(files.Count);
                 foreach (var file in files)
                 {
+                    ct.ThrowIfCancellationRequested();
                     try
                     {
                         var props = await file.GetBasicPropertiesAsync();
@@ -539,6 +629,7 @@ namespace Lanternfish.Core
                 int deleted = 0;
                 for (int i = 0; i < toDelete; i++)
                 {
+                    ct.ThrowIfCancellationRequested();
                     try
                     {
                         await withDates[i].File.DeleteAsync();
@@ -561,55 +652,42 @@ namespace Lanternfish.Core
 
         private async Task<byte[]?> DownloadAsync(Uri uri, CancellationToken ct)
         {
-            // Wait for a slot before touching the network - see MaxConcurrentDownloads.
-            // Waiting here rather than in DecodeRemoteAsync deliberately keeps the disk tier
-            // ungated: a cache hit is fast local I/O and should never queue behind six slow
-            // network fetches.
             try
             {
-                await _downloadGate.WaitAsync(ct);
-            }
-            catch (OperationCanceledException)
-            {
-                return null;
-            }
-
-            try
-            {
-                // Re-check after acquiring: with a large backlog a request can sit in the
-                // queue long enough for its caller to have gone away, and spending a scarce
-                // slot on art nobody will show just delays the ones that are still wanted.
-                if (ct.IsCancellationRequested) return null;
-
-                using var resp = await _http.GetAsync(uri, ct);
-                if (!resp.IsSuccessStatusCode) return null;
-                var bytes = await resp.Content.ReadAsByteArrayAsync();
-
-                // A connection that resets/truncates mid-transfer after a 200 status line
-                // doesn't necessarily throw - ReadAsByteArrayAsync can hand back a
-                // zero-length (or otherwise short) array as a "successful" result. Found for
-                // real 2026-08-05 against a real remote server under load (a burst of
-                // concurrent grid-tile art requests overwhelming a modest home connection) -
-                // treating this as success wrote a corrupt 0-byte file that ReadDiskAsync
-                // would otherwise treat as a permanent cache hit forever (see that method's
-                // own comment). Reject it here so the caller's normal "no art this time"
-                // path runs instead of a bad write ever reaching disk.
-                return bytes.Length > 0 ? bytes : null;
+                // ResponseHeadersRead prevents HttpClient from buffering an
+                // arbitrarily large response before we can enforce our byte limit.
+                // HttpClient.Timeout covers only the headers in this mode. Keep
+                // the same finite deadline across the streamed body as well.
+                using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+                if (_http.Timeout != Timeout.InfiniteTimeSpan) deadline.CancelAfter(_http.Timeout);
+                var downloadToken = deadline.Token;
+                using var resp = await _http.GetAsync(uri, HttpCompletionOption.ResponseHeadersRead, downloadToken);
+                if (!resp.IsSuccessStatusCode || resp.Content.Headers.ContentLength > MaxEncodedBytes) return null;
+                using var input = await resp.Content.ReadAsStreamAsync();
+                using var output = new MemoryStream();
+                var chunk = new byte[32 * 1024];
+                while (true)
+                {
+                    int count = await input.ReadAsync(chunk, 0, chunk.Length, downloadToken);
+                    if (count == 0) break;
+                    if (output.Length + count > MaxEncodedBytes) return null;
+                    output.Write(chunk, 0, count);
+                }
+                downloadToken.ThrowIfCancellationRequested();
+                return output.Length == 0 ? null : output.ToArray();
             }
             catch
             {
-                return null; // network hiccup - caller just doesn't get art this time
-            }
-            finally
-            {
-                _downloadGate.Release();
+                return null;
             }
         }
 
-        private static async Task<BitmapImage?> DecodeCappedAsync(byte[] raw, int maxDimension)
+        private static async Task<BitmapImage?> DecodeCappedAsync(byte[] raw, int maxDimension, CancellationToken ct)
         {
             try
             {
+                if (raw.Length > MaxEncodedBytes) return null;
+                ct.ThrowIfCancellationRequested();
                 using var stream = new InMemoryRandomAccessStream();
                 using (var writer = new DataWriter(stream))
                 {
@@ -617,23 +695,31 @@ namespace Lanternfish.Core
                     await writer.StoreAsync();
                     writer.DetachStream(); // keep `stream` open past the writer's Dispose
                 }
-                stream.Seek(0);
-
-                var bitmap = new BitmapImage
-                {
-                    // Physical, not Logical: Logical scales by the display's DPI factor,
-                    // which would let the actual decoded pixel count exceed maxDimension on
-                    // a high-DPI screen - defeating the point of a hard memory cap.
-                    DecodePixelType = DecodePixelType.Physical,
-                    DecodePixelWidth = maxDimension,
-                };
-                await bitmap.SetSourceAsync(stream);
-                return bitmap;
+                ct.ThrowIfCancellationRequested();
+                return await DecodeStreamAsync(stream, maxDimension, ct);
             }
             catch
             {
                 return null; // corrupt/unsupported image data - caller just gets no art
             }
+        }
+
+        private static async Task<BitmapImage?> DecodeStreamAsync(IRandomAccessStream stream, int maxDimension, CancellationToken ct)
+        {
+            stream.Seek(0);
+            var decoder = await BitmapDecoder.CreateAsync(stream);
+            ct.ThrowIfCancellationRequested();
+            uint width = decoder.OrientedPixelWidth, height = decoder.OrientedPixelHeight;
+            if (width == 0 || height == 0) return null;
+
+            // Set only the longer axis to retain aspect ratio. A width-only cap
+            // could otherwise admit very tall artwork at many times the budget.
+            var bitmap = new BitmapImage { DecodePixelType = DecodePixelType.Physical };
+            if (width >= height) bitmap.DecodePixelWidth = (int)Math.Min(width, (uint)maxDimension);
+            else bitmap.DecodePixelHeight = (int)Math.Min(height, (uint)maxDimension);
+            stream.Seek(0);
+            await bitmap.SetSourceAsync(stream);
+            return ct.IsCancellationRequested ? null : bitmap;
         }
     }
 }

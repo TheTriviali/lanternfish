@@ -255,9 +255,6 @@ extern "C"
             __uuidof(ISwapChainPanelNative), reinterpret_cast<void**>(&r->panelNative));
         if (FAILED(hr)) goto fail;
 
-        hr = r->panelNative->SetSwapChain(r->swapChain);
-        if (FAILED(hr)) goto fail;
-
         hr = r->device->CreateVertexShader(g_FullscreenVS, sizeof(g_FullscreenVS), nullptr, &r->vs);
         if (FAILED(hr)) goto fail;
         hr = r->device->CreatePixelShader(g_TransitionPS, sizeof(g_TransitionPS), nullptr, &r->transitionPs);
@@ -302,6 +299,11 @@ extern "C"
         }
 
         hr = CreateSizedResources(r);
+        if (FAILED(hr)) goto fail;
+
+        // Attach only after every fallible resource allocation succeeded. A failed
+        // constructor must not leave the panel holding a swap chain/device graph.
+        hr = r->panelNative->SetSwapChain(r->swapChain);
         if (FAILED(hr)) goto fail;
 
         *outHandle = r;

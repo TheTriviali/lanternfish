@@ -1,20 +1,15 @@
+using System;
+using System.Threading;
+using System.Threading.Tasks;
 using Windows.UI.Xaml.Media.Imaging;
+using Lanternfish.Core;
 
 namespace Lanternfish.ViewModels
 {
     /// <summary>
-    /// Navigation payload for the read-only Artist Info Frame destination (2026-08-16, Noah's
-    /// render feedback on ArtistPage: "an Artist Info button... would intuitively show the
-    /// whole bio plus any other applicable details" - the full-text answer to the bio panel's
-    /// MaxLines="6" truncation on ArtistPage itself).
-    ///
-    /// Carries already-decoded bitmaps rather than a URI/id pair the destination would have to
-    /// re-resolve: ArtistAlbumsViewModel has ALREADY loaded ArtBitmap/ArtistPhoto by the time
-    /// the Artist Info button is reachable (both load on page arrival, same as R4's hero art),
-    /// so re-fetching here would be a second network/disk round trip for art already in memory
-    /// - the same "don't refetch what's already resolved" reasoning TrackInfoRequest.ToMergeResult
-    /// avoids elsewhere. Whichever of the two is non-null is what the source panel showed; this
-    /// page mirrors that choice rather than re-deriving it.
+    /// A Frame can keep its navigation parameters long after a page unloads. Preserve
+    /// text and stable cache identities here. Never pin decoded images, the source view
+    /// model, or authenticated artwork URLs in the back stack.
     /// </summary>
     public sealed class ArtistInfoRequest
     {
@@ -23,18 +18,40 @@ namespace Lanternfish.ViewModels
         public string FactsText { get; }
         public string BiographyText { get; }
         public string GenresText { get; }
-        public BitmapImage? ArtBitmap { get; }
-        public BitmapImage? ArtistPhoto { get; }
+        internal CachedArt? Cover { get; }
+        internal CachedArt? Photo { get; }
 
-        public ArtistInfoRequest(string artistName, string monogram, string factsText, string biographyText, string genresText, BitmapImage? artBitmap, BitmapImage? artistPhoto)
+        public ArtistInfoRequest(ArtistAlbumsViewModel artist)
         {
-            ArtistName = artistName;
-            Monogram = monogram;
-            FactsText = factsText;
-            BiographyText = biographyText;
-            GenresText = genresText;
-            ArtBitmap = artBitmap;
-            ArtistPhoto = artistPhoto;
+            ArtistName = artist.ArtistName;
+            Monogram = artist.Monogram;
+            FactsText = artist.FactsText;
+            BiographyText = artist.BiographyText;
+            GenresText = artist.GenresText;
+            if (artist.ArtBitmap != null && artist.HeroAlbum != null)
+                Cover = new CachedArt(artist.ArtBitmap, artist.HeroAlbum.SourceId, artist.HeroAlbum.Id);
+            if (artist.ArtistPhoto != null)
+                Photo = new CachedArt(artist.ArtistPhoto, artist.PhotoSourceId, artist.PhotoItemId);
+        }
+
+        internal sealed class CachedArt
+        {
+            private readonly WeakReference<BitmapImage> _image;
+            private readonly string _sourceId;
+            private readonly string _itemId;
+
+            public CachedArt(BitmapImage image, string sourceId, string itemId)
+            {
+                _image = new WeakReference<BitmapImage>(image);
+                _sourceId = sourceId;
+                _itemId = itemId;
+            }
+
+            // Reuse the just-displayed image even if it has fallen out of the LRU.
+            // After collection, a cold miss stays a monogram and never starts a download.
+            public Task<BitmapImage?> ReadAsync(ArtCache cache, CancellationToken ct)
+                => _image.TryGetTarget(out var bitmap) ? Task.FromResult<BitmapImage?>(bitmap)
+                    : cache.TryGetCachedAsync(ArtCache.NowPlayingDecodeCap, _sourceId, _itemId, ct);
         }
     }
 }

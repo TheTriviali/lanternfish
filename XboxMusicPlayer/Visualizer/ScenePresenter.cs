@@ -92,7 +92,7 @@ namespace Lanternfish.Visualizer
         /// </summary>
         public async Task StartAsync(string sceneId)
         {
-            if (_disposed) return;
+            if (_disposed || !AppForegroundState.IsForeground) return;
 
             GetRenderTargetSize(out int w, out int h);
             _renderer = new SceneRenderer(_panel, w, h);
@@ -104,6 +104,7 @@ namespace Lanternfish.Visualizer
             }
 
             await LoadSceneAsync(sceneId).ConfigureAwait(true);
+            if (_disposed || !AppForegroundState.IsForeground) return;
 
             // Re-check once layout has certainly settled. The device is created from whatever
             // effective XAML size the panel measured at Start, and Xbox can finish that layout
@@ -121,7 +122,8 @@ namespace Lanternfish.Visualizer
         /// </summary>
         public async Task<bool> LoadSceneAsync(string sceneId)
         {
-            if (_renderer == null || !_renderer.IsAlive || string.IsNullOrEmpty(sceneId)) return false;
+            if (_disposed || !AppForegroundState.IsForeground ||
+                _renderer == null || !_renderer.IsAlive || string.IsNullOrEmpty(sceneId)) return false;
 
             int generation = ++_sceneLoadGeneration;
 
@@ -129,7 +131,9 @@ namespace Lanternfish.Visualizer
             {
                 var uri = new Uri("ms-appx:///Scenes/" + sceneId + ".cso");
                 var file = await StorageFile.GetFileFromApplicationUriAsync(uri);
+                if (_disposed || !AppForegroundState.IsForeground || generation != _sceneLoadGeneration) return false;
                 var buffer = await FileIO.ReadBufferAsync(file);
+                if (_disposed || !AppForegroundState.IsForeground || generation != _sceneLoadGeneration) return false;
 
                 var bytes = new byte[buffer.Length];
                 using (var reader = DataReader.FromBuffer(buffer))
@@ -139,7 +143,7 @@ namespace Lanternfish.Visualizer
 
                 // A newer request wins even if this package read completed later. Without
                 // this guard rapid LB/RB or list selections can end on a stale scene.
-                if (generation != _sceneLoadGeneration || _disposed) return false;
+                if (generation != _sceneLoadGeneration || _disposed || !AppForegroundState.IsForeground) return false;
                 _renderer.SetTransitionsEnabled(new UISettings().AnimationsEnabled);
                 bool loaded = _renderer.SetScene(bytes);
                 if (loaded) CurrentSceneId = sceneId;
@@ -156,6 +160,7 @@ namespace Lanternfish.Visualizer
 
         private void OnForegroundChanged(bool isForeground)
         {
+            if (_disposed) return;
             if (isForeground) StartLoop();
             else
             {
@@ -203,7 +208,7 @@ namespace Lanternfish.Visualizer
 
         private void ApplySize()
         {
-            if (_renderer == null || !_renderer.IsAlive) return;
+            if (_disposed || !AppForegroundState.IsForeground || _renderer == null || !_renderer.IsAlive) return;
             GetRenderTargetSize(out int w, out int h);
             _renderer.Resize(w, h);
         }

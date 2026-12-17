@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
+using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Windows.UI.Text;
@@ -98,8 +99,7 @@ namespace Lanternfish.ViewModels
 
         /// <summary>
         /// R2 render feedback (2026-08-16) - null in a headless host, same nullable-optional
-        /// pattern MyMusicViewModel/App use elsewhere on this class's siblings. Only reason this
-        /// class now holds an app-lifetime-singleton subscription; see Dispose.
+        /// pattern MyMusicViewModel/App use elsewhere on this class's siblings. Unsubscribed in Dispose.
         /// </summary>
         private readonly Lanternfish.Playback.PlaybackEngine? _engine;
 
@@ -109,8 +109,8 @@ namespace Lanternfish.ViewModels
         /// </summary>
         private readonly Windows.UI.Core.CoreDispatcher? _dispatcher;
 
-        /// <summary>Set by Dispose so a dispatcher callback queued before navigation can't touch a torn-down view-model.</summary>
-        private bool _disposed;
+        private readonly CatalogViewLifetime _lifetime;
+        private AlbumMergeResult? _mergeResult;
 
         public Album Album { get; }
         public ObservableCollection<TrackRowViewModel> Tracks { get; } = new();
@@ -138,12 +138,18 @@ namespace Lanternfish.ViewModels
             _engine = engine;
             _dispatcher = Windows.UI.Xaml.Window.Current?.Dispatcher;
             AlbumFactsText = SubtitleText;
+            _lifetime = new CatalogViewLifetime(library, () => ArtBitmap = null, Resume);
             if (_engine != null) _engine.CurrentTrackChanged += OnCurrentTrackChanged;
-            // Deliberately two independent fire-and-forget tasks, not one sequential LoadAsync
-            // - see LoadTracksAsync's own comment for why they used to be sequential (art
-            // awaited FIRST) and what that cost.
-            _ = LoadArtAsync();
-            _ = LoadTracksAsync();
+            if (_lifetime.IsActive) Resume();
+        }
+
+        private void Resume()
+        {
+            // Independent loads. Keep completed rows and their focus targets across a game.
+            var token = _lifetime.Token;
+            _ = LoadArtAsync(token);
+            if (IsLoading) _ = LoadTracksAsync(token);
+            else ApplyNowPlaying();
         }
 
         /// <summary>
@@ -163,16 +169,10 @@ namespace Lanternfish.ViewModels
         /// </summary>
         private void OnCurrentTrackChanged(object? sender, EventArgs e)
         {
-            if (_dispatcher == null)
-            {
-                ApplyNowPlaying();
-                return;
-            }
-
+            if (_dispatcher == null || !Playback.AppForegroundState.IsForeground) return;
             _ = _dispatcher.RunAsync(Windows.UI.Core.CoreDispatcherPriority.Normal, () =>
             {
-                if (_disposed) return; // navigated away between the track change and this callback
-                ApplyNowPlaying();
+                if (_lifetime.IsActive) ApplyNowPlaying();
             });
         }
 
@@ -211,12 +211,13 @@ namespace Lanternfish.ViewModels
         /// key by design (PHILOSOPHY.md §5.3, CLAUDE.md's art-cache row), so it's always a fresh fetch, never a hit off
         /// the grid's own request.
         /// </summary>
-        private async Task LoadArtAsync()
+        private async Task LoadArtAsync(CancellationToken ct)
         {
             try
             {
                 var artCache = ((App)Windows.UI.Xaml.Application.Current).ArtCache;
-                ArtBitmap = await artCache.GetAsync(Album.ArtUri, Core.ArtCache.NowPlayingDecodeCap, Album.SourceId, Album.Id);
+                var bitmap = await artCache.GetAsync(Album.ArtUri, Core.ArtCache.NowPlayingDecodeCap, Album.SourceId, Album.Id, ct);
+                if (!ct.IsCancellationRequested) ArtBitmap = bitmap;
             }
             catch
             {
@@ -237,21 +238,21 @@ namespace Lanternfish.ViewModels
         /// monogram placeholder, via AlbumPage.xaml's NullToVisibilityConverter binding), so
         /// letting art arrive later than the track list costs nothing visually.
         /// </summary>
-        private async Task LoadTracksAsync()
+        private async Task LoadTracksAsync(CancellationToken ct)
         {
-            AlbumMergeResult mergeResult = _library.MergeProvenance.TryGetValue(Album.Id, out var found)
-                ? found
-                // Merge-off view, or a single-source album never went through the merge
-                // dictionary at all (§13's own note: MergeProvenance is only populated when
-                // MergeDuplicates is true) - a one-candidate result is the correct fallback
-                // either way, not a special case TrackListCache needs to know about.
-                : new AlbumMergeResult { Primary = Album, Candidates = new[] { Album } };
-
-            BuildSourcePills(mergeResult);
-
             try
             {
-                var merged = await TrackListCache.GetMergedTracksAsync(mergeResult, _library.SourcePriorityOrder, _library.TryGetSource);
+                // Preserve the navigation snapshot through a canceled fetch. The library
+                // drops merge provenance in the background, and pills are built only once.
+                if (_mergeResult == null)
+                {
+                    _mergeResult = _library.MergeProvenance.TryGetValue(Album.Id, out var found)
+                        ? found : new AlbumMergeResult { Primary = Album, Candidates = new[] { Album } };
+                    BuildSourcePills(_mergeResult);
+                }
+
+                var merged = await TrackListCache.GetMergedTracksAsync(_mergeResult, _library.SourcePriorityOrder, _library.TryGetSource, ct);
+                if (ct.IsCancellationRequested) return;
                 bool hasMultipleDiscs = merged.Any(slot => (slot.Primary.DiscNumber ?? 1) > 1);
                 int? previousDisc = null;
                 foreach (var slot in merged)
@@ -272,6 +273,7 @@ namespace Lanternfish.ViewModels
             }
             catch (Exception ex)
             {
+                if (ct.IsCancellationRequested) return;
                 // Primary's own fetch failing propagates per GetMergedTracksAsync's own
                 // documented failure policy - there's genuinely nothing to show, so surface it
                 // rather than leaving a silently-empty track list the user can't tell apart
@@ -280,7 +282,11 @@ namespace Lanternfish.ViewModels
             }
             finally
             {
-                IsLoading = false;
+                if (!ct.IsCancellationRequested)
+                {
+                    _mergeResult = null;
+                    IsLoading = false;
+                }
             }
         }
 
@@ -346,7 +352,7 @@ namespace Lanternfish.ViewModels
         /// </summary>
         public void Dispose()
         {
-            _disposed = true; // a marshalled OnCurrentTrackChanged callback may already be queued
+            _lifetime.Dispose();
             if (_engine != null) _engine.CurrentTrackChanged -= OnCurrentTrackChanged;
         }
     }

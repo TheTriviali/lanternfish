@@ -122,7 +122,7 @@ namespace Lanternfish.ViewModels
                 // directly below it showed the same album's real cover. Art loading hangs off the
                 // album changing rather than off Refresh, so the ~once-a-second rebuilds during a
                 // crawl (which mostly re-resolve the SAME album) cost nothing.
-                _ = LoadArtAsync(value);
+                if (!_artSuspended) _ = LoadArtAsync(value);
             }
         }
 
@@ -131,6 +131,22 @@ namespace Lanternfish.ViewModels
         // Guards an out-of-order finish: two loads in flight, the first slower, would otherwise
         // leave the card showing the previous album's cover. Same shape as ShelfTileViewModel's.
         private int _artGeneration;
+
+        private bool _artSuspended;
+
+        internal void SuspendArt()
+        {
+            _artSuspended = true;
+            _artGeneration++;
+            ArtBitmap = null;
+        }
+
+        internal void ResumeArt()
+        {
+            if (!_artSuspended) return;
+            _artSuspended = false;
+            _ = LoadArtAsync(Album);
+        }
 
         private async System.Threading.Tasks.Task LoadArtAsync(Album? target)
         {
@@ -332,6 +348,7 @@ namespace Lanternfish.ViewModels
             // exempt from its own exclusion.
             if (_discoverKey != null && albumsByKey.TryGetValue(_discoverKey, out var held))
             {
+                HasContent = true;
                 Album = held;
                 Title = held.Title;
                 Subtitle = DescribeAlbum(held);

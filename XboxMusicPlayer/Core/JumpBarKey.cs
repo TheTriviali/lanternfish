@@ -23,9 +23,25 @@ namespace Lanternfish.Core
     {
         public const string Overflow = "#";
 
+        private static readonly string[] Latin =
+        {
+            "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M",
+            "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"
+        };
+
         public static string FirstLetter(string? value)
         {
-            if (string.IsNullOrEmpty(value)) return Overflow;
+            if (value == null || value.Length == 0) return Overflow;
+
+            // An ASCII initial followed by another ASCII code unit cannot have
+            // a combining mark. Preserve the grapheme path for e.g. decomposed Ä.
+            char first = value[0];
+            if (first <= 127 && (value.Length == 1 || value[1] <= 127))
+            {
+                if (first >= 'A' && first <= 'Z') return Latin[first - 'A'];
+                if (first >= 'a' && first <= 'z') return Latin[first - 'a'];
+                return Overflow;
+            }
 
             var enumerator = StringInfo.GetTextElementEnumerator(value);
             if (!enumerator.MoveNext()) return Overflow;

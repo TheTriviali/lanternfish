@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using System.Threading.Tasks;
+using Lanternfish.Player.Logic.Player;
 using Lanternfish.Core;
 using Lanternfish.Core.Library;
 using Lanternfish.Core.Models;
@@ -367,9 +368,7 @@ namespace Lanternfish.Lyrics
             _requestGate.Invalidate();
             var cancellation = _requestCancellation;
             _requestCancellation = null;
-            if (cancellation == null) return;
-            cancellation.Cancel();
-            cancellation.Dispose();
+            CancellationCleanup.CancelAndDispose(cancellation);
         }
 
         private static bool SameTrack(Track left, Track right)

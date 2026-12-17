@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Threading.Tasks;
 using Windows.Media;
@@ -76,39 +77,99 @@ namespace Lanternfish.Playback
     {
         private readonly MediaPlayer _player = new();
         private readonly MediaPlaybackList _playbackList = new();
-        private readonly Dictionary<string, IMusicSource> _sourcesById;
+        private readonly ConcurrentDictionary<string, IMusicSource> _sourcesById;
 
-        // Phase 7b - kept in lockstep with _playbackList.Items (same successful-resolve
-        // filter, same order, see SetQueueAsync) so CurrentTrack can recover the actual Track
-        // (SourceId/Id/ArtUri) behind whichever MediaPlaybackItem is currently playing.
-        // MediaPlaybackItem/its DisplayProperties carry title/artist/album for SMTC, but not
-        // enough identity for ArtCache.GetAsync's stable (sourceId, itemId) key - this is the
-        // only real bridge back to that from NowPlayingPage.
-        private List<Track> _queueTracks = new();
+        // A binder owns only its occurrence. It must not capture its own MediaPlaybackItem,
+        // the engine or a queue full of siblings. Moving a slot preserves its identity even
+        // when the very same TrackMergeResult occurs more than once.
+        private const string ReplacedMessage = "The queue was replaced while loading.";
+        private volatile TrackQueue _queue;
+        private volatile QueueSlot? _currentSlot;
 
-        // Phase B (HANDOFF.md) - kept in lockstep with _queueTracks/_playbackList.Items the
-        // same way those two are kept in lockstep with each other. Every external reader
-        // (Queue, CurrentTrack, the queue panel, ArtCache lookups) only ever needs the
-        // winning Track, so this parallel list is private and exists purely to give
-        // OnMediaFailed something to fail over into once the winning candidate stops
-        // working mid-playback.
-        private List<IReadOnlyList<Track>> _queueCandidates = new();
+        private sealed class TrackQueue : IReadOnlyList<Track>
+        {
+            private readonly List<QueueSlot> _slots;
+            public readonly QueueLifetime Lifetime;
 
-        /// <summary>The real Track behind whatever's currently playing - null before anything's queued. Raises CurrentTrackChanged, not PropertyChanged (this class isn't INotifyPropertyChanged elsewhere either).</summary>
-        public Track? CurrentTrack { get; private set; }
+            public TrackQueue(int capacity, ConcurrentDictionary<string, IMusicSource> sources)
+            {
+                _slots = new List<QueueSlot>(capacity);
+                Lifetime = new QueueLifetime(sources);
+            }
+
+            // Native item changes can arrive on a media thread during UI edits.
+            // Protect the bounds check and lookup together. Never call WinRT or
+            // subscribers under this lock. The UI owns structural edits.
+            public QueueSlot? At(int index)
+            {
+                lock (_slots) return index >= 0 && index < _slots.Count ? _slots[index] : null;
+            }
+
+            public void Insert(int index, QueueSlot slot)
+            {
+                lock (_slots) _slots.Insert(index, slot);
+            }
+
+            public void RemoveAt(int index)
+            {
+                lock (_slots) _slots.RemoveAt(index);
+            }
+
+            public bool Replace(int index, QueueSlot expected, QueueSlot replacement)
+            {
+                lock (_slots)
+                {
+                    if (index < 0 || index >= _slots.Count || _slots[index] != expected) return false;
+                    _slots[index] = replacement;
+                    return true;
+                }
+            }
+
+            public int Count => _slots.Count;
+            public Track this[int index] => _slots[index].Track;
+            public IEnumerator<Track> GetEnumerator()
+            {
+                foreach (var slot in _slots) yield return slot.Track;
+            }
+            System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => GetEnumerator();
+        }
+
+        // Shared by this generation only. Replacing the queue or disposing the engine
+        // retires all outstanding resolutions in O(1). Backgrounding does neither.
+        private sealed class QueueLifetime
+        {
+            private volatile ConcurrentDictionary<string, IMusicSource>? _sources;
+            public QueueLifetime(ConcurrentDictionary<string, IMusicSource> sources) => _sources = sources;
+            public bool Retired => _sources == null;
+            public void Retire() => _sources = null;
+
+            public Task<Uri> ResolveAsync(Track track)
+            {
+                var sources = _sources;
+                if (sources == null) throw new OperationCanceledException();
+                if (!sources.TryGetValue(track.SourceId, out var source))
+                    throw new InvalidOperationException($"No connected source for '{track.SourceId}'.");
+                return source.ResolveStreamUriAsync(track);
+            }
+        }
+
+        /// <summary>The actual winning track, including a later lazy resolution.</summary>
+        public Track? CurrentTrack => _currentSlot?.Track;
         public event EventHandler? CurrentTrackChanged;
 
-        /// <summary>The live queue, in play order - read-only view of _queueTracks for the Now Playing queue panel (2026-08-05). Same identity/order guarantee the field header above already documents.</summary>
-        public IReadOnlyList<Track> Queue => _queueTracks;
+        /// <summary>Live queue in play order. Its identity changes on replacement.</summary>
+        public IReadOnlyList<Track> Queue => _queue;
 
-        /// <summary>
-        /// Always recomputed from the live list rather than cached - a cached index would
-        /// go stale the moment RemoveAt/Move mutate _playbackList.Items out from under it
-        /// (see RemoveAt's own comment for a concrete case where the naive cached version
-        /// breaks). Queue sizes are nowhere near library scale, so a linear IndexOf here
-        /// isn't the O(n²) trap bug #3 in HANDOFF.md is about.
-        /// </summary>
-        public int CurrentIndex => _playbackList.CurrentItem != null ? _playbackList.Items.IndexOf(_playbackList.CurrentItem) : -1;
+        /// <summary>Use the native list's current index; no scan on transport polling.</summary>
+        public int CurrentIndex
+        {
+            get
+            {
+                if (_playbackList.CurrentItem == null) return -1;
+                uint index = _playbackList.CurrentItemIndex;
+                return index < (uint)_playbackList.Items.Count ? (int)index : -1;
+            }
+        }
 
         /// <summary>Fired after RemoveAt/Move/SetQueueAsync change the queue's contents or order - the queue panel's own resync signal, separate from CurrentTrackChanged (which fires for a track advance that doesn't change the queue's shape at all).</summary>
         public event EventHandler? QueueChanged;
@@ -128,9 +189,10 @@ namespace Lanternfish.Playback
 
         public PlaybackEngine(IEnumerable<IMusicSource> sources)
         {
-            _sourcesById = new Dictionary<string, IMusicSource>();
+            _sourcesById = new ConcurrentDictionary<string, IMusicSource>(StringComparer.Ordinal);
             foreach (var s in sources) _sourcesById[s.SourceId] = s;
 
+            _queue = new TrackQueue(0, _sourcesById);
             _player.AutoPlay = true;
             _player.Source = _playbackList;
             _player.CommandManager.IsEnabled = true; // hands SMTC wiring to the platform
@@ -152,8 +214,11 @@ namespace Lanternfish.Playback
             _lastKnownDuration = TimeSpan.Zero;
             _seekTargetAt = DateTimeOffset.MinValue;
 
-            int index = args.NewItem != null ? _playbackList.Items.IndexOf(args.NewItem) : -1;
-            CurrentTrack = index >= 0 && index < _queueTracks.Count ? _queueTracks[index] : null;
+            // Read the live index so a delayed event cannot revive an earlier item.
+            var queue = _queue;
+            var slot = queue.At(CurrentIndex);
+            if (queue.Lifetime.Retired) return;
+            _currentSlot = slot;
             CurrentTrackChanged?.Invoke(this, EventArgs.Empty);
         }
 
@@ -209,9 +274,12 @@ namespace Lanternfish.Playback
             // whole chain (EQ + tap), not just the tap - see ApplyAudioEffects.
             ApplyAudioEffects();
 
+            var queue = new TrackQueue(tracks.Count, _sourcesById);
+            _queue.Lifetime.Retire();
+            _queue = queue;
+            _currentSlot = null;
             _playbackList.Items.Clear();
-            _queueTracks = new List<Track>(tracks.Count); // fresh list - see field header on why it must stay in lockstep with Items
-            _queueCandidates = new List<IReadOnlyList<Track>>(tracks.Count);
+            if (queue.Lifetime.Retired) return (0, ReplacedMessage);
 
             if (tracks.Count == 0)
             {
@@ -223,11 +291,14 @@ namespace Lanternfish.Playback
 
             string? firstError = null;
             var startEntry = tracks[startIndex];
-            var (startItem, startTrack, startError) = await TryBuildItemAsync(startEntry);
+            var (startItem, startTrack, startError) = await TryBuildItemAsync(queue.Lifetime, startEntry.Candidates, startEntry.Primary);
             int actualStartIndex = -1;
 
             for (int i = 0; i < tracks.Count; i++)
             {
+                // Even synchronous native adds can invoke an app subscriber
+                // that replaces the queue before this loop regains control.
+                if (queue.Lifetime.Retired) return (0, ReplacedMessage);
                 if (i == startIndex)
                 {
                     if (startItem == null || startTrack == null)
@@ -236,244 +307,148 @@ namespace Lanternfish.Playback
                         continue; // this entry is simply absent from the built queue, same as any other failed entry below
                     }
 
-                    _playbackList.Items.Add(startItem);
-                    _queueTracks.Add(startTrack);
-                    _queueCandidates.Add(startEntry.Candidates);
+                    InsertItem(queue, queue.Count, new QueueSlot(startTrack, startEntry.Candidates), startItem);
                     actualStartIndex = _playbackList.Items.Count - 1;
                     continue;
                 }
 
                 var entry = tracks[i];
-                var lazyItem = BuildLazyItem(entry);
-                _playbackList.Items.Add(lazyItem);
-                _queueTracks.Add(entry.Primary); // best-known guess until BuildLazyItem's Binding resolves the real winner - see its own comment
-                _queueCandidates.Add(entry.Candidates);
+                var slot = new QueueSlot(entry.Primary, entry.Candidates);
+                InsertItem(queue, queue.Count, slot, slot.BuildLazyItem(queue.Lifetime));
             }
 
+            if (queue.Lifetime.Retired) return (0, ReplacedMessage);
             if (actualStartIndex > 0)
             {
                 _playbackList.MoveTo((uint)actualStartIndex);
             }
 
+            if (queue.Lifetime.Retired) return (0, ReplacedMessage);
             QueueChanged?.Invoke(this, EventArgs.Empty);
-            return (_playbackList.Items.Count, _playbackList.Items.Count == tracks.Count ? null : firstError);
+            return (queue.Count, queue.Count == tracks.Count ? null : firstError);
         }
 
-        /// <summary>
-        /// R7: builds a MediaPlaybackItem whose real content is resolved lazily by the
-        /// platform, via Windows.Media.Core.MediaBinder + MediaSource.CreateFromMediaBinder -
-        /// available since Windows 10 1607, comfortably under this app's 10.0.17763 floor.
-        /// The platform raises Binding only when it genuinely needs this item's content (its
-        /// own gapless look-ahead), with a deferral so the handler can be the same async
-        /// candidate-failover walk TryBuildItemAsync does eagerly for the start item.
-        ///
-        /// Display properties (title/artist/album/SMTC thumbnail) are set immediately from
-        /// entry.Primary - that's static metadata the app already has, no network needed - so
-        /// the queue panel and SMTC show real info for a not-yet-resolved row instead of a
-        /// blank one.
-        ///
-        /// `item` is captured by the Binding closure below and assigned right after
-        /// construction, before this method returns - the event can only fire once the
-        /// platform actually needs the source, which is strictly later, so it's always
-        /// non-null by the time the handler runs.
-        ///
-        /// ⚠ UNVERIFIED (see glm-work.md/ROADMAP's R7 open questions): whether MediaFailed
-        /// actually fires for an item whose Binding handler completed its deferral without
-        /// calling SetStorageFile/SetUri (the total-failure branch below), whether Binding
-        /// fires early enough to preserve gapless, and whether the visualizer tap still
-        /// negotiates against a binder-created source. None of these are testable without
-        /// real hardware and real network sources - build-clean only until a hands-on pass.
-        /// </summary>
-        private MediaPlaybackItem BuildLazyItem(TrackMergeResult entry)
+        private void InsertItem(TrackQueue queue, int index, QueueSlot slot, MediaPlaybackItem item)
         {
-            var binder = new MediaBinder();
-            MediaPlaybackItem? item = null;
-
-            binder.Binding += async (sender, args) =>
+            // AutoPlay may raise CurrentItemChanged synchronously from Add or Insert.
+            bool append = index == queue.Count;
+            queue.Insert(index, slot);
+            try
             {
-                var deferral = args.GetDeferral();
+                if (append) _playbackList.Items.Add(item);
+                else _playbackList.Items.Insert(index, item);
+            }
+            catch
+            {
+                slot.Retire();
+                queue.RemoveAt(index);
+                throw;
+            }
+        }
+
+        // Static metadata is installed immediately for SMTC. The platform controls
+        // gapless look-ahead. Device tests must still verify deferral failure, local
+        // files, gapless timing and effect negotiation with a binder-created source.
+        private sealed class QueueSlot
+        {
+            private readonly IReadOnlyList<Track> _ranked;
+            private volatile QueueLifetime? _binding;
+            private volatile bool _exhausted;
+            public volatile Track Track;
+            public IReadOnlyList<Track> Candidates => _exhausted ? Array.Empty<Track>() : _ranked;
+
+            public QueueSlot(Track track, IReadOnlyList<Track> candidates)
+            {
+                Track = track;
+                _ranked = candidates;
+            }
+
+            public void Retire() => _binding = null;
+
+            public MediaPlaybackItem BuildLazyItem(QueueLifetime lifetime)
+            {
+                _binding = lifetime;
+                var binder = new MediaBinder();
+                binder.Binding += OnBinding;
+                return BuildPlaybackItem(MediaSource.CreateFromMediaBinder(binder), Track);
+            }
+
+            private async void OnBinding(MediaBinder sender, MediaBindingEventArgs args)
+            {
                 try
                 {
-                    var (file, uri, resolvedTrack, _) = await TryResolveBindingTargetAsync(entry);
-                    int idx = item != null ? _playbackList.Items.IndexOf(item) : -1;
+                    var deferral = args.GetDeferral();
+                    try
+                    {
+                        var lifetime = _binding;
+                        if (lifetime == null) return;
+                        // The original ranked list is needed if the platform retries.
+                        // No candidate map, queue scan or mutable list access on this thread.
+                        for (int i = 0; i < _ranked.Count; i++)
+                        {
+                            if (_binding == null || lifetime.Retired) return;
+                            var candidate = _ranked[i];
+                            Uri uri;
+                            Windows.Storage.StorageFile? file = null;
+                            try
+                            {
+                                uri = await lifetime.ResolveAsync(candidate);
+                                if (_binding == null || lifetime.Retired) return;
+                                if (LocalFileUri.TryGetRef(uri, out var fileRef))
+                                    file = await fileRef.ResolveAsync();
+                            }
+                            catch (Exception) { continue; }
 
-                    if (file != null && resolvedTrack != null)
-                    {
-                        args.SetStorageFile(file);
-                        if (idx >= 0 && idx < _queueTracks.Count) _queueTracks[idx] = resolvedTrack;
+                            if (_binding == null || lifetime.Retired) return;
+                            if (file != null) args.SetStorageFile(file);
+                            else args.SetUri(uri);
+                            Track = candidate;
+                            _exhausted = false;
+                            return;
+                        }
+
+                        // Do not walk the same failed candidates again on MediaFailed.
+                        _exhausted = true;
                     }
-                    else if (uri != null && resolvedTrack != null)
-                    {
-                        args.SetUri(uri);
-                        if (idx >= 0 && idx < _queueTracks.Count) _queueTracks[idx] = resolvedTrack;
-                    }
-                    else if (idx >= 0 && idx < _queueCandidates.Count)
-                    {
-                        // Every candidate already failed here, at bind time - clear this
-                        // slot's remaining candidates so OnMediaFailed (if the platform
-                        // raises it for a source that was never set) doesn't repeat the same
-                        // network attempts; it falls straight to the "candidates exhausted"
-                        // branch and skips the track instead.
-                        _queueCandidates[idx] = Array.Empty<Track>();
-                    }
+                    finally { deferral.Complete(); }
                 }
-                catch
+                catch (Exception ex)
                 {
-                    // An unexpected throw here must not escape this async-void handler (see
-                    // CLAUDE.md's async-void guard rule) - fall through and complete the
-                    // deferral without a source, which is the same "let MediaFailed handle
-                    // it" path as the ordinary total-failure branch above.
+                    System.Diagnostics.Debug.WriteLine("[Media binding] " + ex.GetType().Name);
                 }
-                finally
+            }
+        }
+
+        // Start, explicit insert and runtime failover need a concrete item. Keep rank
+        // order and the last error. Only a runtime failure needs the per-source report.
+        private static async Task<(MediaPlaybackItem? Item, Track? ResolvedTrack, string? Error)> TryBuildItemAsync(
+            QueueLifetime lifetime, IReadOnlyList<Track> candidates, Track primary, int start = 0,
+            List<TrackFailoverFailure>? failures = null, Func<bool>? stillCurrent = null)
+        {
+            string? error = null;
+            for (int i = start; i < candidates.Count; i++)
+            {
+                if (lifetime.Retired || stillCurrent?.Invoke() == false) break;
+                var track = candidates[i];
+                try
                 {
-                    deferral.Complete();
+                    var uri = await lifetime.ResolveAsync(track);
+                    if (lifetime.Retired || stillCurrent?.Invoke() == false) break;
+                    var source = await CreateMediaSourceAsync(uri);
+                    if (lifetime.Retired || stillCurrent?.Invoke() == false) break;
+                    return (BuildPlaybackItem(source, track), track, null);
                 }
-            };
-
-            var lazySource = MediaSource.CreateFromMediaBinder(binder);
-            item = BuildPlaybackItem(lazySource, entry.Primary);
-            return item;
-        }
-
-        /// <summary>
-        /// Resolves one queue entry into a ready-to-queue MediaPlaybackItem, EAGERLY (i.e.
-        /// this awaits the real stream-URI resolution before returning). Used only for
-        /// SetQueueAsync's startIndex entry and for InsertTracksAsync's synchronous
-        /// insertions - see TryResolveBindingTargetAsync/BuildLazyItem for the R7 lazy path
-        /// everything else takes. Failure (every candidate exhausted) is returned, not
-        /// thrown - see SetQueueAsync's own doc comment on why a bad entry degrades to "skip
-        /// it." Returns the Track that actually won (may not be entry.Primary if it fell
-        /// back) alongside the built item, so callers can keep _queueTracks accurate.
-        /// </summary>
-        private async Task<(MediaPlaybackItem? Item, Track? ResolvedTrack, string? Error)> TryBuildItemAsync(TrackMergeResult entry)
-        {
-            var (source, resolvedTrack, _, error) = await TryResolveMediaSourceAsync(entry);
-            if (source == null || resolvedTrack == null) return (null, null, error);
-            return (BuildPlaybackItem(source, resolvedTrack), resolvedTrack, null);
-        }
-
-        /// <summary>
-        /// Walks entry.Candidates in rank order via TrackFailoverResolver until one resolves
-        /// to a real MediaSource, or all are exhausted. Used by TryBuildItemAsync's eager
-        /// path only - factored out of the old BuildItemForReferenceAsync for R7 so a
-        /// MediaSource can be produced without also building a MediaPlaybackItem (the lazy
-        /// path, TryResolveBindingTargetAsync, needs the same candidate walk but resolves to
-        /// a StorageFile/Uri instead, since MediaBindingEventArgs has no way to accept a
-        /// ready-made MediaSource - see that method's own header).
-        /// </summary>
-        private async Task<(MediaSource? Source, Track? ResolvedTrack, IReadOnlyList<TrackFailoverFailure> Failures, string? Error)> TryResolveMediaSourceAsync(TrackMergeResult entry)
-        {
-            var candidatesByReference = new Dictionary<(string, string), Track>();
-            var candidateRefs = new List<Personal.TrackReference>(entry.Candidates.Count);
-            foreach (var candidate in entry.Candidates)
-            {
-                var reference = new Personal.TrackReference { SourceId = candidate.SourceId, TrackId = candidate.Id };
-                candidateRefs.Add(reference);
-                candidatesByReference[(candidate.SourceId, candidate.Id)] = candidate;
+                catch (Exception ex)
+                {
+                    error = ex.Message;
+                    failures?.Add(new TrackFailoverFailure(
+                        new Personal.TrackReference { SourceId = track.SourceId, TrackId = track.Id }, error));
+                }
             }
-
-            var result = await TrackFailoverResolver.ResolveAsync(candidateRefs, reference => ResolveMediaSourceForReferenceAsync(reference, candidatesByReference));
-
-            if (result.Succeeded && result.Value != null)
-            {
-                return (result.Value, candidatesByReference[(result.Resolved!.SourceId, result.Resolved.TrackId)], result.Failures, null);
-            }
-
-            // Every candidate failed - report the last one's message (matches the previous
-            // single-candidate behavior's error shape); the full per-candidate breakdown is
-            // available via result.Failures for a future UI that wants it (PlaybackError
-            // carries the same shape for the mid-playback case, below).
-            string? lastError = result.Failures.Count > 0 ? result.Failures[result.Failures.Count - 1].Error : $"No connected source for '{entry.Primary.SourceId}'.";
-            return (null, null, result.Failures, lastError);
+            return (null, null, error ?? $"No connected source for '{primary.SourceId}'.");
         }
 
-        private async Task<MediaSource> ResolveMediaSourceForReferenceAsync(Personal.TrackReference reference, IReadOnlyDictionary<(string, string), Track> candidatesByReference)
-        {
-            var (streamUri, track) = await ResolveStreamUriForReferenceAsync(reference, candidatesByReference);
-            return await CreateMediaSourceAsync(streamUri, track);
-        }
-
-        /// <summary>
-        /// Mid-playback swap (OnMediaFailed's runtime failover) still needs a whole
-        /// MediaPlaybackItem, not a lazy binder - the failed slot is live NOW, there is
-        /// nothing to defer. Thin wrapper kept for that one caller.
-        /// </summary>
-        private async Task<MediaPlaybackItem> BuildItemForReferenceAsync(Personal.TrackReference reference, IReadOnlyDictionary<(string, string), Track> candidatesByReference)
-        {
-            var (streamUri, track) = await ResolveStreamUriForReferenceAsync(reference, candidatesByReference);
-            var mediaSource = await CreateMediaSourceAsync(streamUri, track);
-            return BuildPlaybackItem(mediaSource, track);
-        }
-
-        private async Task<(Uri StreamUri, Track Track)> ResolveStreamUriForReferenceAsync(Personal.TrackReference reference, IReadOnlyDictionary<(string, string), Track> candidatesByReference)
-        {
-            var track = candidatesByReference[(reference.SourceId, reference.TrackId)];
-
-            if (!_sourcesById.TryGetValue(track.SourceId, out var source))
-            {
-                // Orphaned candidate (source removed/disconnected, or never registered with
-                // THIS PlaybackEngine) - throwing here is what lets TrackFailoverResolver
-                // move on to the next candidate instead of aborting the whole entry.
-                throw new InvalidOperationException($"No connected source for '{track.SourceId}'.");
-            }
-
-            var streamUri = await source.ResolveStreamUriAsync(track);
-            return (streamUri, track);
-        }
-
-        /// <summary>
-        /// R7's lazy path resolves down to a StorageFile-or-Uri, not a MediaSource - unlike
-        /// ResolveMediaSourceForReferenceAsync, because MediaBindingEventArgs has no
-        /// SetMediaSource overload (checked against the real projected type; only
-        /// SetStorageFile/SetStream/SetStreamReference/SetUri/SetAdaptiveMediaSource exist).
-        /// The binder builds its own MediaSource internally from whichever Set* the handler
-        /// calls, so BuildLazyItem's Binding handler needs the file-or-uri split
-        /// CreateMediaSourceAsync already does, one level earlier than usual.
-        /// </summary>
-        private async Task<(Windows.Storage.StorageFile? File, Uri? Uri)> ResolveBindingTargetForReferenceAsync(Personal.TrackReference reference, IReadOnlyDictionary<(string, string), Track> candidatesByReference)
-        {
-            var (streamUri, track) = await ResolveStreamUriForReferenceAsync(reference, candidatesByReference);
-
-            if (LocalFileUri.TryGetRef(streamUri, out var fileRef))
-            {
-                var file = await fileRef.ResolveAsync();
-                return (file, null);
-            }
-
-            return (null, streamUri);
-        }
-
-        /// <summary>Same candidate-walk as TryResolveMediaSourceAsync, but resolving to a StorageFile/Uri pair for BuildLazyItem's Binding handler instead of a MediaSource - see ResolveBindingTargetForReferenceAsync's own header.</summary>
-        private async Task<(Windows.Storage.StorageFile? File, Uri? Uri, Track? ResolvedTrack, string? Error)> TryResolveBindingTargetAsync(TrackMergeResult entry)
-        {
-            var candidatesByReference = new Dictionary<(string, string), Track>();
-            var candidateRefs = new List<Personal.TrackReference>(entry.Candidates.Count);
-            foreach (var candidate in entry.Candidates)
-            {
-                var reference = new Personal.TrackReference { SourceId = candidate.SourceId, TrackId = candidate.Id };
-                candidateRefs.Add(reference);
-                candidatesByReference[(candidate.SourceId, candidate.Id)] = candidate;
-            }
-
-            var result = await TrackFailoverResolver.ResolveAsync(candidateRefs, reference => ResolveBindingTargetForReferenceAsync(reference, candidatesByReference));
-
-            if (result.Succeeded)
-            {
-                return (result.Value.File, result.Value.Uri, candidatesByReference[(result.Resolved!.SourceId, result.Resolved.TrackId)], null);
-            }
-
-            string? lastError = result.Failures.Count > 0 ? result.Failures[result.Failures.Count - 1].Error : $"No connected source for '{entry.Primary.SourceId}'.";
-            return (null, null, null, lastError);
-        }
-
-        /// <summary>
-        /// Wraps an already-resolved (or lazily-binder-backed - see BuildLazyItem)
-        /// MediaSource into a MediaPlaybackItem with SMTC display properties, factored out of
-        /// the old BuildItemForReferenceAsync for R7 so both the eager and lazy paths share
-        /// it. `track` supplies title/artist/album/thumbnail - for the lazy path this is
-        /// entry.Primary (best-known guess), which is fine because SMTC metadata is display
-        /// text, not identity, and gets no worse than it already was pre-resolution.
-        /// </summary>
+        /// <summary>Apply the same display properties on both eager and lazy paths.</summary>
         private static MediaPlaybackItem BuildPlaybackItem(MediaSource mediaSource, Track track)
         {
             var item = new MediaPlaybackItem(mediaSource);
@@ -509,20 +484,23 @@ namespace Lanternfish.Playback
         /// </summary>
         public async Task<(int QueuedCount, string? FirstError)> InsertTracksAsync(int atIndex, IReadOnlyList<TrackMergeResult> tracks)
         {
-            if (_queueTracks.Count == 0) ApplyAudioEffects();
+            var queue = _queue;
+            if (queue.Count == 0) ApplyAudioEffects();
 
-            atIndex = Math.Max(0, Math.Min(atIndex, _queueTracks.Count));
+            atIndex = Math.Max(0, Math.Min(atIndex, queue.Count));
             string? firstError = null;
             int inserted = 0;
 
             foreach (var entry in tracks)
             {
-                var (item, resolvedTrack, error) = await TryBuildItemAsync(entry);
+                var (item, resolvedTrack, error) = await TryBuildItemAsync(queue.Lifetime, entry.Candidates, entry.Primary);
+                if (queue.Lifetime.Retired) return (0, ReplacedMessage);
                 if (item == null || resolvedTrack == null) { firstError ??= error; continue; }
 
-                _playbackList.Items.Insert(atIndex + inserted, item);
-                _queueTracks.Insert(atIndex + inserted, resolvedTrack);
-                _queueCandidates.Insert(atIndex + inserted, entry.Candidates);
+                // Removals can shorten the same queue while a stream resolves.
+                int index = Math.Min(atIndex + inserted, queue.Count);
+                InsertItem(queue, index, new QueueSlot(resolvedTrack, entry.Candidates), item);
+                if (queue.Lifetime.Retired) return (0, ReplacedMessage);
                 inserted++;
             }
 
@@ -532,7 +510,7 @@ namespace Lanternfish.Playback
 
         /// <summary>"Add to queue" - insert at the end.</summary>
         public Task<(int QueuedCount, string? FirstError)> AppendAsync(IReadOnlyList<TrackMergeResult> tracks)
-            => InsertTracksAsync(_queueTracks.Count, tracks);
+            => InsertTracksAsync(_queue.Count, tracks);
 
         /// <summary>
         /// "Play next" - insert right after CurrentIndex. CurrentIndex is -1 on an empty
@@ -545,7 +523,7 @@ namespace Lanternfish.Playback
         /// <summary>Queue panel's A: jump straight to and play a specific row, past or upcoming.</summary>
         public bool JumpTo(int index)
         {
-            if (index < 0 || index >= _queueTracks.Count) return false;
+            if (index < 0 || index >= _queue.Count) return false;
             _playbackList.MoveTo((uint)index);
             return true;
         }
@@ -561,9 +539,7 @@ namespace Lanternfish.Playback
         /// resolved winners, so persisting from it would silently discard the alternates.
         /// </summary>
         public IReadOnlyList<Track> CandidatesAt(int index)
-            => index >= 0 && index < _queueCandidates.Count
-                ? _queueCandidates[index]
-                : Array.Empty<Track>();
+            => _queue.At(index)?.Candidates ?? Array.Empty<Track>();
 
         /// <summary>
         /// Queue panel's X. Removing the currently-playing row needs care: MediaPlaybackList
@@ -578,20 +554,35 @@ namespace Lanternfish.Playback
         /// </summary>
         public bool RemoveAt(int index)
         {
-            if (index < 0 || index >= _queueTracks.Count) return false;
+            var queue = _queue;
+            var slot = queue.At(index);
+            if (slot == null) return false;
 
             if (index == CurrentIndex)
             {
-                if (index < _queueTracks.Count - 1) _playbackList.MoveNext();
+                if (index < queue.Count - 1) _playbackList.MoveNext();
                 else if (index > 0) _playbackList.MovePrevious();
                 else _player.Pause();
             }
 
-            _playbackList.Items.RemoveAt(index);
-            _queueTracks.RemoveAt(index);
-            _queueCandidates.RemoveAt(index);
+            if (queue.Lifetime.Retired || slot != queue.At(index)) return false;
+            RemoveItem(queue, index, slot);
+            slot.Retire();
+            if (ReferenceEquals(_currentSlot, slot)) _currentSlot = null;
+
             QueueChanged?.Invoke(this, EventArgs.Empty);
             return true;
+        }
+
+        private void RemoveItem(TrackQueue queue, int index, QueueSlot slot)
+        {
+            queue.RemoveAt(index);
+            try { _playbackList.Items.RemoveAt(index); }
+            catch
+            {
+                queue.Insert(index, slot);
+                throw;
+            }
         }
 
         /// <summary>
@@ -607,22 +598,16 @@ namespace Lanternfish.Playback
         /// </summary>
         public bool Move(int fromIndex, int toIndex)
         {
-            if (fromIndex < 0 || fromIndex >= _queueTracks.Count) return false;
-            if (toIndex < 0 || toIndex >= _queueTracks.Count) return false;
-            if (fromIndex == toIndex) return false;
-            if (fromIndex == CurrentIndex) return false;
+            var queue = _queue;
+            var slot = queue.At(fromIndex);
+            if (slot == null || toIndex < 0 || toIndex >= queue.Count) return false;
+            if (fromIndex == toIndex || fromIndex == CurrentIndex) return false;
 
             var item = _playbackList.Items[fromIndex];
-            var track = _queueTracks[fromIndex];
-            var candidates = _queueCandidates[fromIndex];
-
-            _playbackList.Items.RemoveAt(fromIndex);
-            _queueTracks.RemoveAt(fromIndex);
-            _queueCandidates.RemoveAt(fromIndex);
-
-            _playbackList.Items.Insert(toIndex, item);
-            _queueTracks.Insert(toIndex, track);
-            _queueCandidates.Insert(toIndex, candidates);
+            RemoveItem(queue, fromIndex, slot);
+            if (queue.Lifetime.Retired) return false;
+            InsertItem(queue, toIndex, slot, item);
+            if (queue.Lifetime.Retired) return false;
 
             QueueChanged?.Invoke(this, EventArgs.Empty);
             return true;
@@ -632,7 +617,7 @@ namespace Lanternfish.Playback
         // constructor takes the concrete type. Async because resolving a local file's
         // token or path forces an await - this is why SetQueueAsync's loop awaits
         // this call now instead of treating it as synchronous (Phase 6).
-        private static async Task<MediaSource> CreateMediaSourceAsync(Uri streamUri, Track track)
+        private static async Task<MediaSource> CreateMediaSourceAsync(Uri streamUri)
         {
             // Local files come back from LocalFileSource as a synthetic winrt-storage-file
             // URI (see LocalFileUri.cs) because MediaPlayer wants a StorageFile object, not
@@ -950,77 +935,89 @@ namespace Lanternfish.Playback
         /// </summary>
         private async void OnMediaFailed(MediaPlayer sender, MediaPlayerFailedEventArgs args)
         {
+            // The native callback is async void: exceptions must not escape the
+            // event handler and terminate background playback's process.
+            try { await HandleMediaFailedAsync(args); }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("[Playback failover] " + ex.GetType().Name);
+            }
+        }
+
+        private async Task HandleMediaFailedAsync(MediaPlayerFailedEventArgs args)
+        {
             // Captured FIRST and unconditionally: every early return below used to throw this
             // away, including the "index < 0" one that fires when the very first item of a fresh
             // queue fails to open - which is the most common real case and was the least
             // diagnosable. The HRESULT is the whole diagnosis; see PlaybackErrorEventArgs.
+            var queue = _queue;
             string failure = DescribeMediaFailure(args);
             LastMediaFailure = failure;
 
+            var failedItem = _playbackList.CurrentItem;
             int index = CurrentIndex;
-            if (index < 0 || index >= _queueCandidates.Count)
+            var slot = queue.At(index);
+            if (queue.Lifetime.Retired) return;
+            if (failedItem == null || slot == null)
             {
                 PlaybackError?.Invoke(this, new PlaybackErrorEventArgs { Track = CurrentTrack, MediaFailure = failure });
                 return;
             }
 
-            var failedTrack = _queueTracks[index];
-            var fullCandidates = _queueCandidates[index];
+            var failedTrack = slot.Track;
+            var candidates = slot.Candidates;
+            bool StillCurrent() => !queue.Lifetime.Retired && CurrentIndex == index &&
+                Equals(_playbackList.CurrentItem, failedItem) && queue.At(index) == slot &&
+                ReferenceEquals(slot.Track, failedTrack);
 
-            // Everything up to and including the currently-playing candidate has already
-            // been tried (either at build time, or by a previous call to this handler) -
-            // only what's ranked after it is worth attempting now.
-            var remaining = new List<Track>();
-            bool passedFailed = false;
-            foreach (var candidate in fullCandidates)
+            int next = 0;
+            while (next < candidates.Count)
             {
-                if (!passedFailed)
-                {
-                    if (candidate.SourceId == failedTrack.SourceId && candidate.Id == failedTrack.Id) passedFailed = true;
-                    continue;
-                }
-                remaining.Add(candidate);
+                var candidate = candidates[next++];
+                if (candidate.SourceId == failedTrack.SourceId && candidate.Id == failedTrack.Id) break;
             }
 
-            if (remaining.Count > 0)
+            IReadOnlyList<TrackFailoverFailure> failures = Array.Empty<TrackFailoverFailure>();
+            if (next < candidates.Count)
             {
-                var candidatesByReference = new Dictionary<(string, string), Track>();
-                var candidateRefs = new List<Personal.TrackReference>(remaining.Count);
-                foreach (var candidate in remaining)
+                var attempts = new List<TrackFailoverFailure>();
+                var (item, winner, _) = await TryBuildItemAsync(queue.Lifetime, candidates, failedTrack, next, attempts, StillCurrent);
+                if (!StillCurrent()) return;
+                if (item != null && winner != null)
                 {
-                    var reference = new Personal.TrackReference { SourceId = candidate.SourceId, TrackId = candidate.Id };
-                    candidateRefs.Add(reference);
-                    candidatesByReference[(candidate.SourceId, candidate.Id)] = candidate;
-                }
-
-                var result = await TrackFailoverResolver.ResolveAsync(candidateRefs, reference => BuildItemForReferenceAsync(reference, candidatesByReference));
-
-                if (result.Succeeded && result.Value != null)
-                {
-                    _playbackList.Items[index] = result.Value;
-                    _queueTracks[index] = candidatesByReference[(result.Resolved!.SourceId, result.Resolved.TrackId)];
+                    var replacement = new QueueSlot(winner, candidates);
+                    if (!queue.Replace(index, slot, replacement)) return;
+                    try { _playbackList.Items[index] = item; }
+                    catch
+                    {
+                        queue.Replace(index, replacement, slot);
+                        throw;
+                    }
+                    slot.Retire();
+                    if (ReferenceEquals(_currentSlot, slot)) _currentSlot = replacement;
                     QueueChanged?.Invoke(this, EventArgs.Empty);
                     return;
                 }
+                failures = attempts;
+            }
 
-                PlaybackError?.Invoke(this, new PlaybackErrorEventArgs { Track = failedTrack, Failures = result.Failures, MediaFailure = failure });
-            }
-            else
-            {
-                PlaybackError?.Invoke(this, new PlaybackErrorEventArgs { Track = failedTrack, Failures = Array.Empty<TrackFailoverFailure>(), MediaFailure = failure });
-            }
+            if (!StillCurrent()) return;
+            PlaybackError?.Invoke(this, new PlaybackErrorEventArgs { Track = failedTrack, Failures = failures, MediaFailure = failure });
 
             // Every candidate exhausted - skip the track. Same direction-picking as
             // RemoveAt's own doc comment: MoveNext() alone silently no-ops on the last item
             // with no auto-repeat configured, which would leave the now-dead item current.
-            if (index < _queueTracks.Count - 1) _playbackList.MoveNext();
+            if (!StillCurrent()) return;
+            if (index < queue.Count - 1) _playbackList.MoveNext();
             else if (index > 0) _playbackList.MovePrevious();
             else _player.Pause();
         }
 
         public void Dispose()
         {
+            _queue.Lifetime.Retire();
             _player.MediaFailed -= OnMediaFailed;
+            _playbackList.CurrentItemChanged -= OnCurrentItemChanged;
             _player.Dispose();
         }
     }

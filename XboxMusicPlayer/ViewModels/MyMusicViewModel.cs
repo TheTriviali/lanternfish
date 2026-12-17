@@ -5,6 +5,7 @@ using System.Collections.Specialized;
 using System.Linq;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Lanternfish.Core.Library;
+using Lanternfish.Personal;
 
 namespace Lanternfish.ViewModels
 {
@@ -85,7 +86,6 @@ namespace Lanternfish.ViewModels
         partial void OnLikedSortModeChanged(LikedSortMode value)
         {
             RebuildLikes();
-            ContentChanged?.Invoke(this, EventArgs.Empty);
         }
 
         private void OnLikesChanged(object? sender, NotifyCollectionChangedEventArgs e) => RebuildLikes();
@@ -111,22 +111,34 @@ namespace Lanternfish.ViewModels
                     .ToList()
                 : _personal.Likes.ToList();
 
+            var available = new Dictionary<(string?, string?, string?), Queue<PersonalTrackRowViewModel>>();
+            foreach (var row in LikedSongs)
+            {
+                var key = LikeKey(row.Candidates, row.Title);
+                if (!available.TryGetValue(key, out var occurrences))
+                    available[key] = occurrences = new Queue<PersonalTrackRowViewModel>();
+                occurrences.Enqueue(row);
+            }
+
             var target = new List<PersonalTrackRowViewModel>(source.Count);
             foreach (var like in source)
             {
-                var row = PersonalTrackRowViewModel.ForLike(like);
+                var key = LikeKey(like.Candidates, like.Title);
+                var row = available.TryGetValue(key, out var occurrences) && occurrences.Count > 0
+                    ? occurrences.Dequeue() : PersonalTrackRowViewModel.ForLike(like);
                 row.RefreshAvailability(_library);
                 target.Add(row);
             }
 
-            ReconcileRows(LikedSongs, target, (a, b) => LikeKey(a) == LikeKey(b));
-
+            ReconcileRows(LikedSongs, target);
             ContentChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        // A like's identity is its primary candidate (LikeEntry has no EntryId by design).
-        private static string LikeKey(PersonalTrackRowViewModel row)
-            => row.Candidates.Count > 0 ? row.Candidates[0].SourceId + "|" + row.Candidates[0].TrackId : row.Title;
+        // Structured keys avoid delimiter collisions, with title fallback for legacy
+        // records without candidates. Each existing occurrence is claimed only once.
+        private static (string?, string?, string?) LikeKey(IReadOnlyList<TrackReference> candidates, string title)
+            => candidates.Count > 0 ? (candidates[0].SourceId, candidates[0].TrackId, null)
+                : (null, null, string.IsNullOrEmpty(title) ? "Unknown title" : title);
 
         private void RebuildPlaylists()
         {
@@ -169,38 +181,21 @@ namespace Lanternfish.ViewModels
             ContentChanged?.Invoke(this, EventArgs.Empty);
         }
 
-        /// <summary>
-        /// Remove/Insert/Move-only reconcile keyed by a caller-supplied identity predicate.
-        /// Rows are cheap value-ish wrappers, so unlike the album/artist reconcilers this one
-        /// replaces a matched row's CONTENT by simply keeping the existing instance when its
-        /// identity matches - a like's displayed fields can't change without its identity
-        /// changing, so there's nothing to update in place.
-        /// </summary>
+        // Reuse rows and preserve focus. Membership is indexed; only actual moves
+        // require a positional search in the ObservableCollection.
         private static void ReconcileRows(
             ObservableCollection<PersonalTrackRowViewModel> current,
-            IReadOnlyList<PersonalTrackRowViewModel> target,
-            Func<PersonalTrackRowViewModel, PersonalTrackRowViewModel, bool> sameIdentity)
+            IReadOnlyList<PersonalTrackRowViewModel> target)
         {
+            var retained = new HashSet<PersonalTrackRowViewModel>(target);
             for (int i = current.Count - 1; i >= 0; i--)
-            {
-                bool stillPresent = false;
-                foreach (var candidate in target)
-                {
-                    if (sameIdentity(current[i], candidate)) { stillPresent = true; break; }
-                }
-                if (!stillPresent) current.RemoveAt(i);
-            }
+                if (!retained.Contains(current[i])) current.RemoveAt(i);
 
+            var existing = new HashSet<PersonalTrackRowViewModel>(current);
             for (int i = 0; i < target.Count; i++)
             {
-                if (i < current.Count && sameIdentity(current[i], target[i])) continue;
-
-                int existing = -1;
-                for (int j = i; j < current.Count; j++)
-                {
-                    if (sameIdentity(current[j], target[i])) { existing = j; break; }
-                }
-                if (existing >= 0) current.Move(existing, i);
+                if (i < current.Count && ReferenceEquals(current[i], target[i])) continue;
+                if (existing.Contains(target[i])) current.Move(current.IndexOf(target[i]), i);
                 else current.Insert(i, target[i]);
             }
         }

@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Windows.UI.Core;
+using Lanternfish.Player.Logic.Player;
 using Lanternfish.Core;
 using Lanternfish.Core.Library;
 using Lanternfish.Core.Models;
@@ -151,7 +152,10 @@ namespace Lanternfish.ViewModels
         private readonly PersonalLibraryService _personal;
         private readonly CoreDispatcher _dispatcher;
 
+        private readonly CatalogViewLifetime _lifetime;
+        private readonly HashSet<string> _lateSources = new(StringComparer.Ordinal);
         private CancellationTokenSource? _pending;
+        private bool _needsSearch;
         private string _query = string.Empty;
 
         public SearchViewModel(MusicLibrary library, PersonalLibraryService personal)
@@ -161,6 +165,7 @@ namespace Lanternfish.ViewModels
             _dispatcher = CoreWindow.GetForCurrentThread().Dispatcher;
 
             ProgressText = _library.RefreshProgressText;
+            _lifetime = new CatalogViewLifetime(library, Suspend, Resume);
             _library.PropertyChanged += Library_PropertyChanged;
             foreach (var query in SearchHistorySettings.Load()) RecentQueries.Add(query);
         }
@@ -223,33 +228,72 @@ namespace Lanternfish.ViewModels
 
         private void Library_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            if (e.PropertyName == nameof(MusicLibrary.RefreshProgressText)) ProgressText = _library.RefreshProgressText;
+            if (_lifetime.IsActive && e.PropertyName == nameof(MusicLibrary.RefreshProgressText))
+                ProgressText = _library.RefreshProgressText;
+        }
+
+        private void CancelPending()
+        {
+            var pending = _pending;
+            _pending = null;
+            ShowSpinner = false;
+            CancellationCleanup.CancelAndDispose(pending);
+        }
+
+        private void Suspend()
+        {
+            CancelPending();
+            foreach (var section in Sections)
+                if (section.ShowShelf)
+                    foreach (var item in section.AllItems)
+                        if (item is ShelfTileViewModel tile) tile.SuspendArt();
+        }
+
+        private void Resume()
+        {
+            ProgressText = _library.RefreshProgressText;
+            foreach (var section in Sections)
+                if (section.ShowShelf)
+                    foreach (var item in section.AllItems)
+                        if (item is ShelfTileViewModel tile) tile.ResumeArt();
+
+            // A rendered query owns its existing sections, focus targets and expansion.
+            // Only retry sources which never contributed before we were hidden.
+            if (_needsSearch) StartQuery();
+            else if (_lateSources.Count > 0)
+            {
+                _pending = new CancellationTokenSource();
+                var ct = _pending.Token;
+                var remaining = _library.BeginTrackSearch(_query, ct, _lateSources);
+                _lateSources.Clear();
+                WatchLateSources(remaining, _query, ct);
+            }
         }
 
         /// <summary>Called from the query box's TextChanged. Debounced - every keystroke supersedes the one before it.</summary>
         public void OnQueryChanged(string raw)
         {
             _query = raw?.Trim() ?? string.Empty;
-
-            _pending?.Cancel();
-            _pending?.Dispose();
-            _pending = null;
-
-            if (_query.Length == 0)
+            CancelPending();
+            _lateSources.Clear();
+            _needsSearch = _query.Length > 0;
+            ShowEmptyPrompt = !_needsSearch;
+            if (!_needsSearch)
             {
-                Sections.Clear(); // no containers realized in an empty state - nothing to lose focus
+                Sections.Clear();
                 HeroItem = null;
-                ShowEmptyPrompt = true;
                 ShowNoResults = false;
-                ShowSpinner = false;
                 IsStale = false;
                 return;
             }
 
-            ShowEmptyPrompt = false;
-            var cts = new CancellationTokenSource();
-            _pending = cts;
-            _ = RunAsync(_query, cts.Token);
+            if (_lifetime.IsActive) StartQuery();
+        }
+
+        private void StartQuery()
+        {
+            _pending = new CancellationTokenSource();
+            _ = RunAsync(_query, _pending.Token);
         }
 
         private async Task RunAsync(string query, CancellationToken ct)
@@ -258,19 +302,24 @@ namespace Lanternfish.ViewModels
             {
                 await Task.Delay(DebounceMs, ct).ConfigureAwait(true);
 
-                IsStale = Sections.Count > 0; // dim what's already there rather than blanking it
-                _ = ShowSpinnerAfterDelayAsync(ct);
-
-                // --- the three free sections, computed synchronously off the local index ---
-                var albums = BuildAlbums(query);
-                var artists = BuildArtists(query);
-                var playlists = BuildPlaylists(query);
-
-                // --- songs: the only network work on this screen ---
+                ct.ThrowIfCancellationRequested();
+                IsStale = Sections.Count > 0;
                 var handles = _library.BeginTrackSearch(query, ct);
                 var all = Task.WhenAll(handles.Select(h => h.Task));
-                await Task.WhenAny(all, Task.Delay(RenderGateMs, ct)).ConfigureAwait(true);
-                ct.ThrowIfCancellationRequested();
+                if (!all.IsCompleted)
+                {
+                    // Both deadlines start together. No detached spinner can wake after
+                    // Render has already completed, or after another query took ownership.
+                    var deadline = Task.Delay(RenderGateMs, ct);
+                    await Task.WhenAny(all, Task.Delay(SpinnerDelayMs, ct));
+                    ct.ThrowIfCancellationRequested();
+                    if (!all.IsCompleted && !deadline.IsCompleted)
+                    {
+                        ShowSpinner = true;
+                        await Task.WhenAny(all, deadline);
+                        ct.ThrowIfCancellationRequested();
+                    }
+                }
 
                 var songRows = new List<SearchTrackRowViewModel>();
                 var failures = new List<string>();
@@ -287,11 +336,11 @@ namespace Lanternfish.ViewModels
                     else late.Add(handle); // still in flight at the gate - appended later, never re-ranked
                 }
 
-                Render(query, songRows, albums, artists, playlists, failures);
+                // Materialize local matches only for a query that actually reached render.
+                Render(query, songRows, BuildAlbums(query), BuildArtists(query), BuildPlaylists(query), failures);
+                _needsSearch = false;
                 RememberQuery(query);
-                ct.ThrowIfCancellationRequested();
-
-                if (late.Count > 0) _ = AppendStragglersAsync(late, query, ct);
+                WatchLateSources(late, query, ct);
             }
             catch (OperationCanceledException)
             {
@@ -301,22 +350,14 @@ namespace Lanternfish.ViewModels
             {
                 await RunOnUiAsync(() =>
                 {
+                    if (ct.IsCancellationRequested) return;
+                    _needsSearch = false;
                     ShowSpinner = false;
                     IsStale = false;
                     ShowNoResults = Sections.Count == 0;
                     System.Diagnostics.Debug.WriteLine($"[E1 search] orchestrator failed: {ex}");
                 }).ConfigureAwait(true);
             }
-        }
-
-        private async Task ShowSpinnerAfterDelayAsync(CancellationToken ct)
-        {
-            try
-            {
-                await Task.Delay(SpinnerDelayMs, ct).ConfigureAwait(true);
-                ShowSpinner = true;
-            }
-            catch (OperationCanceledException) { }
         }
 
         // --- section builders ---
@@ -350,10 +391,10 @@ namespace Lanternfish.ViewModels
             var hits = new List<(ShelfTileViewModel, SearchMatchTier, string, string)>();
             // Same ArtistGrouping the Artists grid and Home's shelves use - a second grouping
             // here would be the silent-divergence bug that class was extracted to prevent.
-            foreach (var summary in ArtistGrouping.BuildAll(_library.Albums).Values)
+            var matches = ArtistGrouping.BuildAll(_library.Albums, name => SearchRanking.Match(name, query) != SearchMatchTier.None);
+            foreach (var summary in matches.Values)
             {
                 var tier = SearchRanking.Match(summary.Name, query);
-                if (tier == SearchMatchTier.None) continue;
                 var subtitle = summary.Albums.Count == 1 ? "1 album" : $"{summary.Albums.Count} albums";
                 hits.Add((ShelfTileViewModel.ForArtist(summary.ArtistKey, summary, summary.Name, subtitle), tier, summary.Name, summary.ArtistKey));
             }
@@ -470,37 +511,55 @@ namespace Lanternfish.ViewModels
             }
         }
 
-        private async Task AppendStragglersAsync(List<SourceTrackSearch> late, string query, CancellationToken ct)
+        private void WatchLateSources(IReadOnlyList<SourceTrackSearch> late, string query, CancellationToken ct)
         {
             foreach (var handle in late)
             {
-                try
+                _lateSources.Add(handle.SourceId);
+                _ = AppendLateSourceAsync(handle, query, ct);
+            }
+        }
+
+        private async Task AppendLateSourceAsync(SourceTrackSearch handle, string query, CancellationToken ct)
+        {
+            try
+            {
+                var outcome = await handle.Task;
+                if (ct.IsCancellationRequested) return;
+                var rows = ToRows(outcome.Tracks, query);
+                if (rows.Count == 0 && outcome.Error == null) return;
+
+                var section = Sections.FirstOrDefault(s => s.Kind == SearchSectionKind.Songs);
+                if (section == null)
                 {
-                    var outcome = await handle.Task.ConfigureAwait(true);
-                    ct.ThrowIfCancellationRequested();
-
-                    var section = Sections.FirstOrDefault(s => s.Kind == SearchSectionKind.Songs);
-                    if (section == null) continue; // no Songs section rendered - nothing to append into
-
-                    if (outcome.Error != null)
-                    {
-                        section.ErrorText = ErrorCodes.Annotate($"Couldn't search {handle.DisplayName}.", ErrorCodes.TrackSearchFailed);
-                        continue;
-                    }
-
-                    var rows = ToRows(outcome.Tracks, query).Cast<object>().ToList();
-                    section.AppendLateResults(rows, (a, b) =>
-                    {
-                        var x = (SearchTrackRowViewModel)a;
-                        var y = (SearchTrackRowViewModel)b;
-                        return SearchRanking.CompareItems(x.Tier, x.Title, x.Identity, y.Tier, y.Title, y.Identity);
-                    });
+                    // The first song may arrive AFTER the render gate. Append a new
+                    // section at the bottom without moving any existing shelf.
+                    section = new SearchSectionViewModel(SearchSectionKind.Songs,
+                        BestTier(rows.Select(r => r.Tier)), Array.Empty<object>());
+                    Sections.Add(section);
                 }
-                catch (OperationCanceledException) { return; }
-                catch (Exception ex)
+                if (outcome.Error != null)
                 {
-                    System.Diagnostics.Debug.WriteLine($"[E1 search] straggler {handle.SourceId} failed: {ex.Message}");
+                    section.ErrorText = ErrorCodes.Annotate($"Couldn't search {handle.DisplayName}.", ErrorCodes.TrackSearchFailed);
+                    return;
                 }
+
+                section.AppendLateResults(rows, (a, b) =>
+                {
+                    var x = (SearchTrackRowViewModel)a;
+                    var y = (SearchTrackRowViewModel)b;
+                    return SearchRanking.CompareItems(x.Tier, x.Title, x.Identity, y.Tier, y.Title, y.Identity);
+                });
+                ShowNoResults = false;
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested) { }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine($"[E1 search] straggler {handle.SourceId} failed: {ex.Message}");
+            }
+            finally
+            {
+                if (!ct.IsCancellationRequested) _lateSources.Remove(handle.SourceId);
             }
         }
 
@@ -526,9 +585,7 @@ namespace Lanternfish.ViewModels
         public void Dispose()
         {
             _library.PropertyChanged -= Library_PropertyChanged;
-            _pending?.Cancel();
-            _pending?.Dispose();
-            _pending = null;
+            _lifetime.Dispose();
         }
     }
 }

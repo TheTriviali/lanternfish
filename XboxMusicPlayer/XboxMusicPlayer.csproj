@@ -233,6 +233,7 @@
     <Compile Include="ViewModels\AlbumTileViewModel.cs" />
     <Compile Include="ViewModels\AlbumTileReconciler.cs" />
     <Compile Include="ViewModels\AlbumViewModel.cs" />
+    <Compile Include="ViewModels\CatalogViewLifetime.cs" />
     <Compile Include="ViewModels\ArtistSummary.cs" />
     <Compile Include="ViewModels\ArtistTileViewModel.cs" />
     <Compile Include="ViewModels\ArtistAlbumsViewModel.cs" />

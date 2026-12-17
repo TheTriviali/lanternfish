@@ -35,9 +35,7 @@ namespace Lanternfish
         {
             this.InitializeComponent();
             this.KeyDown += ArtistPage_KeyDown;
-            // Same discipline as every other page in this app - see ArtistAlbumsViewModel.
-            // Dispose's own comment for what it actually does and why it exists even though
-            // this view-model subscribes to nothing.
+            // End the view's foreground and catalog subscriptions on navigation.
             this.Unloaded += (_, __) => ViewModel?.Dispose();
         }
 
@@ -203,9 +201,7 @@ namespace Lanternfish
         private void ArtistInfoButton_Click(object sender, RoutedEventArgs e)
         {
             if (ViewModel == null) return;
-            Frame.Navigate(typeof(ArtistInfoPage), new ArtistInfoRequest(
-                ViewModel.ArtistName, ViewModel.Monogram, ViewModel.FactsText,
-                ViewModel.BiographyText, ViewModel.GenresText, ViewModel.ArtBitmap, ViewModel.ArtistPhoto));
+            Frame.Navigate(typeof(ArtistInfoPage), new ArtistInfoRequest(ViewModel));
         }
 
         /// <summary>

@@ -37,7 +37,20 @@ namespace Lanternfish.ViewModels
             Tier = tier;
         }
 
-        public Track Track { get; }
+        public Track Track { get; private set; }
+
+        // All Songs reuses the row only for the same source and track id.
+        internal void UpdateTrack(Track track)
+        {
+            var previous = Track;
+            if (ReferenceEquals(previous, track)) return;
+            Track = track;
+            OnPropertyChanged(nameof(Track));
+            if (previous.Title != track.Title) OnPropertyChanged(nameof(Title));
+            if (previous.Artist != track.Artist) OnPropertyChanged(nameof(Artist));
+            if (previous.Album != track.Album) OnPropertyChanged(nameof(Album));
+            if (previous.Duration != track.Duration) OnPropertyChanged(nameof(DurationText));
+        }
 
         /// <summary>
         /// R2 render feedback (2026-08-16, Noah: "no highlight or feedback for what song is

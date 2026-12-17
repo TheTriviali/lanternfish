@@ -83,6 +83,15 @@ namespace Lanternfish.Personal
             return char.IsWhiteSpace(before) || char.IsPunctuation(before) || char.IsSeparator(before);
         }
 
+        // Album search calls this for every catalog row. Avoid a params array per album.
+        public static SearchMatchTier BestMatch(string query, string? first, string? second)
+        {
+            var best = Match(first, query);
+            if (best == SearchMatchTier.Exact) return best;
+            var other = Match(second, query);
+            return other < best ? other : best;
+        }
+
         /// <summary>
         /// Best (lowest) tier across several candidate strings - a track matches on its title,
         /// artist or album, and the strongest of those is what the row is worth.
