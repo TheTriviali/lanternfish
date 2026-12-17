@@ -7,6 +7,7 @@ using Windows.UI.Xaml;
 using Windows.UI.Xaml.Controls;
 using Windows.UI.Xaml.Input;
 using Windows.UI.Xaml.Media.Imaging;
+using Lanternfish.Player.Logic.Player;
 using Lanternfish.Core.Models;
 using Lanternfish.Playback;
 
@@ -85,8 +86,7 @@ namespace Lanternfish.Controls
         {
             _presentationGeneration++;
             _timer.Stop();
-            _artCancellation?.Cancel();
-            _artCancellation?.Dispose();
+            CancellationCleanup.CancelAndDispose(_artCancellation);
             _artCancellation = null;
             _artTrack = null;
             ArtImage.Source = null;
@@ -214,8 +214,7 @@ namespace Lanternfish.Controls
 
         private async Task RefreshArtAsync(Track? track)
         {
-            _artCancellation?.Cancel();
-            _artCancellation?.Dispose();
+            CancellationCleanup.CancelAndDispose(_artCancellation);
             _artCancellation = new CancellationTokenSource();
             var token = _artCancellation.Token;
 

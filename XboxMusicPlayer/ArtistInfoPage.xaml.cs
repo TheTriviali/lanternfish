@@ -26,6 +26,7 @@ namespace Lanternfish
             KeyDown += ArtistInfoPage_KeyDown;
             Loaded += (_, __) =>
             {
+                _lifetime?.Dispose();
                 _lifetime = new CatalogViewLifetime(null, ReleaseArt, ResumeArt);
                 ResumeArt();
             };

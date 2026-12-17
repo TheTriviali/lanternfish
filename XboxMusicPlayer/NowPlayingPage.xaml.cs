@@ -206,8 +206,7 @@ namespace Lanternfish
             _idleCheckTimer.Stop();
             CancelShortcutRecognition();
 
-            _artCancellation?.Cancel();
-            _artCancellation?.Dispose();
+            CancellationCleanup.CancelAndDispose(_artCancellation);
             _artCancellation = null;
 
             if (_modalStatePushed)
@@ -245,8 +244,7 @@ namespace Lanternfish
                 _focusLabelFadeStoryboard = null;
                 CancelShortcutRecognition();
                 _viewModel.SuspendPresentation();
-                _artCancellation?.Cancel();
-                _artCancellation?.Dispose();
+                CancellationCleanup.CancelAndDispose(_artCancellation);
                 _artCancellation = null;
                 ArtImage.Source = null;
                 ArtImage.Visibility = Visibility.Collapsed;
@@ -573,8 +571,7 @@ namespace Lanternfish
         private async void RefreshArtwork()
         {
             if (!CanPresent) return;
-            _artCancellation?.Cancel();
-            _artCancellation?.Dispose();
+            CancellationCleanup.CancelAndDispose(_artCancellation);
             _artCancellation = new CancellationTokenSource();
             var token = _artCancellation.Token;
             var track = _viewModel.CurrentTrack;

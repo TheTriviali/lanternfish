@@ -12,6 +12,7 @@ using Windows.Storage.AccessCache;
 using Windows.Storage.FileProperties;
 using Windows.Storage.Streams;
 using Windows.UI.Xaml.Media.Imaging;
+using Lanternfish.Player.Logic.Player;
 using Lanternfish.Playback;
 
 namespace Lanternfish.Core
@@ -383,11 +384,7 @@ namespace Lanternfish.Core
 
             // MemoryManager may call this from another thread. No XAML mutations
             // are performed here, and cancellation never runs under the cache lock.
-            if (retired != null)
-            {
-                try { retired.Cancel(); }
-                finally { retired.Dispose(); }
-            }
+            CancellationCleanup.CancelAndDispose(retired);
         }
 
         // --- disk tier (raw bytes, one file per (sourceId, itemId, cap)) ---

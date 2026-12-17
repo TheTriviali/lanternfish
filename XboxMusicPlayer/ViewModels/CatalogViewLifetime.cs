@@ -1,7 +1,7 @@
 using System;
 using System.ComponentModel;
-using System.Diagnostics;
 using System.Threading;
+using Lanternfish.Player.Logic.Player;
 using Lanternfish.Core.Library;
 using Lanternfish.Playback;
 
@@ -59,9 +59,7 @@ namespace Lanternfish.ViewModels
             var retired = _active;
             if (retired == null) return;
             _active = null;
-            try { retired.Cancel(); }
-            catch (AggregateException ex) { Debug.WriteLine("[View] Cancellation failed: " + ex); }
-            finally { retired.Dispose(); }
+            CancellationCleanup.CancelAndDispose(retired);
             _suspend();
         }
 

@@ -10,6 +10,7 @@ using Windows.Storage.FileProperties;
 using Windows.Storage.Pickers;
 using Windows.Storage.Search;
 using Windows.Storage.Streams;
+using Lanternfish.Player.Logic.Player;
 using Lanternfish.Playback;
 using Lanternfish.Core.Models;
 using Lanternfish.Player.Logic.Lyrics;
@@ -184,6 +185,7 @@ namespace Lanternfish.Core.Sources
         private int _indexGeneration;
         // Keep only lightweight references for the foreground reachability probe.
         private Dictionary<string, LocalFileRef>? _volumeReferences;
+        private int _probeGeneration;
 
         // Item 7 (§4.6): the volume-root set as of the last successful BuildIndexAsync or
         // ProbeVolumesAsync, whichever ran more recently. Null means "never determined this
@@ -412,12 +414,14 @@ namespace Lanternfish.Core.Sources
         /// </summary>
         public async Task ProbeVolumesAsync(CancellationToken ct = default)
         {
+            ct.ThrowIfCancellationRequested();
             Dictionary<string, LocalFileRef>? representative;
-            int generation;
+            int generation, probe;
             lock (_indexLock)
             {
                 representative = _volumeReferences;
                 generation = _indexGeneration;
+                probe = ++_probeGeneration;
             }
             if (representative == null || representative.Count == 0) return;
 
@@ -443,8 +447,12 @@ namespace Lanternfish.Core.Sources
             }
 
             ct.ThrowIfCancellationRequested();
+            // A new index can publish during the same foreground generation. Its
+            // successful file resolves (or a newer probe) supersede this observation.
             lock (_indexLock)
-                if (generation == _indexGeneration) _availableVolumes = available;
+                if (generation == _indexGeneration && probe == _probeGeneration &&
+                    ReferenceEquals(representative, _volumeReferences))
+                    _availableVolumes = available;
         }
 
         /// <summary>
@@ -482,17 +490,7 @@ namespace Lanternfish.Core.Sources
                 retired = _indexLifetime;
                 _indexLifetime = new CancellationTokenSource();
             }
-            CancelIndexLifetime(retired);
-        }
-
-        private static void CancelIndexLifetime(CancellationTokenSource retired)
-        {
-            try { retired.Cancel(); }
-            catch (AggregateException ex)
-            {
-                System.Diagnostics.Debug.WriteLine("[Local index cancellation] " + ex.GetType().Name);
-            }
-            finally { retired.Dispose(); }
+            CancellationCleanup.CancelAndDispose(retired);
         }
 
         private async Task<LocalIndex> GetOrBuildIndexAsync(CancellationToken ct)
@@ -563,7 +561,7 @@ namespace Lanternfish.Core.Sources
                         }
                     }
                 }
-                if (retired != null) CancelIndexLifetime(retired);
+                CancellationCleanup.CancelAndDispose(retired);
             }
         }
 

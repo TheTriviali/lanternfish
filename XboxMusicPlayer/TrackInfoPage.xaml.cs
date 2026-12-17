@@ -31,6 +31,7 @@ namespace Lanternfish
             KeyDown += TrackInfoPage_KeyDown;
             Loaded += (_, __) =>
             {
+                _lifetime?.Dispose();
                 _lifetime = new CatalogViewLifetime(((App)Application.Current).Library, ReleaseArt, ResumeArt);
                 ResumeArt();
             };

@@ -6,6 +6,7 @@ using System.Linq;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using System.Threading.Tasks;
+using Lanternfish.Player.Logic.Player;
 using Lanternfish.Core.Models;
 using Lanternfish.Core.Sources;
 
@@ -348,12 +349,12 @@ namespace Lanternfish.Core.Library
                     (entry == null || _entries.Contains(entry));
         }
 
-        private bool IsCurrentCrawl(SourceEntry entry, CancellationTokenSource owner)
+        private bool IsCurrentCrawl(SourceEntry entry, CatalogOperation owner)
         {
             lock (_lock)
                 return !_disposed && !_indexSuspended && entry.IsEnabled &&
                     _entries.Contains(entry) && ReferenceEquals(entry.Crawl, owner) &&
-                    !owner.IsCancellationRequested;
+                    !owner.Token.IsCancellationRequested;
         }
 
         // R2 (All Songs) - GetSongsAsync's cache. Guarded by _lock, pointer-swap only, same
@@ -484,12 +485,14 @@ namespace Lanternfish.Core.Library
         public async Task RemoveSourceAsync(string sourceId)
         {
             SourceEntry? removed = null;
+            CatalogOperation? retired = null;
             lock (_lock)
             {
                 for (int i = 0; i < _entries.Count; i++)
                 {
                     if (_entries[i].Source.SourceId != sourceId) continue;
                     removed = _entries[i];
+                    retired = removed.DetachCrawl();
                     _entries.RemoveAt(i);
                     break;
                 }
@@ -497,7 +500,7 @@ namespace Lanternfish.Core.Library
             }
             if (removed == null) return;
 
-            removed.CancelCrawl();
+            retired?.Retire();
 
             await RunOnUiAsync(() =>
             {
@@ -736,6 +739,7 @@ namespace Lanternfish.Core.Library
         /// </summary>
         public async Task SetSourceEnabledAsync(string sourceId, bool enabled, CancellationToken ct = default)
         {
+            CatalogOperation? retired = null;
             SourceEntry? entry = null;
             lock (_lock)
             {
@@ -747,8 +751,9 @@ namespace Lanternfish.Core.Library
                 }
                 if (entry == null || entry.IsEnabled == enabled) return;
                 entry.IsEnabled = enabled;
-                if (!enabled) entry.CancelCrawl();
+                if (!enabled) retired = entry.DetachCrawl();
             }
+            retired?.Retire();
 
             await RunOnUiAsync(() =>
             {
@@ -764,35 +769,27 @@ namespace Lanternfish.Core.Library
 
         private async Task RefreshSourceAsync(SourceEntry entry, CancellationToken ct)
         {
-            // Belt-and-suspenders: every caller (RefreshAllAsync/RefreshStaleAsync/the public
-            // RefreshSourceAsync(sourceId) overload feeding the Settings row's manual refresh
-            // button) already filters disabled entries out before reaching here, but a source
-            // toggled off mid-await could still land here via a race - re-check under the lock
-            // rather than trust the caller's earlier snapshot.
-            lock (_lock)
-            {
-                if (!entry.IsEnabled) return;
-            }
-
             // An explicit refresh while one is already running RESTARTS it rather than
             // joining it. That's the honest behaviour for the "Refresh library" button
             // (§5.5): a user who just added music to the server and pressed Refresh must not
             // be silently handed the result of a crawl that started before they added it.
-            CancellationTokenSource cts;
+            CatalogOperation? retired;
+            CatalogOperation crawl;
             lock (_lock)
             {
                 if (_disposed || _indexSuspended || !entry.IsEnabled ||
                     !_entries.Contains(entry) || ct.IsCancellationRequested) return;
-                entry.CancelCrawl();
-                cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
-                entry.Crawl = cts;
+                retired = entry.Crawl;
+                crawl = new CatalogOperation(CancellationTokenSource.CreateLinkedTokenSource(ct));
+                entry.Crawl = crawl;
             }
+            retired?.Retire();
 
             try
             {
                 await RunOnUiAsync(() =>
                 {
-                    if (!IsCurrentCrawl(entry, cts)) return;
+                    if (!IsCurrentCrawl(entry, crawl)) return;
                     entry.Status.State = LibraryRefreshState.Refreshing;
                     entry.Status.CrawlProgressCount = 0;
                     UpdateDerivedState();
@@ -809,7 +806,7 @@ namespace Lanternfish.Core.Library
                 // rows the crawl hasn't reached yet stay served untouched. Only the final
                 // successful publish below replaces the list outright (that's what makes
                 // server-side deletions actually disappear).
-                if (!IsCurrentCrawl(entry, cts)) return;
+                if (!IsCurrentCrawl(entry, crawl)) return;
                 var baseline = entry.Albums;
                 var progressStopwatch = System.Diagnostics.Stopwatch.StartNew();
                 long lastPublishMs = 0;
@@ -837,7 +834,7 @@ namespace Lanternfish.Core.Library
                     // the crawl-progress line reading "0 albums so far…" for the whole
                     // crawl (Noah's report). Don't reintroduce a sentinel that has to
                     // survive arithmetic to stay correct.
-                    if (!IsCurrentCrawl(entry, cts)) return;
+                    if (!IsCurrentCrawl(entry, crawl)) return;
                     if (everPublished && progressStopwatch.ElapsedMilliseconds - lastPublishMs < 1000) return;
                     everPublished = true;
                     lastPublishMs = progressStopwatch.ElapsedMilliseconds;
@@ -857,12 +854,12 @@ namespace Lanternfish.Core.Library
                     int crawledCount = crawledSoFar.Count;
                     lock (_lock)
                     {
-                        if (!IsCurrentCrawl(entry, cts)) return;
+                        if (!IsCurrentCrawl(entry, crawl)) return;
                         entry.Albums = union;
                     }
                     await RunOnUiAsync(() =>
                     {
-                        if (!IsCurrentCrawl(entry, cts)) return;
+                        if (!IsCurrentCrawl(entry, crawl)) return;
                         entry.Status.AlbumCount = union.Count;
                         entry.Status.CrawlProgressCount = crawledCount;
                         ApplyMerged(BuildMerged());
@@ -870,18 +867,18 @@ namespace Lanternfish.Core.Library
                     }).ConfigureAwait(false);
                 }
 
-                var albums = await CrawlSourceAsync(entry.Source, cts.Token, PublishPageAsync).ConfigureAwait(false);
+                var albums = await CrawlSourceAsync(entry.Source, crawl.Token, PublishPageAsync).ConfigureAwait(false);
 
-                cts.Token.ThrowIfCancellationRequested();
+                crawl.Token.ThrowIfCancellationRequested();
 
                 lock (_lock)
                 {
-                    if (!IsCurrentCrawl(entry, cts)) return;
+                    if (!IsCurrentCrawl(entry, crawl)) return;
                     entry.Albums = albums;
                 }
                 await RunOnUiAsync(() =>
                 {
-                    if (!IsCurrentCrawl(entry, cts)) return;
+                    if (!IsCurrentCrawl(entry, crawl)) return;
                     entry.Status.AlbumCount = albums.Count;
                     entry.Status.LastSuccessfulCrawlUtc = DateTimeOffset.UtcNow;
                     entry.Status.LastError = null;
@@ -893,8 +890,8 @@ namespace Lanternfish.Core.Library
 
                 // Persist after publishing, not before: the user seeing fresh albums is the
                 // point, and a failed write only costs a re-crawl next launch.
-                if (IsCurrentCrawl(entry, cts))
-                    await _store.SaveAsync(entry.Source.SourceId, albums, cts.Token).ConfigureAwait(false);
+                if (IsCurrentCrawl(entry, crawl))
+                    await _store.SaveAsync(entry.Source.SourceId, albums, crawl.Token).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -912,7 +909,7 @@ namespace Lanternfish.Core.Library
                 // rolling back.)
                 await RunOnUiAsync(() =>
                 {
-                    if (!IsCurrentCrawl(entry, cts)) return;
+                    if (!IsCurrentCrawl(entry, crawl)) return;
                     entry.Status.LastError = $"{ex.GetType().Name}: {ex.Message}";
                     entry.Status.State = LibraryRefreshState.Offline;
                     entry.Status.CrawlProgressCount = null;
@@ -923,9 +920,9 @@ namespace Lanternfish.Core.Library
             {
                 lock (_lock)
                 {
-                    if (ReferenceEquals(entry.Crawl, cts)) entry.Crawl = null;
+                    if (ReferenceEquals(entry.Crawl, crawl)) entry.Crawl = null;
                 }
-                cts.Dispose();
+                crawl.Finish();
             }
         }
 
@@ -1014,6 +1011,7 @@ namespace Lanternfish.Core.Library
         public void DropMemoryIndex(bool suspend)
         {
             int generation;
+            List<CatalogOperation> crawls;
             LocalFileSource[] localSources;
             CancellationTokenSource retired;
             lock (_lock)
@@ -1028,19 +1026,16 @@ namespace Lanternfish.Core.Library
                 // cancels it; a new generation must wait for non-cancelable I/O.
                 _songsGeneration++;
                 _mergeProvenance = EmptyProvenance;
-                foreach (var entry in _entries)
-                {
-                    entry.CancelCrawl();       // a crawl mid-flight would repopulate what we're dropping
-                    entry.Albums = Array.Empty<Album>();
-                }
+                crawls = DetachCrawlsLocked();
+                foreach (var entry in _entries) entry.Albums = Array.Empty<Album>();
                 _loaded = false;
                 localSources = suspend ? _entries.Select(e => e.Source).OfType<LocalFileSource>().ToArray()
                     : Array.Empty<LocalFileSource>();
             }
 
             foreach (var local in localSources) local.ReleaseIndex();
-            try { retired.Cancel(); }
-            finally { retired.Dispose(); }
+            foreach (var crawl in crawls) crawl.Retire();
+            CancellationCleanup.CancelAndDispose(retired);
 
             _ = RunOnUiAsync(() =>
             {
@@ -1449,22 +1444,28 @@ namespace Lanternfish.Core.Library
                     throw new OperationCanceledException("The Songs build was retired.", ct);
         }
 
-        private sealed class SongsBuild
+        private sealed class SongsBuild : CatalogOperation
+        {
+            public SongsBuild(int generation, CancellationTokenSource owner) : base(owner) => Generation = generation;
+            public int Generation { get; }
+            public Task<List<Track>> Task { get; set; } = null!;
+        }
+
+        // A crawl and a Songs build have the same ownership race. Retire requests
+        // cancellation, while Finish runs when the asynchronous operation actually drains.
+        private class CatalogOperation
         {
             private readonly CancellationTokenSource _owner;
             private readonly object _lifetimeLock = new();
             private bool _retired, _canceling, _finished;
 
-            public SongsBuild(int generation, CancellationTokenSource owner)
+            public CatalogOperation(CancellationTokenSource owner)
             {
-                Generation = generation;
                 _owner = owner;
                 Token = owner.Token;
             }
 
-            public int Generation { get; }
             public CancellationToken Token { get; }
-            public Task<List<Track>> Task { get; set; } = null!;
 
             // Do not run cancellation callbacks under MusicLibrary._lock, and do
             // not dispose the source while another thread is calling Cancel.
@@ -1476,11 +1477,7 @@ namespace Lanternfish.Core.Library
                     _retired = _canceling = true;
                 }
 
-                try { _owner.Cancel(); }
-                catch (AggregateException ex)
-                {
-                    System.Diagnostics.Debug.WriteLine("[AllSongs cancellation] " + ex.GetType().Name);
-                }
+                try { CancellationCleanup.Cancel(_owner); }
                 finally
                 {
                     bool dispose;
@@ -2067,21 +2064,34 @@ namespace Lanternfish.Core.Library
             return Task.CompletedTask;
         }
 
+        // Detach under _lock to close publication immediately. Source callbacks may
+        // re-enter the registry from another thread, so run them only after unlocking.
+        private List<CatalogOperation> DetachCrawlsLocked()
+        {
+            var retired = new List<CatalogOperation>();
+            foreach (var entry in _entries)
+            {
+                var crawl = entry.DetachCrawl();
+                if (crawl != null) retired.Add(crawl);
+            }
+            return retired;
+        }
+
         public void Dispose()
         {
+            List<CatalogOperation> crawls;
             lock (_lock)
             {
                 if (_disposed) return;
                 _disposed = true;
-                foreach (var entry in _entries) entry.CancelCrawl();
+                crawls = DetachCrawlsLocked();
             }
-            _residencyCancellation.Cancel();
-            _residencyCancellation.Dispose();
+            foreach (var crawl in crawls) crawl.Retire();
+            CancellationCleanup.CancelAndDispose(_residencyCancellation);
             // A canceled in-flight loader still owns a final Release; keep the
             // managed gate alive until those tasks and this library are collectible.
         }
 
-        /// <summary>One registered source: the source itself, its bound status, its current album list, and its in-flight crawl.</summary>
         private sealed class SourceEntry
         {
             public SourceEntry(IMusicSource source, SourceStatus status)
@@ -2109,15 +2119,13 @@ namespace Lanternfish.Core.Library
             public volatile IReadOnlyList<Album> Albums = Array.Empty<Album>();
 
             /// <summary>In-flight crawl, if any. Only touched under MusicLibrary._lock.</summary>
-            public CancellationTokenSource? Crawl;
+            public CatalogOperation? Crawl;
 
-            public void CancelCrawl()
+            public CatalogOperation? DetachCrawl()
             {
                 var crawl = Crawl;
                 Crawl = null;
-                if (crawl == null) return;
-                try { crawl.Cancel(); }
-                catch (ObjectDisposedException) { /* already finished and disposed itself - nothing to cancel */ }
+                return crawl;
             }
         }
     }

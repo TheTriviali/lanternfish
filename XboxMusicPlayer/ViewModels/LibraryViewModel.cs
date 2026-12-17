@@ -651,7 +651,7 @@ namespace Lanternfish.ViewModels
             if (owner != null)
             {
                 ClearPendingSongs(owner);
-                owner.Cancel();
+                CancellationCleanup.Cancel(owner);
             }
             IsSongsLoading = false;
         }
@@ -757,6 +757,7 @@ namespace Lanternfish.ViewModels
         /// </summary>
         private void OnCurrentTrackChanged(object? sender, EventArgs e)
         {
+            if (!_catalogGate.CanRefresh(AppForegroundState.IsForeground)) return;
             // Null dispatcher means no XAML host (the headless verification harness) - nothing to
             // marshal to and no frames to protect, same reasoning as QueueRebuild's own branch.
             if (_dispatcher == null)

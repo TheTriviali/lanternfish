@@ -6,6 +6,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Windows.UI.Core;
+using Lanternfish.Player.Logic.Player;
 using Lanternfish.Core;
 using Lanternfish.Core.Library;
 using Lanternfish.Core.Models;
@@ -236,10 +237,7 @@ namespace Lanternfish.ViewModels
             var pending = _pending;
             _pending = null;
             ShowSpinner = false;
-            if (pending == null) return;
-            try { pending.Cancel(); }
-            catch (AggregateException ex) { System.Diagnostics.Debug.WriteLine("[Search] Cancellation failed: " + ex); }
-            finally { pending.Dispose(); }
+            CancellationCleanup.CancelAndDispose(pending);
         }
 
         private void Suspend()
