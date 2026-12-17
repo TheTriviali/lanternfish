@@ -14,7 +14,7 @@
 
 ---
 
-## Worktree — background performance PR (2026-12-11)
+## Worktree — background performance PR (2026-12-16)
 
 Branch `perf/background-playback`, based on `57983ce94864bae773ae591970175ea9d2bff4e0`.
 [Draft PR #3](https://github.com/TheTriviali/lanternfish/pull/3), a proposed contribution to D2
@@ -26,38 +26,50 @@ roadmap sequence. The upstream 0.7.0 checkpoint below is historical baseline evi
   Browse/Home preserve focusable row identity and release decoded art; ordinary rebuilds wait
   for the restored catalog. Retaining row metadata is a deliberate tradeoff pending real memory
   and controller evidence.
-- Artwork loads have provisional encoded-byte and concurrency bounds. Songs builds have a
-  single draining owner, cancellation-aware waiters, generation checks and coalesced progress.
-  Removable storage uses bounded pages and incremental indexing, retaining the existing
-  accepted-file and depth limits. Application activation no longer repeats process initialization
-  or global navigation registration.
+- Artwork loads have provisional encoded-byte and concurrency bounds. The latest disk reader
+  bounds the actual read on the opened stream and does not delete a potentially in-progress
+  zero-byte write. Songs builds have a single draining owner, cancellation-aware waiters,
+  generation checks and coalesced progress.
+- Removable storage uses bounded pages and incremental indexing, retaining the existing
+  accepted-file and depth limits. It now snapshots managed metadata, groups albums once per
+  index, builds only requested album pages, and retrieves album tracks by key. Retired scans
+  drain before replacement; independent waiters detach, and an abandoned scan is canceled.
+  Application activation initializes services/handlers once and waits for a visible root
+  before evaluating first-run onboarding.
 - Queue reconciliation reuses exact row occurrences with compact indexed chains; ordinary
   playback changes avoid Home shelf rebuilds. MediaPlayer/MediaPlaybackList, EQ and traversal
   policy are preserved. No new dependencies, schema/identity changes, queue caps or forced
   quality reductions. Native buffer defaults are unchanged.
 
-**Executed evidence** at source checkpoint `75c989c33ada85e6b543263dbb23f1c887a71089`:
+**Executed evidence** at published source `2641fcef6d0d32078dba368813326661cc871f6d`:
 287/287 portable tests (75 Personal + 212 Player Logic), zero failed/skipped; production-source
-catalog harness 8/8, including reproduced cancellation/invalidation failures corrected and
-240 scenario executions in 30 consecutive expanded-harness runs before final checkout validation.
-Git diff whitespace checks passed. Real C# 9 reference-assembly compilation of all 137 app and
-five effect project sources passed for baseline and candidate in both Debug and Release symbol
-modes, including effect winmdobj compilation and the actual MVVM source generator; compiler
-warning-message sets are unchanged. XAML fields were synthesized declarations, not compiled XAML.
-Twelve Linux microbenchmark cases verified queue target-selection identity; the compact matcher
-reduces reordered-case allocations versus the preceding PR matcher. Duplicate-heavy 10k-row
-selection traded some measured CPU time for allocation savings; reordered cases can still
-allocate more than upstream. These are not device or full-reconciliation measurements.
-[Reproducible scripts and receipts](https://github.com/wyattowalsh/lanternfish/tree/b6f1463d7406f2e8163e9c0ed1169c130e44789f/validation/followup).
+catalog harness 8/8; USB harness 6/6 versus 1/6 at the preceding PR head. The byte-identical
+candidate tree passed all six USB scenarios in 30 consecutive runs (180 scenario executions).
+Real C# 9 reference-assembly compilation of all 137 app and five effect project sources passed
+for preceding and published source, in both Debug and Release symbol modes, including
+effect winmdobj compilation and the actual MVVM source generator; compiler warning-message
+multisets are unchanged. XAML fields were synthesized declarations, not compiled XAML.
+Git tree identity and diff whitespace checks passed.
+
+In a fake-storage 2,000-file/200-album query fixture, 15 alternating runs per revision
+(tiering off) yielded median 28,878,464 → 2,954,632 bytes of temporary current-thread managed
+allocation and median 25.35 → 10.29 ms; repeated projected tag-property reads fell from 855,999
+to zero. These results exclude initial indexing, retained group references, native memory,
+disk latency and Xbox execution. The earlier queue target-selection benchmark remains valid
+at its own source checkpoint; reordered cases may allocate more than upstream, and the
+duplicate-heavy selection trades some measured CPU time for fewer allocations.
+[Latest reproducible scripts and receipts](https://github.com/wyattowalsh/lanternfish/tree/979be34ead9dc955c0e9cf22ff906c2fec873bb0/validation/usb-followup).
+[Earlier catalog/compiler/queue evidence](https://github.com/wyattowalsh/lanternfish/tree/b6f1463d7406f2e8163e9c0ed1169c130e44789f/validation/followup).
 
 **Not build-clean, render-verified, or hardware-verified.** Hosted CI's matrix and independent
 no-action runner probe failed before recorded steps; no native Windows build result exists.
-Required: Windows Debug x64 and Release x64 SideloadOnly with both ILC stages; package activation
-and controller/focus, artwork and renderer restore checks; native queue/failover, gapless,
-shuffle/repeat, EQ, SMTC and source compatibility; real Xbox background-memory and audio
-continuity measurements in applicable dev/retail environments. No confirmed crash cause,
-console speedup or Xbox One S support guarantee is claimed. Aggressive view eviction, native
-buffer tuning and changed traversal policy require separate evidence. Keep PR in draft.
+Required: Windows Debug x64 and Release x64 SideloadOnly with both ILC stages; package activation,
+prelaunch/onboarding, controller/focus, artwork disk read/write and renderer restore checks;
+native queue/failover, gapless, shuffle/repeat, EQ, SMTC and source compatibility; real USB
+scan/tag/volume behavior and Xbox background-memory/audio-continuity measurements in applicable
+dev/retail environments. No confirmed crash cause, measured console speedup or Xbox One S
+support guarantee is claimed. Aggressive view eviction, native buffer tuning and changed
+traversal policy require separate evidence. Keep PR in draft.
 
 ### Upstream baseline notes (2026-08-17)
 
