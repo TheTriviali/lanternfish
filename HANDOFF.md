@@ -14,62 +14,50 @@
 
 ---
 
-## Worktree — background performance PR (2026-12-16)
+## Worktree for the background playback PR (2026-12-17)
 
-Branch `perf/background-playback`, based on `57983ce94864bae773ae591970175ea9d2bff4e0`.
-[Draft PR #3](https://github.com/TheTriviali/lanternfish/pull/3), a proposed contribution to D2
-and related D1/D9 verification debt, not a shipped release or a new maintainer-approved
-roadmap sequence. The upstream 0.7.0 checkpoint below is historical baseline evidence.
+[Draft PR #3](https://github.com/TheTriviali/lanternfish/pull/3) on
+`perf/background-playback` is based on `57983ce94864bae773ae591970175ea9d2bff4e0`.
+It contributes to D2 and related D1/D9 verification. The upstream 0.7.0 checkpoint
+below remains historical. Keep the PR in draft pending native and device evidence.
 
-- Background transitions close presentation admission, cancel retired catalog/USB/art
-  operations, stop transport timers and visualizer capture, and retire Player renderer resources.
-  Browse/Home preserve focusable row identity and release decoded art; ordinary rebuilds wait
-  for the restored catalog. Retaining row metadata is a deliberate tradeoff pending real memory
-  and controller evidence.
-- Artwork loads have provisional encoded-byte and concurrency bounds. The latest disk reader
-  bounds the actual read on the opened stream and does not delete a potentially in-progress
-  zero-byte write. Songs builds have a single draining owner, cancellation-aware waiters,
-  generation checks and coalesced progress.
-- Removable storage uses bounded pages and incremental indexing, retaining the existing
-  accepted-file and depth limits. It now snapshots managed metadata, groups albums once per
-  index, builds only requested album pages, and retrieves album tracks by key. Retired scans
-  drain before replacement; independent waiters detach, and an abandoned scan is canceled.
-  Application activation initializes services/handlers once and waits for a visible root
-  before evaluating first-run onboarding.
-- Queue reconciliation reuses exact row occurrences with compact indexed chains; ordinary
-  playback changes avoid Home shelf rebuilds. MediaPlayer/MediaPlaybackList, EQ and traversal
-  policy are preserved. No new dependencies, schema/identity changes, queue caps or forced
-  quality reductions. Native buffer defaults are unchanged.
+- Hiding the app stops presentation timers and sample capture, retires renderer resources
+  and releases decoded art. Home, Browse, album, artist and search views preserve focusable
+  rows. Catalog-dependent work resumes after restoration. An interrupted artist scan resumes
+  at its unfinished album. Partial searches retry only outstanding sources.
+- Artwork reads and concurrency are bounded. Catalog crawls retire outside the registry lock.
+  Cancellation callback failures are contained. Songs builds drain before replacement and
+  coalesce progress. USB indexing uses bounded pages, managed tag snapshots and keyed groups.
+  Stale volume probes cannot supersede newer successful observations.
+- Queue rows reuse exact occurrences. Replacement and disposal invalidate delayed playback
+  requests. A successful sole primary binding skips both the candidate map and item lookup.
+  MediaPlayer, full-length MediaPlaybackList, traversal, native buffers, EQ, source identities
+  and quality policy remain in place. No new shipping dependencies or schema changes.
 
-**Executed evidence** at published source `2641fcef6d0d32078dba368813326661cc871f6d`:
-287/287 portable tests (75 Personal + 212 Player Logic), zero failed/skipped; production-source
-catalog harness 8/8; USB harness 6/6 versus 1/6 at the preceding PR head. The byte-identical
-candidate tree passed all six USB scenarios in 30 consecutive runs (180 scenario executions).
-Real C# 9 reference-assembly compilation of all 137 app and five effect project sources passed
-for preceding and published source, in both Debug and Release symbol modes, including
-effect winmdobj compilation and the actual MVVM source generator; compiler warning-message
-multisets are unchanged. XAML fields were synthesized declarations, not compiled XAML.
-Git tree identity and diff whitespace checks passed.
+**Verified at published source** `5fe703f6a661f6a9bcf886f6973950b44a8cad4a`,
+tree `e4ffef493ef8ab3689f20cb801b87ba50289cdec`. Release portable tests passed 290/290
+(76 Personal and 214 Player Logic) with zero skips. Source-linked scenarios passed 44/44
+(18 view/cancellation, 10 playback, eight catalog, six USB and two probe races).
+The 30 new scenarios passed 6/30 at the preceding PR head `d769210`. The same candidate tree
+passed five repeated view runs and 25 playback and probe runs each. All six managed C# 9
+reference checks passed across Debug and Release symbols with unchanged warning messages.
+They cover 138 app and five effect sources with the real MVVM generator and synthetic XAML fields.
 
-In a fake-storage 2,000-file/200-album query fixture, 15 alternating runs per revision
-(tiering off) yielded median 28,878,464 → 2,954,632 bytes of temporary current-thread managed
-allocation and median 25.35 → 10.29 ms; repeated projected tag-property reads fell from 855,999
-to zero. These results exclude initial indexing, retained group references, native memory,
-disk latency and Xbox execution. The earlier queue target-selection benchmark remains valid
-at its own source checkpoint; reordered cases may allocate more than upstream, and the
-duplicate-heavy selection trades some measured CPU time for fewer allocations.
-[Latest reproducible scripts and receipts](https://github.com/wyattowalsh/lanternfish/tree/979be34ead9dc955c0e9cf22ff906c2fec873bb0/validation/usb-followup).
-[Earlier catalog/compiler/queue evidence](https://github.com/wyattowalsh/lanternfish/tree/b6f1463d7406f2e8163e9c0ed1169c130e44789f/validation/followup).
+Synthetic 20,000-album searches allocated a median 10,106,136 → 1,112,160 temporary bytes.
+For 1,000 successful single-source bindings the median was 1,056,000 → 352,000 bytes.
+These measure managed allocation on the test thread. Retained memory, real audio, WinRT
+and console performance remain unmeasured. Earlier USB and queue results and tradeoffs
+apply at their respective source revisions.
+[Current evidence and device plan](https://github.com/wyattowalsh/lanternfish/tree/577f8d441e163b4309d04cec2d38253ed321cf1d/validation/presentation-followup) ·
+[USB indexing](https://github.com/wyattowalsh/lanternfish/tree/979be34ead9dc955c0e9cf22ff906c2fec873bb0/validation/usb-followup) ·
+[Catalog and queue](https://github.com/wyattowalsh/lanternfish/tree/b6f1463d7406f2e8163e9c0ed1169c130e44789f/validation/followup).
 
-**Not build-clean, render-verified, or hardware-verified.** Hosted CI's matrix and independent
-no-action runner probe failed before recorded steps; no native Windows build result exists.
-Required: Windows Debug x64 and Release x64 SideloadOnly with both ILC stages; package activation,
-prelaunch/onboarding, controller/focus, artwork disk read/write and renderer restore checks;
-native queue/failover, gapless, shuffle/repeat, EQ, SMTC and source compatibility; real USB
-scan/tag/volume behavior and Xbox background-memory/audio-continuity measurements in applicable
-dev/retail environments. No confirmed crash cause, measured console speedup or Xbox One S
-support guarantee is claimed. Aggressive view eviction, native buffer tuning and changed
-traversal policy require separate evidence. Keep PR in draft.
+**Still unverified.** Hosted validation never reached a build step. Windows Debug x64
+and Release x64 SideloadOnly with both ILC stages, packaging, activation and onboarding,
+XAML rendering, controller focus, artwork and renderer restoration, USB drive changes,
+native queue edits, failover, gapless, EQ, SMTC, shuffle and repeat need integration tests.
+Compare memory usage, reported limits, exit diagnostics and audio continuity while gaming
+on Xbox One S. The cause of the reported closure and device support remain unconfirmed.
 
 ### Upstream baseline notes (2026-08-17)
 
