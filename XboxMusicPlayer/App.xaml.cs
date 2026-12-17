@@ -535,11 +535,13 @@ namespace Lanternfish
             var deferral = e.GetDeferral();
             try
             {
+                MemoryPressureManager.TraceUsage("enter-before-trim");
                 // Close presentation admission BEFORE clearing observable catalog data.
                 AppForegroundState.Set(isForeground: false);
                 ArtCache.Trim();
                 Library?.DropMemoryIndex(suspend: true);
                 LyricsService?.EnterBackground();
+                MemoryPressureManager.TraceUsage("enter-after-trim");
             }
             finally
             {
@@ -568,6 +570,7 @@ namespace Lanternfish
             var deferral = e.GetDeferral();
             try
             {
+                MemoryPressureManager.TraceUsage("leave-before-restore");
                 AppForegroundState.Set(isForeground: true);
                 LyricsService?.LeaveBackground();
                 _ = RunLeavingBackgroundRefreshAsync();
@@ -632,6 +635,7 @@ namespace Lanternfish
 
         private void OnLaunchedCore(LaunchActivatedEventArgs e)
         {
+            MemoryPressureManager.TraceUsage($"launch previous={e.PreviousExecutionState}");
             // Window.Current exists by this point (unlike during field initializers above) -
             // this is the earliest correct place for EnsureLibrary(), and it must run before
             // the Navigate() call below so no page ever sees a null
