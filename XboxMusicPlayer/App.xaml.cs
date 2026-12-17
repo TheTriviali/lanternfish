@@ -73,6 +73,7 @@ namespace Lanternfish
 
         private bool _initializationStarted;
         private bool _navigationHandlersInstalled;
+        private bool _onboardingEvaluated;
         private Task<VisualizerSelectionService>? _visualizerSelectionTask;
         private Popup? _inputGlyphPopup;
         private DispatcherTimer? _inputGlyphPopupTimer;
@@ -422,11 +423,19 @@ namespace Lanternfish
         /// happened" and "the user completed the flow" are deliberately different questions.
         /// </summary>
         private void OnSourcesRestoredForOnboarding(object? sender, EventArgs e)
+            => TryShowOnboarding();
+
+        private void TryShowOnboarding()
         {
-            bool shouldOnboard = !Core.OnboardingPolicy.HasRun && Library != null && Library.Sources.Count == 0;
+            // Restoration can complete synchronously (or during prelaunch),
+            // before there is a Home page to serve as the back-stack root.
+            // Do not consume the first-run marker until the visible launch.
+            if (_onboardingEvaluated || !SourcesRestored || Library == null ||
+                Window.Current.Content is not Frame frame || frame.Content == null) return;
+            _onboardingEvaluated = true;
+            bool shouldOnboard = !Core.OnboardingPolicy.HasRun && Library.Sources.Count == 0;
             Core.OnboardingPolicy.MarkRun();
             if (!shouldOnboard) return;
-            if (Window.Current.Content is not Frame frame) return;
 
             IsOnboarding = true;
             frame.Navigate(typeof(OnboardingPage));
@@ -668,6 +677,10 @@ namespace Lanternfish
                     // clear, B on Home walks a brand-new user back into the welcome flow.
                     rootFrame.Navigate(typeof(HomePage), e.Arguments);
                 }
+
+                // Handle restoration that completed before this visible launch.
+                // The event handles restoration that completes after it.
+                TryShowOnboarding();
 
                 // Ensure the current window is active
                 Window.Current.Activate();

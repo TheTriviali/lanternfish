@@ -426,32 +426,26 @@ namespace Lanternfish.Core
                 if (file == null) return null;
 
                 ct.ThrowIfCancellationRequested();
-                var properties = await file.GetBasicPropertiesAsync();
-                if (properties.Size > MaxEncodedBytes) return null;
+                // Check the opened stream, then bound the actual read too.
+                // FileIO.ReadBufferAsync reads the whole file, so a size check on
+                // earlier file properties did not bound allocation if it grew.
+                using var stream = await file.OpenReadAsync();
                 ct.ThrowIfCancellationRequested();
-                var buffer = await FileIO.ReadBufferAsync(file);
-                ct.ThrowIfCancellationRequested();
-                if (buffer.Length > MaxEncodedBytes) return null;
-                if (buffer.Length == 0)
+                ulong size = stream.Size;
+                if (size == 0 || size > MaxEncodedBytes) return null;
+                using var reader = new DataReader(stream.GetInputStreamAt(0))
                 {
-                    // A zero-byte file is a torn write, not a real cached image - a process
-                    // killed (or crashed, or lost power) between CreateFileAsync's implicit
-                    // truncate and WriteBytesAsync actually landing bytes. Without this
-                    // check it would count as a permanent cache HIT that decodes to nothing
-                    // forever (DecodeCappedAsync's own catch swallows the failure and
-                    // returns null, same as "no art"), since ReadDiskAsync never runs again
-                    // for an identity once a file exists under its name. Found for real
-                    // 2026-08-05 testing against watch.dember.net after several forced-kill
-                    // relaunches left hundreds of empty files behind. Delete it so the next
-                    // GetAsync call for this identity re-downloads instead of re-reading the
-                    // same corpse; best-effort like every other disk op in this class.
-                    await TryDeleteAsync(folder, file.Name);
-                    if (_diskEntryCount.HasValue) _diskEntryCount--;
-                    return null;
-                }
+                    InputStreamOptions = InputStreamOptions.None,
+                };
+                uint loaded = await reader.LoadAsync((uint)size);
+                ct.ThrowIfCancellationRequested();
+                if (loaded != size || stream.Size != size) return null;
 
-                var raw = new byte[buffer.Length];
-                using var reader = DataReader.FromBuffer(buffer);
+                // Read-only cache lookups must not delete a zero-byte/torn file:
+                // a concurrent writer may be between create and write. A miss
+                // already triggers a fresh download on the normal load path.
+                // Keep disk entry-count changes owned by the serialized writers.
+                var raw = new byte[loaded];
                 reader.ReadBytes(raw);
                 return raw;
             }
